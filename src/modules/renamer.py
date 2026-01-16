@@ -1,0 +1,440 @@
+"""
+PDF Renamer Module - Intelligent PDF renaming based on metadata.
+Consolidated from PDF Renamer functionality.
+"""
+
+import os
+import re
+from typing import Optional, List, Dict, Any, Callable, Tuple
+from dataclasses import dataclass, field
+from pathlib import Path
+from datetime import datetime
+
+try:
+    import fitz
+    FITZ_AVAILABLE = True
+except ImportError:
+    FITZ_AVAILABLE = False
+
+try:
+    from unidecode import unidecode
+    UNIDECODE_AVAILABLE = True
+except ImportError:
+    UNIDECODE_AVAILABLE = False
+
+from ..core.logger import get_logger
+from ..utils.file_utils import FileUtils
+
+
+# Default template tags
+TEMPLATE_TAGS = {
+    "{YYYY}": "Year (4 digits)",
+    "{YY}": "Year (2 digits)",
+    "{MM}": "Month (2 digits)",
+    "{MMM}": "Month (abbreviated)",
+    "{A1}": "First author (last name)",
+    "{A3}": "First 3 authors",
+    "{A3etal}": "First 3 authors + et al. if more",
+    "{Aall}": "All authors",
+    "{T}": "Full title",
+    "{Tshort}": "Title (first 50 chars)",
+    "{J}": "Journal name",
+    "{Jabbr}": "Journal abbreviation",
+    "{DOI}": "DOI identifier",
+    "{EXT}": "Original extension"
+}
+
+
+@dataclass
+class PDFMetadataExtended:
+    """Extended metadata for renaming."""
+    title: str = ""
+    authors: List[str] = field(default_factory=list)
+    year: str = ""
+    month: str = ""
+    journal: str = ""
+    journal_abbr: str = ""
+    doi: str = ""
+    keywords: List[str] = field(default_factory=list)
+    abstract: str = ""
+    original_filename: str = ""
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Convert to dictionary."""
+        return {
+            "title": self.title,
+            "authors": self.authors,
+            "year": self.year,
+            "month": self.month,
+            "journal": self.journal,
+            "journal_abbr": self.journal_abbr,
+            "doi": self.doi,
+            "keywords": self.keywords,
+            "original_filename": self.original_filename
+        }
+
+
+@dataclass
+class RenameResult:
+    """Result of rename operation."""
+    success: bool
+    input_path: str
+    output_path: str = ""
+    original_name: str = ""
+    new_name: str = ""
+    metadata: Optional[PDFMetadataExtended] = None
+    error: str = ""
+
+
+class PDFRenamer:
+    """PDF intelligent renaming module."""
+
+    # Month abbreviations
+    MONTHS = {
+        "01": "Jan", "02": "Feb", "03": "Mar", "04": "Apr",
+        "05": "May", "06": "Jun", "07": "Jul", "08": "Aug",
+        "09": "Sep", "10": "Oct", "11": "Nov", "12": "Dec"
+    }
+
+    def __init__(self, abbreviations_file: Optional[str] = None):
+        """Initialize renamer."""
+        self.logger = get_logger()
+        self.journal_abbreviations: Dict[str, str] = {}
+
+        if abbreviations_file and os.path.exists(abbreviations_file):
+            self._load_abbreviations(abbreviations_file)
+
+        if not FITZ_AVAILABLE:
+            self.logger.warning("PyMuPDF not available, metadata extraction limited", "Renamer")
+
+    def _load_abbreviations(self, path: str):
+        """Load journal abbreviations from file."""
+        try:
+            with open(path, 'r', encoding='utf-8') as f:
+                for line in f:
+                    line = line.strip()
+                    if '=' in line:
+                        full, abbr = line.split('=', 1)
+                        self.journal_abbreviations[full.strip().lower()] = abbr.strip()
+
+            self.logger.info(
+                f"Loaded {len(self.journal_abbreviations)} journal abbreviations",
+                "Renamer"
+            )
+        except Exception as e:
+            self.logger.warning(f"Failed to load abbreviations: {e}", "Renamer")
+
+    def extract_metadata(self, path: str) -> PDFMetadataExtended:
+        """Extract metadata from PDF for renaming."""
+        metadata = PDFMetadataExtended(
+            original_filename=os.path.basename(path)
+        )
+
+        if not FITZ_AVAILABLE:
+            return metadata
+
+        try:
+            doc = fitz.open(path)
+            pdf_meta = doc.metadata
+
+            # Extract title
+            metadata.title = self._clean_text(pdf_meta.get("title", "") or "")
+
+            # Extract authors
+            author_str = pdf_meta.get("author", "") or ""
+            metadata.authors = self._parse_authors(author_str)
+
+            # Extract date/year
+            creation_date = pdf_meta.get("creationDate", "") or ""
+            metadata.year, metadata.month = self._parse_date(creation_date)
+
+            # Extract keywords
+            keywords_str = pdf_meta.get("keywords", "") or ""
+            if keywords_str:
+                metadata.keywords = [k.strip() for k in keywords_str.split(",")]
+
+            # Try to extract from first page text if metadata is empty
+            if not metadata.title or not metadata.authors:
+                first_page_text = doc[0].get_text() if doc.page_count > 0 else ""
+                self._extract_from_text(metadata, first_page_text)
+
+            # Get journal abbreviation
+            if metadata.journal:
+                metadata.journal_abbr = self._get_journal_abbr(metadata.journal)
+
+            doc.close()
+
+        except Exception as e:
+            self.logger.warning(f"Metadata extraction failed: {e}", "Renamer")
+
+        return metadata
+
+    def _clean_text(self, text: str) -> str:
+        """Clean and normalize text."""
+        if not text:
+            return ""
+
+        # Remove extra whitespace
+        text = " ".join(text.split())
+
+        # Transliterate if available
+        if UNIDECODE_AVAILABLE:
+            text = unidecode(text)
+
+        return text.strip()
+
+    def _parse_authors(self, author_str: str) -> List[str]:
+        """Parse author string into list of names."""
+        if not author_str:
+            return []
+
+        # Handle different separators
+        separators = [";", " and ", ", and ", ",", "&"]
+        authors = [author_str]
+
+        for sep in separators:
+            new_authors = []
+            for a in authors:
+                new_authors.extend(a.split(sep))
+            authors = new_authors
+
+        # Clean and filter
+        authors = [self._clean_text(a) for a in authors]
+        authors = [a for a in authors if a and len(a) > 1]
+
+        return authors
+
+    def _parse_date(self, date_str: str) -> Tuple[str, str]:
+        """Parse PDF date to year and month."""
+        if not date_str:
+            return "", ""
+
+        try:
+            # PDF date format: D:YYYYMMDDHHmmSS
+            if date_str.startswith("D:"):
+                date_str = date_str[2:]
+
+            year = date_str[:4] if len(date_str) >= 4 else ""
+            month = date_str[4:6] if len(date_str) >= 6 else ""
+
+            # Validate
+            if year and year.isdigit() and 1900 <= int(year) <= 2100:
+                return year, month
+        except Exception:
+            pass
+
+        return "", ""
+
+    def _extract_from_text(self, metadata: PDFMetadataExtended, text: str):
+        """Extract metadata from page text."""
+        if not text:
+            return
+
+        lines = text.split('\n')
+
+        # Try to find DOI
+        doi_pattern = r'10\.\d{4,}/[^\s]+'
+        doi_match = re.search(doi_pattern, text)
+        if doi_match:
+            metadata.doi = doi_match.group()
+
+        # Try to find year in text
+        if not metadata.year:
+            year_pattern = r'\b(19|20)\d{2}\b'
+            year_match = re.search(year_pattern, text[:500])
+            if year_match:
+                metadata.year = year_match.group()
+
+    def _get_journal_abbr(self, journal: str) -> str:
+        """Get journal abbreviation."""
+        if not journal:
+            return ""
+
+        journal_lower = journal.lower()
+
+        # Check loaded abbreviations
+        if journal_lower in self.journal_abbreviations:
+            return self.journal_abbreviations[journal_lower]
+
+        # Simple abbreviation (first letters of words)
+        words = journal.split()
+        if len(words) > 1:
+            return ". ".join(w[0].upper() for w in words if len(w) > 2) + "."
+
+        return journal[:10]
+
+    def _get_author_str(self, authors: List[str], style: str = "A3etal") -> str:
+        """Format authors according to style."""
+        if not authors:
+            return "Unknown"
+
+        # Extract last names
+        last_names = []
+        for author in authors:
+            parts = author.replace(",", " ").split()
+            if parts:
+                # Assume last word is last name (simplified)
+                last_names.append(parts[-1] if len(parts) > 1 else parts[0])
+
+        if style == "A1":
+            return last_names[0] if last_names else "Unknown"
+        elif style == "A3":
+            return ", ".join(last_names[:3])
+        elif style == "A3etal":
+            if len(last_names) <= 3:
+                return ", ".join(last_names)
+            return ", ".join(last_names[:3]) + " et al."
+        elif style == "Aall":
+            return ", ".join(last_names)
+
+        return last_names[0] if last_names else "Unknown"
+
+    def build_filename(self, metadata: PDFMetadataExtended,
+                        template: str = "{YYYY} - {A3etal} - {T}") -> str:
+        """Build filename from metadata using template."""
+        filename = template
+
+        # Year tags
+        filename = filename.replace("{YYYY}", metadata.year or "XXXX")
+        filename = filename.replace("{YY}", metadata.year[-2:] if metadata.year else "XX")
+
+        # Month tags
+        filename = filename.replace("{MM}", metadata.month or "XX")
+        month_abbr = self.MONTHS.get(metadata.month, "XXX")
+        filename = filename.replace("{MMM}", month_abbr)
+
+        # Author tags
+        filename = filename.replace("{A1}", self._get_author_str(metadata.authors, "A1"))
+        filename = filename.replace("{A3}", self._get_author_str(metadata.authors, "A3"))
+        filename = filename.replace("{A3etal}", self._get_author_str(metadata.authors, "A3etal"))
+        filename = filename.replace("{Aall}", self._get_author_str(metadata.authors, "Aall"))
+
+        # Title tags
+        title = metadata.title or metadata.original_filename
+        filename = filename.replace("{T}", title)
+        filename = filename.replace("{Tshort}", title[:50] if title else "Untitled")
+
+        # Journal tags
+        filename = filename.replace("{J}", metadata.journal or "")
+        filename = filename.replace("{Jabbr}", metadata.journal_abbr or "")
+
+        # DOI tag
+        filename = filename.replace("{DOI}", metadata.doi.replace("/", "_") if metadata.doi else "")
+
+        # Extension tag
+        ext = Path(metadata.original_filename).suffix
+        filename = filename.replace("{EXT}", ext)
+
+        # Sanitize filename
+        filename = FileUtils.sanitize_filename(filename)
+
+        return filename
+
+    def rename_file(self, input_path: str,
+                     template: str = "{YYYY} - {A3etal} - {T}",
+                     output_dir: Optional[str] = None,
+                     dry_run: bool = False) -> RenameResult:
+        """Rename a PDF file based on metadata."""
+        result = RenameResult(
+            success=False,
+            input_path=input_path,
+            original_name=os.path.basename(input_path)
+        )
+
+        try:
+            # Extract metadata
+            metadata = self.extract_metadata(input_path)
+            result.metadata = metadata
+
+            # Build new filename
+            new_name = self.build_filename(metadata, template)
+
+            # Ensure PDF extension
+            if not new_name.lower().endswith('.pdf'):
+                new_name += '.pdf'
+
+            result.new_name = new_name
+
+            # Determine output directory
+            dest_dir = output_dir or os.path.dirname(input_path)
+            output_path = os.path.join(dest_dir, new_name)
+
+            # Handle conflicts
+            output_path = FileUtils.get_unique_path(output_path)
+            result.output_path = output_path
+            result.new_name = os.path.basename(output_path)
+
+            if dry_run:
+                result.success = True
+                return result
+
+            # Perform rename
+            if input_path != output_path:
+                os.rename(input_path, output_path)
+
+            result.success = True
+            self.logger.success(
+                f"Renamed: {result.original_name} → {result.new_name}",
+                "Renamer"
+            )
+
+        except Exception as e:
+            result.error = str(e)
+            self.logger.error(f"Failed to rename: {e}", "Renamer")
+
+        return result
+
+    def rename_batch(self, input_files: List[str],
+                      template: str = "{YYYY} - {A3etal} - {T}",
+                      output_dir: Optional[str] = None,
+                      dry_run: bool = False,
+                      progress_callback: Optional[Callable[[float, str], None]] = None,
+                      is_cancelled: Optional[Callable[[], bool]] = None) -> List[RenameResult]:
+        """Rename multiple PDF files."""
+        results = []
+        total = len(input_files)
+
+        for i, input_path in enumerate(input_files):
+            if is_cancelled and is_cancelled():
+                break
+
+            if progress_callback:
+                progress_callback(
+                    (i + 1) / total * 100,
+                    f"Processing {Path(input_path).name}"
+                )
+
+            result = self.rename_file(input_path, template, output_dir, dry_run)
+            results.append(result)
+
+        return results
+
+    def preview_rename(self, input_path: str,
+                        template: str = "{YYYY} - {A3etal} - {T}") -> RenameResult:
+        """Preview rename without actually renaming."""
+        return self.rename_file(input_path, template, dry_run=True)
+
+    def preview_batch(self, input_files: List[str],
+                       template: str = "{YYYY} - {A3etal} - {T}") -> List[RenameResult]:
+        """Preview batch rename."""
+        return self.rename_batch(input_files, template, dry_run=True)
+
+    @staticmethod
+    def get_template_tags() -> Dict[str, str]:
+        """Get available template tags and descriptions."""
+        return TEMPLATE_TAGS.copy()
+
+    def add_abbreviation(self, full_name: str, abbreviation: str):
+        """Add custom journal abbreviation."""
+        self.journal_abbreviations[full_name.lower()] = abbreviation
+
+    def save_abbreviations(self, path: str):
+        """Save journal abbreviations to file."""
+        try:
+            with open(path, 'w', encoding='utf-8') as f:
+                for full, abbr in sorted(self.journal_abbreviations.items()):
+                    f.write(f"{full}={abbr}\n")
+            return True
+        except Exception as e:
+            self.logger.error(f"Failed to save abbreviations: {e}", "Renamer")
+            return False
