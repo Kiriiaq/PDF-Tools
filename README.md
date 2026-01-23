@@ -258,3 +258,46 @@ Ce projet est sous licence **MIT** - voir le fichier [LICENSE](LICENSE) pour plu
 ---
 
 *PDF Tools Pro - Simplifiez votre travail avec les PDFs*
+
+---
+
+## Build Executables
+
+Build standalone Windows executables (requires PyInstaller):
+
+```bash
+pip install -e ".[dev]"
+
+# Release (no console window)
+pyinstaller --onefile --noconsole --name "pdftoolspro-1.0.0-windows-release" --icon "assets/icons/icone.ico" main.py
+
+# Debug (with console + verbose logs)
+set PDFTOOLS_DEBUG=1
+pyinstaller --onefile --console --debug=all --name "pdftoolspro-1.0.0-windows-debug" --icon "assets/icons/icone.ico" main.py
+```
+
+Executables are automatically built and published via GitHub Releases on each tag .
+
+## Development
+
+```bash
+# Install with dev dependencies
+pip install -e ".[dev]"
+
+# Lint
+ruff check .
+ruff format .
+
+# Run tests
+pytest
+```
+
+## Support
+
+If you find this project useful, consider supporting its development:
+
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20me-ff5f5f?logo=ko-fi)](https://ko-fi.com/Kiriiaq)
+
+## License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.

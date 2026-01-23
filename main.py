@@ -72,6 +72,11 @@ def setup_windows_taskbar_icon():
 
 def main():
     """Main entry point."""
+    # Debug mode via environment variable
+    if os.environ.get("PDFTOOLS_DEBUG", "0") == "1":
+        import logging
+        logging.basicConfig(level=logging.DEBUG, format="%(levelname)s:%(name)s:%(message)s")
+
     # Setup Windows taskbar icon
     setup_windows_taskbar_icon()
 

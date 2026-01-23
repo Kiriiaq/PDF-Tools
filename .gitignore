@@ -1,26 +1,21 @@
-# Byte-compiled / optimized / DLL files
+# Python
 __pycache__/
 *.py[cod]
 *$py.class
-
-# C extensions
 *.so
-
-# Distribution / packaging
-build/
-dist/
 *.egg-info/
 *.egg
-.eggs/
 
-# PyInstaller
-*.manifest
-*.spec.bak
+# Build artifacts
+build/
+dist/
+*.spec
+*.exe
 
 # Virtual environments
 venv/
+.venv/
 env/
-.env/
 ENV/
 
 # IDE
@@ -30,35 +25,35 @@ ENV/
 *.swo
 *~
 
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+
+# Ruff
+.ruff_cache/
+
 # Logs
 *.log
 logs/
 
-# Temporary files
-*.tmp
-*.temp
-tmp*/
+# Secrets
+.env
+*.pem
+*.key
+
+# Assistants / AI caches
+.claude/
+.cursor/
 tmpclaude-*
+
+# Backup / Temp
 *.bak
-
-# Configuration (user-specific)
-config.json
-
-# OS generated files
-.DS_Store
-Thumbs.db
-ehthumbs.db
-Desktop.ini
-
-# Test files
-tests/__pycache__/
-.pytest_cache/
-.coverage
-htmlcov/
-
-# Local settings
-local_settings.py
-.env.local
-
-# Compiled translations
-*.mo
+*.backup
+*.tmp

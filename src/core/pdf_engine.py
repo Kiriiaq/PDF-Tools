@@ -404,32 +404,44 @@ class PDFEngine:
 
     def merge_pdfs(self, paths: List[str], output_path: str) -> bool:
         """Merge multiple PDFs into one."""
-        try:
-            if FITZ_AVAILABLE:
+        if FITZ_AVAILABLE:
+            result = None
+            try:
                 result = fitz.open()
 
                 for path in paths:
                     doc = fitz.open(path)
-                    result.insert_pdf(doc)
-                    doc.close()
+                    try:
+                        result.insert_pdf(doc)
+                    finally:
+                        doc.close()
 
                 result.save(output_path)
-                result.close()
-            else:
+                self.logger.success(f"Merged {len(paths)} PDFs to: {output_path}", "PDFEngine")
+                return True
+            except Exception as e:
+                self.logger.error(f"Failed to merge PDFs: {e}", "PDFEngine")
+                return False
+            finally:
+                if result:
+                    result.close()
+        else:
+            merger = None
+            try:
                 merger = PdfMerger()
 
                 for path in paths:
                     merger.append(path)
 
                 merger.write(output_path)
-                merger.close()
-
-            self.logger.success(f"Merged {len(paths)} PDFs to: {output_path}", "PDFEngine")
-            return True
-
-        except Exception as e:
-            self.logger.error(f"Failed to merge PDFs: {e}", "PDFEngine")
-            return False
+                self.logger.success(f"Merged {len(paths)} PDFs to: {output_path}", "PDFEngine")
+                return True
+            except Exception as e:
+                self.logger.error(f"Failed to merge PDFs: {e}", "PDFEngine")
+                return False
+            finally:
+                if merger:
+                    merger.close()
 
     def split_pdf(self, path: str, output_dir: str,
                   pages_per_split: int = 1) -> List[str]:
