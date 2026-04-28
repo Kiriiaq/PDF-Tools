@@ -25,8 +25,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# Mypy debt baseline (numbers from audit/_mypy_baseline.txt at pre-audit-20260428)
-MYPY_BASELINE = 71
+# Mypy debt baseline. Decreases as Phase E lands (the audit log carries the
+# raw snapshot per tag in audit/_mypy_baseline.txt). Update this number
+# whenever a refactor reduces it; CI rejects any regression above the value.
+MYPY_BASELINE = 64
 
 
 def step(label: str, cmd: list[str], *, cwd: Path = ROOT) -> tuple[bool, str]:
