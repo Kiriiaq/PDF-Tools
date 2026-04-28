@@ -1,0 +1,23 @@
+# PDF Tools Pro - Development Dependencies
+# =========================================
+# Tools used during audit / qualification / packaging.
+# Runtime deps live in requirements.txt.
+
+# ---- Tests ----
+pytest>=7.4.0
+pytest-cov>=4.1.0
+
+# ---- Lint / format ----
+ruff>=0.4.0
+
+# ---- Audit ----
+radon>=6.0.0          # Cyclomatic complexity + maintainability index
+pydeps>=3.0.0         # Module dependency graph (audit Phase B)
+vulture>=2.10         # Dead code detection
+bandit>=1.7.0         # Security static analysis (Phase E)
+pip-audit>=2.6.0      # CVE scan
+deptry>=0.12.0        # Declared-vs-used dependencies
+
+# ---- Packaging ----
+build
+pyinstaller>=6.0.0

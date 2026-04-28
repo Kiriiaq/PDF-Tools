@@ -1,0 +1,111 @@
+{
+  "tag": "pre-audit-20260428",
+  "commit": "7401ed8",
+  "date": "2026-04-28",
+  "project": {
+    "name": "PDF Tools Pro",
+    "version": "1.0.0",
+    "language": "Python 3.11"
+  },
+  "volumetry": {
+    "py_files_src": 36,
+    "loc_src_total": 12633,
+    "top_files_loc": [
+      {"path": "src/ui/pages/toolkit_page.py", "loc": 1319},
+      {"path": "src/modules/toolkit.py", "loc": 1228},
+      {"path": "src/core/pdf_engine.py", "loc": 964},
+      {"path": "src/ui/pages/renamer_page.py", "loc": 582},
+      {"path": "src/modules/extractor.py", "loc": 579},
+      {"path": "src/modules/annotator.py", "loc": 530},
+      {"path": "src/ui/pages/annotator_page.py", "loc": 514},
+      {"path": "src/ui/pages/highlighter_page.py", "loc": 508},
+      {"path": "src/ui/components/options_panel.py", "loc": 475},
+      {"path": "src/ui/pages/settings_page.py", "loc": 472}
+    ]
+  },
+  "complexity": {
+    "average": 3.17,
+    "rank_average": "A",
+    "blocks_analyzed": 558,
+    "high_complexity_functions": [
+      {"path": "src/ui/pages/toolkit_page.py", "name": "_execute_operation", "cc": 43, "rank": "F"},
+      {"path": "src/modules/extractor.py", "name": "extract_annotations", "cc": 31, "rank": "E"},
+      {"path": "src/modules/highlighter.py", "name": "highlight_words", "cc": 25, "rank": "D"},
+      {"path": "src/core/pdf_engine.py", "name": "get_metadata", "cc": 20, "rank": "C"},
+      {"path": "src/modules/extractor.py", "name": "export_to_excel", "cc": 19, "rank": "C"},
+      {"path": "src/ui/pages/renamer_page.py", "name": "_execute_renaming", "cc": 18, "rank": "C"},
+      {"path": "src/modules/toolkit.py", "name": "extract_form_fields", "cc": 18, "rank": "C"},
+      {"path": "src/modules/annotator.py", "name": "add_multiple_annotations", "cc": 16, "rank": "C"},
+      {"path": "src/modules/annotator.py", "name": "add_annotation_to_pages", "cc": 16, "rank": "C"},
+      {"path": "src/modules/highlighter.py", "name": "highlight_with_patterns", "cc": 16, "rank": "C"},
+      {"path": "src/modules/toolkit.py", "name": "web_to_pdf", "cc": 16, "rank": "C"},
+      {"path": "src/ui/pages/toolkit_page.py", "name": "_update_operation_options", "cc": 16, "rank": "C"},
+      {"path": "src/modules/toolkit.py", "name": "export_pdf_info", "cc": 14, "rank": "C"},
+      {"path": "src/modules/renamer.py", "name": "extract_metadata", "cc": 13, "rank": "C"},
+      {"path": "src/ui/pages/annotator_page.py", "name": "_handle_complete", "cc": 13, "rank": "C"},
+      {"path": "src/ui/pages/highlighter_page.py", "name": "_handle_complete", "cc": 13, "rank": "C"},
+      {"path": "src/modules/renamer.py", "name": "_get_author_str", "cc": 12, "rank": "C"},
+      {"path": "src/modules/toolkit.py", "name": "get_pdf_info", "cc": 12, "rank": "C"},
+      {"path": "src/core/pdf_engine.py", "name": "get_annotations", "cc": 11, "rank": "C"},
+      {"path": "src/modules/annotator.py", "name": "remove_annotations", "cc": 11, "rank": "C"},
+      {"path": "src/modules/extractor.py", "name": "extract_batch", "cc": 11, "rank": "C"},
+      {"path": "src/ui/pages/extractor_page.py", "name": "_execute_extraction", "cc": 11, "rank": "C"},
+      {"path": "src/ui/pages/extractor_page.py", "name": "_handle_complete", "cc": 11, "rank": "C"}
+    ]
+  },
+  "maintainability_index": {
+    "below_65": [
+      {"path": "src/core/pdf_engine.py", "rank": "C", "score": 1.99},
+      {"path": "src/modules/toolkit.py", "rank": "C", "score": 4.06},
+      {"path": "src/ui/pages/toolkit_page.py", "rank": "B", "score": 15.75}
+    ],
+    "between_65_and_100_count": 33
+  },
+  "imports": {
+    "internal_edges": 91,
+    "top_hubs": [
+      {"module": "ui.components", "in_degree": 23},
+      {"module": "core.logger", "in_degree": 15},
+      {"module": "ui.theme", "in_degree": 10},
+      {"module": "ui.pages.base_page", "in_degree": 8},
+      {"module": "ui.components.options_panel", "in_degree": 8}
+    ]
+  },
+  "performance": {
+    "import_time_seconds_median": 0.06,
+    "runs": 3
+  },
+  "ui_surface": {
+    "interactive_widgets_with_text_or_command": 79,
+    "vars_only_widgets": 27,
+    "global_shortcuts": 13,
+    "broken_callbacks": 0,
+    "missing_implementations": 0
+  },
+  "dependencies": {
+    "runtime_count": 8,
+    "dev_count": 11,
+    "runtime_list": [
+      "customtkinter>=5.2.0",
+      "PyMuPDF>=1.23.0",
+      "PyPDF2>=3.0.0",
+      "pandas>=2.0.0",
+      "openpyxl>=3.1.0",
+      "Pillow>=10.0.0",
+      "reportlab>=4.0.0",
+      "unidecode>=1.3.0"
+    ]
+  },
+  "thresholds_section_3": {
+    "loc_reduction_target_pct": 15,
+    "loc_target_after": 10738,
+    "loc_to_cut": 1895,
+    "max_cc_per_function": 10,
+    "function_size_median_max": [30, 80],
+    "mi_per_module_min": 65,
+    "smoke_pass_pct": 100,
+    "core_coverage_pct_min": 60,
+    "ui_broken_or_absent_max": 0,
+    "exe_size_target_mb": 80
+  }
+}
