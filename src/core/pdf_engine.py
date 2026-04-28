@@ -748,7 +748,10 @@ class PDFEngine:
                         doc.close()
                         return False
 
-                doc.save(output_path, encryption=0)
+                # PDF_ENCRYPT_NONE strips encryption; the previous value
+                # ``encryption=0`` is PDF_ENCRYPT_KEEP, which preserves
+                # the cipher and keeps the user prompt active.
+                doc.save(output_path, encryption=fitz.PDF_ENCRYPT_NONE)
                 doc.close()
             else:
                 reader = PdfReader(path)
