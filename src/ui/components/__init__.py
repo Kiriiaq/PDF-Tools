@@ -1,12 +1,12 @@
 """UI Components for PDF Tools Pro."""
 
-from .sidebar import Sidebar, SidebarItem
-from .workflow import WorkflowPanel, WorkflowStep
-from .log_panel import LogPanel
 from .file_list import FileListPanel
+from .log_panel import LogPanel
 from .options_panel import OptionsPanel
-from .tooltip import ToolTip
 from .page_reorder import PageReorderPanel
+from .sidebar import Sidebar, SidebarItem
+from .tooltip import ToolTip
+from .workflow import WorkflowPanel, WorkflowStep
 
 __all__ = [
     "Sidebar",

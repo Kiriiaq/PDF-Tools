@@ -4,44 +4,50 @@ Consolidated from PDF Toolkit functionality.
 """
 
 import os
-from typing import Optional, List, Dict, Any, Callable, Tuple, Union
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from pathlib import Path
 from enum import Enum
+from pathlib import Path
+from typing import Any
 
 try:
     import fitz
+
     FITZ_AVAILABLE = True
 except ImportError:
     FITZ_AVAILABLE = False
 
 try:
-    from PyPDF2 import PdfReader, PdfWriter, PdfMerger
+    from PyPDF2 import PdfMerger, PdfReader, PdfWriter
+
     PYPDF2_AVAILABLE = True
 except ImportError:
     PYPDF2_AVAILABLE = False
 
 try:
     from PIL import Image
+
     PIL_AVAILABLE = True
 except ImportError:
     PIL_AVAILABLE = False
 
 try:
-    from reportlab.pdfgen import canvas
     from reportlab.lib.pagesizes import A4, letter
     from reportlab.lib.units import mm
+    from reportlab.pdfgen import canvas
+
     REPORTLAB_AVAILABLE = True
 except ImportError:
     REPORTLAB_AVAILABLE = False
 
 from ..core.logger import get_logger
-from ..core.pdf_engine import PDFEngine, CompressionLevel, ImageFormat, PDFMetadata
+from ..core.pdf_engine import CompressionLevel, ImageFormat, PDFEngine, PDFMetadata
 from ..utils.file_utils import FileUtils
 
 
 class OperationType(Enum):
     """Types of PDF operations."""
+
     MERGE = "merge"
     SPLIT = "split"
     COMPRESS = "compress"
@@ -69,13 +75,14 @@ class OperationType(Enum):
 @dataclass
 class OperationResult:
     """Result of a toolkit operation."""
+
     success: bool
     operation: OperationType
-    input_files: List[str] = field(default_factory=list)
-    output_files: List[str] = field(default_factory=list)
+    input_files: list[str] = field(default_factory=list)
+    output_files: list[str] = field(default_factory=list)
     message: str = ""
     error: str = ""
-    details: Dict[str, Any] = field(default_factory=dict)
+    details: dict[str, Any] = field(default_factory=dict)
 
 
 class PDFToolkit:
@@ -88,15 +95,15 @@ class PDFToolkit:
 
     # ==================== Merge Operations ====================
 
-    def merge_pdfs(self, input_files: List[str], output_path: str,
-                    progress_callback: Optional[Callable[[float, str], None]] = None,
-                    is_cancelled: Optional[Callable[[], bool]] = None) -> OperationResult:
+    def merge_pdfs(
+        self,
+        input_files: list[str],
+        output_path: str,
+        progress_callback: Callable[[float, str], None] | None = None,
+        is_cancelled: Callable[[], bool] | None = None,
+    ) -> OperationResult:
         """Merge multiple PDFs into one."""
-        result = OperationResult(
-            success=False,
-            operation=OperationType.MERGE,
-            input_files=input_files
-        )
+        result = OperationResult(success=False, operation=OperationType.MERGE, input_files=input_files)
 
         try:
             if progress_callback:
@@ -119,24 +126,28 @@ class PDFToolkit:
 
         return result
 
-    def merge_folder(self, folder_path: str, output_path: str,
-                      recursive: bool = False,
-                      progress_callback: Optional[Callable[[float, str], None]] = None) -> OperationResult:
+    def merge_folder(
+        self,
+        folder_path: str,
+        output_path: str,
+        recursive: bool = False,
+        progress_callback: Callable[[float, str], None] | None = None,
+    ) -> OperationResult:
         """Merge all PDFs in a folder."""
         pdf_files = FileUtils.get_pdf_files(folder_path, recursive)
         return self.merge_pdfs(pdf_files, output_path, progress_callback)
 
     # ==================== Split Operations ====================
 
-    def split_pdf(self, input_path: str, output_dir: str,
-                   pages_per_file: int = 1,
-                   progress_callback: Optional[Callable[[float, str], None]] = None) -> OperationResult:
+    def split_pdf(
+        self,
+        input_path: str,
+        output_dir: str,
+        pages_per_file: int = 1,
+        progress_callback: Callable[[float, str], None] | None = None,
+    ) -> OperationResult:
         """Split PDF into multiple files."""
-        result = OperationResult(
-            success=False,
-            operation=OperationType.SPLIT,
-            input_files=[input_path]
-        )
+        result = OperationResult(success=False, operation=OperationType.SPLIT, input_files=[input_path])
 
         try:
             if progress_callback:
@@ -159,15 +170,15 @@ class PDFToolkit:
 
         return result
 
-    def split_by_ranges(self, input_path: str, output_dir: str,
-                         ranges: List[Tuple[int, int]],
-                         progress_callback: Optional[Callable[[float, str], None]] = None) -> OperationResult:
+    def split_by_ranges(
+        self,
+        input_path: str,
+        output_dir: str,
+        ranges: list[tuple[int, int]],
+        progress_callback: Callable[[float, str], None] | None = None,
+    ) -> OperationResult:
         """Split PDF by page ranges."""
-        result = OperationResult(
-            success=False,
-            operation=OperationType.SPLIT,
-            input_files=[input_path]
-        )
+        result = OperationResult(success=False, operation=OperationType.SPLIT, input_files=[input_path])
 
         try:
             FileUtils.ensure_dir(output_dir)
@@ -197,16 +208,16 @@ class PDFToolkit:
 
     # ==================== Compression ====================
 
-    def compress_pdf(self, input_path: str, output_path: str,
-                      level: CompressionLevel = CompressionLevel.MEDIUM,
-                      image_quality: int = 85,
-                      progress_callback: Optional[Callable[[float, str], None]] = None) -> OperationResult:
+    def compress_pdf(
+        self,
+        input_path: str,
+        output_path: str,
+        level: CompressionLevel = CompressionLevel.MEDIUM,
+        image_quality: int = 85,
+        progress_callback: Callable[[float, str], None] | None = None,
+    ) -> OperationResult:
         """Compress PDF to reduce file size."""
-        result = OperationResult(
-            success=False,
-            operation=OperationType.COMPRESS,
-            input_files=[input_path]
-        )
+        result = OperationResult(success=False, operation=OperationType.COMPRESS, input_files=[input_path])
 
         try:
             if progress_callback:
@@ -222,11 +233,7 @@ class PDFToolkit:
                 result.success = True
                 result.output_files = [output_path]
                 result.message = f"Reduced by {reduction:.1f}%"
-                result.details = {
-                    "original_size": original_size,
-                    "new_size": new_size,
-                    "reduction_percent": reduction
-                }
+                result.details = {"original_size": original_size, "new_size": new_size, "reduction_percent": reduction}
 
             if progress_callback:
                 progress_callback(100, "Compression complete")
@@ -237,9 +244,13 @@ class PDFToolkit:
 
         return result
 
-    def compress_batch(self, input_files: List[str], output_dir: str,
-                        level: CompressionLevel = CompressionLevel.MEDIUM,
-                        progress_callback: Optional[Callable[[float, str], None]] = None) -> List[OperationResult]:
+    def compress_batch(
+        self,
+        input_files: list[str],
+        output_dir: str,
+        level: CompressionLevel = CompressionLevel.MEDIUM,
+        progress_callback: Callable[[float, str], None] | None = None,
+    ) -> list[OperationResult]:
         """Compress multiple PDFs."""
         results = []
         total = len(input_files)
@@ -256,15 +267,15 @@ class PDFToolkit:
 
     # ==================== Page Operations ====================
 
-    def extract_pages(self, input_path: str, output_path: str,
-                       pages: List[int],
-                       progress_callback: Optional[Callable[[float, str], None]] = None) -> OperationResult:
+    def extract_pages(
+        self,
+        input_path: str,
+        output_path: str,
+        pages: list[int],
+        progress_callback: Callable[[float, str], None] | None = None,
+    ) -> OperationResult:
         """Extract specific pages from PDF."""
-        result = OperationResult(
-            success=False,
-            operation=OperationType.EXTRACT_PAGES,
-            input_files=[input_path]
-        )
+        result = OperationResult(success=False, operation=OperationType.EXTRACT_PAGES, input_files=[input_path])
 
         try:
             if progress_callback:
@@ -287,15 +298,15 @@ class PDFToolkit:
 
         return result
 
-    def remove_pages(self, input_path: str, output_path: str,
-                      pages: List[int],
-                      progress_callback: Optional[Callable[[float, str], None]] = None) -> OperationResult:
+    def remove_pages(
+        self,
+        input_path: str,
+        output_path: str,
+        pages: list[int],
+        progress_callback: Callable[[float, str], None] | None = None,
+    ) -> OperationResult:
         """Remove specific pages from PDF."""
-        result = OperationResult(
-            success=False,
-            operation=OperationType.REMOVE_PAGES,
-            input_files=[input_path]
-        )
+        result = OperationResult(success=False, operation=OperationType.REMOVE_PAGES, input_files=[input_path])
 
         try:
             success = self.engine.remove_pages(input_path, pages, output_path)
@@ -311,15 +322,16 @@ class PDFToolkit:
 
         return result
 
-    def rotate_pages(self, input_path: str, output_path: str,
-                      pages: List[int], rotation: int,
-                      progress_callback: Optional[Callable[[float, str], None]] = None) -> OperationResult:
+    def rotate_pages(
+        self,
+        input_path: str,
+        output_path: str,
+        pages: list[int],
+        rotation: int,
+        progress_callback: Callable[[float, str], None] | None = None,
+    ) -> OperationResult:
         """Rotate specific pages in PDF."""
-        result = OperationResult(
-            success=False,
-            operation=OperationType.ROTATE,
-            input_files=[input_path]
-        )
+        result = OperationResult(success=False, operation=OperationType.ROTATE, input_files=[input_path])
 
         try:
             success = self.engine.rotate_pages(input_path, pages, rotation, output_path)
@@ -335,15 +347,15 @@ class PDFToolkit:
 
         return result
 
-    def reorder_pages(self, input_path: str, output_path: str,
-                       new_order: List[int],
-                       progress_callback: Optional[Callable[[float, str], None]] = None) -> OperationResult:
+    def reorder_pages(
+        self,
+        input_path: str,
+        output_path: str,
+        new_order: list[int],
+        progress_callback: Callable[[float, str], None] | None = None,
+    ) -> OperationResult:
         """Reorder pages in PDF."""
-        result = OperationResult(
-            success=False,
-            operation=OperationType.REORDER,
-            input_files=[input_path]
-        )
+        result = OperationResult(success=False, operation=OperationType.REORDER, input_files=[input_path])
 
         try:
             success = self.engine.reorder_pages(input_path, new_order, output_path)
@@ -361,16 +373,16 @@ class PDFToolkit:
 
     # ==================== Image Operations ====================
 
-    def extract_images(self, input_path: str, output_dir: str,
-                        format: ImageFormat = ImageFormat.PNG,
-                        min_size: int = 100,
-                        progress_callback: Optional[Callable[[float, str], None]] = None) -> OperationResult:
+    def extract_images(
+        self,
+        input_path: str,
+        output_dir: str,
+        format: ImageFormat = ImageFormat.PNG,
+        min_size: int = 100,
+        progress_callback: Callable[[float, str], None] | None = None,
+    ) -> OperationResult:
         """Extract images from PDF."""
-        result = OperationResult(
-            success=False,
-            operation=OperationType.EXTRACT_IMAGES,
-            input_files=[input_path]
-        )
+        result = OperationResult(success=False, operation=OperationType.EXTRACT_IMAGES, input_files=[input_path])
 
         try:
             FileUtils.ensure_dir(output_dir)
@@ -393,17 +405,17 @@ class PDFToolkit:
 
         return result
 
-    def pdf_to_images(self, input_path: str, output_dir: str,
-                       format: ImageFormat = ImageFormat.PNG,
-                       dpi: int = 150,
-                       pages: Optional[List[int]] = None,
-                       progress_callback: Optional[Callable[[float, str], None]] = None) -> OperationResult:
+    def pdf_to_images(
+        self,
+        input_path: str,
+        output_dir: str,
+        format: ImageFormat = ImageFormat.PNG,
+        dpi: int = 150,
+        pages: list[int] | None = None,
+        progress_callback: Callable[[float, str], None] | None = None,
+    ) -> OperationResult:
         """Convert PDF pages to images."""
-        result = OperationResult(
-            success=False,
-            operation=OperationType.PDF_TO_IMAGES,
-            input_files=[input_path]
-        )
+        result = OperationResult(success=False, operation=OperationType.PDF_TO_IMAGES, input_files=[input_path])
 
         try:
             FileUtils.ensure_dir(output_dir)
@@ -426,14 +438,11 @@ class PDFToolkit:
 
         return result
 
-    def images_to_pdf(self, image_files: List[str], output_path: str,
-                       progress_callback: Optional[Callable[[float, str], None]] = None) -> OperationResult:
+    def images_to_pdf(
+        self, image_files: list[str], output_path: str, progress_callback: Callable[[float, str], None] | None = None
+    ) -> OperationResult:
         """Convert images to PDF."""
-        result = OperationResult(
-            success=False,
-            operation=OperationType.IMAGES_TO_PDF,
-            input_files=image_files
-        )
+        result = OperationResult(success=False, operation=OperationType.IMAGES_TO_PDF, input_files=image_files)
 
         try:
             if not PIL_AVAILABLE:
@@ -455,8 +464,8 @@ class PDFToolkit:
                 # in an Any-typed local to keep mypy happy without losing
                 # runtime semantics.
                 opened: Any = Image.open(img_path)
-                if opened.mode != 'RGB':
-                    opened = opened.convert('RGB')
+                if opened.mode != "RGB":
+                    opened = opened.convert("RGB")
                 images.append(opened)
 
             if images:
@@ -477,15 +486,15 @@ class PDFToolkit:
 
     # ==================== Text Operations ====================
 
-    def extract_text(self, input_path: str, output_path: str,
-                      pages: Optional[List[int]] = None,
-                      progress_callback: Optional[Callable[[float, str], None]] = None) -> OperationResult:
+    def extract_text(
+        self,
+        input_path: str,
+        output_path: str,
+        pages: list[int] | None = None,
+        progress_callback: Callable[[float, str], None] | None = None,
+    ) -> OperationResult:
         """Extract text from PDF."""
-        result = OperationResult(
-            success=False,
-            operation=OperationType.EXTRACT_TEXT,
-            input_files=[input_path]
-        )
+        result = OperationResult(success=False, operation=OperationType.EXTRACT_TEXT, input_files=[input_path])
 
         try:
             if progress_callback:
@@ -493,7 +502,7 @@ class PDFToolkit:
 
             text = self.engine.extract_text(input_path, pages)
 
-            with open(output_path, 'w', encoding='utf-8') as f:
+            with open(output_path, "w", encoding="utf-8") as f:
                 f.write(text)
 
             result.success = True
@@ -512,16 +521,16 @@ class PDFToolkit:
 
     # ==================== Security Operations ====================
 
-    def protect_pdf(self, input_path: str, output_path: str,
-                     user_password: str = "",
-                     owner_password: str = "",
-                     progress_callback: Optional[Callable[[float, str], None]] = None) -> OperationResult:
+    def protect_pdf(
+        self,
+        input_path: str,
+        output_path: str,
+        user_password: str = "",
+        owner_password: str = "",
+        progress_callback: Callable[[float, str], None] | None = None,
+    ) -> OperationResult:
         """Add password protection to PDF."""
-        result = OperationResult(
-            success=False,
-            operation=OperationType.PROTECT,
-            input_files=[input_path]
-        )
+        result = OperationResult(success=False, operation=OperationType.PROTECT, input_files=[input_path])
 
         try:
             if progress_callback:
@@ -543,15 +552,15 @@ class PDFToolkit:
 
         return result
 
-    def unlock_pdf(self, input_path: str, output_path: str,
-                    password: str,
-                    progress_callback: Optional[Callable[[float, str], None]] = None) -> OperationResult:
+    def unlock_pdf(
+        self,
+        input_path: str,
+        output_path: str,
+        password: str,
+        progress_callback: Callable[[float, str], None] | None = None,
+    ) -> OperationResult:
         """Remove password protection from PDF."""
-        result = OperationResult(
-            success=False,
-            operation=OperationType.UNLOCK,
-            input_files=[input_path]
-        )
+        result = OperationResult(success=False, operation=OperationType.UNLOCK, input_files=[input_path])
 
         try:
             if progress_callback:
@@ -575,27 +584,25 @@ class PDFToolkit:
 
     # ==================== Watermark Operations ====================
 
-    def add_watermark(self, input_path: str, output_path: str,
-                       text: str = "",
-                       image_path: str = "",
-                       opacity: float = 0.3,
-                       rotation: float = 45,
-                       position: str = "center",
-                       progress_callback: Optional[Callable[[float, str], None]] = None) -> OperationResult:
+    def add_watermark(
+        self,
+        input_path: str,
+        output_path: str,
+        text: str = "",
+        image_path: str = "",
+        opacity: float = 0.3,
+        rotation: float = 45,
+        position: str = "center",
+        progress_callback: Callable[[float, str], None] | None = None,
+    ) -> OperationResult:
         """Add watermark to PDF."""
-        result = OperationResult(
-            success=False,
-            operation=OperationType.WATERMARK,
-            input_files=[input_path]
-        )
+        result = OperationResult(success=False, operation=OperationType.WATERMARK, input_files=[input_path])
 
         try:
             if progress_callback:
                 progress_callback(0, "Adding watermark...")
 
-            success = self.engine.add_watermark(
-                input_path, output_path, text, image_path, opacity, rotation, position
-            )
+            success = self.engine.add_watermark(input_path, output_path, text, image_path, opacity, rotation, position)
 
             if success:
                 result.success = True
@@ -617,15 +624,15 @@ class PDFToolkit:
         """Get PDF metadata."""
         return self.engine.get_metadata(input_path)
 
-    def set_metadata(self, input_path: str, output_path: str,
-                      metadata: Dict[str, str],
-                      progress_callback: Optional[Callable[[float, str], None]] = None) -> OperationResult:
+    def set_metadata(
+        self,
+        input_path: str,
+        output_path: str,
+        metadata: dict[str, str],
+        progress_callback: Callable[[float, str], None] | None = None,
+    ) -> OperationResult:
         """Set PDF metadata."""
-        result = OperationResult(
-            success=False,
-            operation=OperationType.METADATA,
-            input_files=[input_path]
-        )
+        result = OperationResult(success=False, operation=OperationType.METADATA, input_files=[input_path])
 
         try:
             if progress_callback:
@@ -649,14 +656,11 @@ class PDFToolkit:
 
     # ==================== Repair Operations ====================
 
-    def repair_pdf(self, input_path: str, output_path: str,
-                    progress_callback: Optional[Callable[[float, str], None]] = None) -> OperationResult:
+    def repair_pdf(
+        self, input_path: str, output_path: str, progress_callback: Callable[[float, str], None] | None = None
+    ) -> OperationResult:
         """Attempt to repair corrupted PDF."""
-        result = OperationResult(
-            success=False,
-            operation=OperationType.REPAIR,
-            input_files=[input_path]
-        )
+        result = OperationResult(success=False, operation=OperationType.REPAIR, input_files=[input_path])
 
         try:
             if progress_callback:
@@ -677,16 +681,14 @@ class PDFToolkit:
             self.logger.error(f"Repair failed: {e}", "Toolkit")
 
         return result
+
     # ==================== Conversion Operations ====================
 
-    def pdf_to_word(self, input_path: str, output_path: str,
-                     progress_callback: Optional[Callable[[float, str], None]] = None) -> OperationResult:
+    def pdf_to_word(
+        self, input_path: str, output_path: str, progress_callback: Callable[[float, str], None] | None = None
+    ) -> OperationResult:
         """Convert PDF to Word document (DOCX)."""
-        result = OperationResult(
-            success=False,
-            operation=OperationType.PDF_TO_WORD,
-            input_files=[input_path]
-        )
+        result = OperationResult(success=False, operation=OperationType.PDF_TO_WORD, input_files=[input_path])
 
         try:
             if progress_callback:
@@ -695,6 +697,7 @@ class PDFToolkit:
             # Try pdf2docx first
             try:
                 from pdf2docx import Converter
+
                 cv = Converter(input_path)
                 cv.convert(output_path)
                 cv.close()
@@ -705,6 +708,7 @@ class PDFToolkit:
                 # Fallback: extract text and create simple docx
                 try:
                     from docx import Document
+
                     doc = Document()
                     text = self.engine.extract_text(input_path)
 
@@ -728,24 +732,25 @@ class PDFToolkit:
 
         return result
 
-    def pdf_to_pptx(self, input_path: str, output_path: str,
-                     dpi: int = 150,
-                     progress_callback: Optional[Callable[[float, str], None]] = None) -> OperationResult:
+    def pdf_to_pptx(
+        self,
+        input_path: str,
+        output_path: str,
+        dpi: int = 150,
+        progress_callback: Callable[[float, str], None] | None = None,
+    ) -> OperationResult:
         """Convert PDF to PowerPoint (PPTX) - each page as a slide."""
-        result = OperationResult(
-            success=False,
-            operation=OperationType.PDF_TO_PPTX,
-            input_files=[input_path]
-        )
+        result = OperationResult(success=False, operation=OperationType.PDF_TO_PPTX, input_files=[input_path])
 
         try:
             if progress_callback:
                 progress_callback(0, "Converting to PowerPoint...")
 
             try:
+                import tempfile
+
                 from pptx import Presentation
                 from pptx.util import Inches
-                import tempfile
 
                 prs = Presentation()
                 prs.slide_width = Inches(10)
@@ -766,10 +771,7 @@ class PDFToolkit:
 
                         # Add image to slide
                         slide.shapes.add_picture(
-                            img_path,
-                            Inches(0), Inches(0),
-                            width=prs.slide_width,
-                            height=prs.slide_height
+                            img_path, Inches(0), Inches(0), width=prs.slide_width, height=prs.slide_height
                         )
 
                 prs.save(output_path)
@@ -789,15 +791,15 @@ class PDFToolkit:
 
         return result
 
-    def excel_to_pdf(self, input_path: str, output_path: str,
-                      fit_to_page: bool = True,
-                      progress_callback: Optional[Callable[[float, str], None]] = None) -> OperationResult:
+    def excel_to_pdf(
+        self,
+        input_path: str,
+        output_path: str,
+        fit_to_page: bool = True,
+        progress_callback: Callable[[float, str], None] | None = None,
+    ) -> OperationResult:
         """Convert Excel file to PDF."""
-        result = OperationResult(
-            success=False,
-            operation=OperationType.EXCEL_TO_PDF,
-            input_files=[input_path]
-        )
+        result = OperationResult(success=False, operation=OperationType.EXCEL_TO_PDF, input_files=[input_path])
 
         try:
             if progress_callback:
@@ -805,10 +807,10 @@ class PDFToolkit:
 
             try:
                 import pandas as pd
-                from reportlab.lib.pagesizes import A4, landscape
-                from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph
-                from reportlab.lib.styles import getSampleStyleSheet
                 from reportlab.lib import colors
+                from reportlab.lib.pagesizes import A4, landscape
+                from reportlab.lib.styles import getSampleStyleSheet
+                from reportlab.platypus import Paragraph, SimpleDocTemplate, Table, TableStyle
 
                 # Read Excel file
                 xls = pd.ExcelFile(input_path)
@@ -833,19 +835,23 @@ class PDFToolkit:
                     data = [[str(cell)[:50] if len(str(cell)) > 50 else str(cell) for cell in row] for row in data]
 
                     table = Table(data)
-                    table.setStyle(TableStyle([
-                        ("BACKGROUND", (0, 0), (-1, 0), colors.grey),
-                        ("TEXTCOLOR", (0, 0), (-1, 0), colors.whitesmoke),
-                        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-                        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                        ("FONTSIZE", (0, 0), (-1, 0), 10),
-                        ("BOTTOMPADDING", (0, 0), (-1, 0), 12),
-                        ("BACKGROUND", (0, 1), (-1, -1), colors.beige),
-                        ("TEXTCOLOR", (0, 1), (-1, -1), colors.black),
-                        ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
-                        ("FONTSIZE", (0, 1), (-1, -1), 8),
-                        ("GRID", (0, 0), (-1, -1), 1, colors.black)
-                    ]))
+                    table.setStyle(
+                        TableStyle(
+                            [
+                                ("BACKGROUND", (0, 0), (-1, 0), colors.grey),
+                                ("TEXTCOLOR", (0, 0), (-1, 0), colors.whitesmoke),
+                                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                                ("FONTSIZE", (0, 0), (-1, 0), 10),
+                                ("BOTTOMPADDING", (0, 0), (-1, 0), 12),
+                                ("BACKGROUND", (0, 1), (-1, -1), colors.beige),
+                                ("TEXTCOLOR", (0, 1), (-1, -1), colors.black),
+                                ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
+                                ("FONTSIZE", (0, 1), (-1, -1), 8),
+                                ("GRID", (0, 0), (-1, -1), 1, colors.black),
+                            ]
+                        )
+                    )
                     elements.append(table)
 
                 doc.build(elements)
@@ -865,15 +871,15 @@ class PDFToolkit:
 
         return result
 
-    def web_to_pdf(self, url: str, output_path: str,
-                    wait_time: int = 5,
-                    progress_callback: Optional[Callable[[float, str], None]] = None) -> OperationResult:
+    def web_to_pdf(
+        self,
+        url: str,
+        output_path: str,
+        wait_time: int = 5,
+        progress_callback: Callable[[float, str], None] | None = None,
+    ) -> OperationResult:
         """Convert web page to PDF."""
-        result = OperationResult(
-            success=False,
-            operation=OperationType.WEB_TO_PDF,
-            input_files=[url]
-        )
+        result = OperationResult(success=False, operation=OperationType.WEB_TO_PDF, input_files=[url])
 
         try:
             if progress_callback:
@@ -884,6 +890,7 @@ class PDFToolkit:
             # Method 1: Try weasyprint
             try:
                 from weasyprint import HTML
+
                 if progress_callback:
                     progress_callback(30, "Converting with WeasyPrint...")
                 HTML(url).write_pdf(output_path)
@@ -897,6 +904,7 @@ class PDFToolkit:
             if not success:
                 try:
                     import pdfkit
+
                     if progress_callback:
                         progress_callback(30, "Converting with pdfkit...")
                     pdfkit.from_url(url, output_path)
@@ -910,6 +918,7 @@ class PDFToolkit:
             if not success:
                 try:
                     from playwright.sync_api import sync_playwright
+
                     if progress_callback:
                         progress_callback(30, "Converting with Playwright...")
                     with sync_playwright() as p:
@@ -942,15 +951,15 @@ class PDFToolkit:
 
     # ==================== Form Fields Operations ====================
 
-    def extract_form_fields(self, input_path: str, output_path: str,
-                             export_format: str = "json",
-                             progress_callback: Optional[Callable[[float, str], None]] = None) -> OperationResult:
+    def extract_form_fields(
+        self,
+        input_path: str,
+        output_path: str,
+        export_format: str = "json",
+        progress_callback: Callable[[float, str], None] | None = None,
+    ) -> OperationResult:
         """Extract form fields from PDF."""
-        result = OperationResult(
-            success=False,
-            operation=OperationType.EXTRACT_FORM_FIELDS,
-            input_files=[input_path]
-        )
+        result = OperationResult(success=False, operation=OperationType.EXTRACT_FORM_FIELDS, input_files=[input_path])
 
         try:
             if progress_callback:
@@ -985,7 +994,9 @@ class PDFToolkit:
                             "is_read_only": bool(widget.field_flags & 1),
                             "is_required": bool(widget.field_flags & 2),
                             "max_length": getattr(widget, "text_maxlen", None),
-                            "choices": list(widget.choice_values) if hasattr(widget, "choice_values") and widget.choice_values else []
+                            "choices": list(widget.choice_values)
+                            if hasattr(widget, "choice_values") and widget.choice_values
+                            else [],
                         }
                         fields.append(field_info)
 
@@ -994,10 +1005,12 @@ class PDFToolkit:
             # Export based on format
             if export_format.lower() == "json":
                 import json
+
                 with open(output_path, "w", encoding="utf-8") as f:
                     json.dump(fields, f, indent=2, ensure_ascii=False)
             elif export_format.lower() == "csv":
                 import csv
+
                 if fields:
                     with open(output_path, "w", newline="", encoding="utf-8") as f:
                         writer = csv.DictWriter(f, fieldnames=fields[0].keys())
@@ -1012,10 +1025,7 @@ class PDFToolkit:
             result.success = True
             result.output_files = [output_path]
             result.message = f"Extracted {len(fields)} form fields"
-            result.details = {
-                "field_count": len(fields),
-                "fields": fields
-            }
+            result.details = {"field_count": len(fields), "fields": fields}
 
             if progress_callback:
                 progress_callback(100, "Extraction complete")
@@ -1036,20 +1046,17 @@ class PDFToolkit:
             4: "Text",
             5: "ListBox",
             6: "ComboBox",
-            7: "Signature"
+            7: "Signature",
         }
         return field_types.get(field_type, f"Type_{field_type}")
 
     # ==================== PDF Info Operations ====================
 
-    def get_pdf_info(self, input_path: str,
-                      progress_callback: Optional[Callable[[float, str], None]] = None) -> OperationResult:
+    def get_pdf_info(
+        self, input_path: str, progress_callback: Callable[[float, str], None] | None = None
+    ) -> OperationResult:
         """Get comprehensive PDF information."""
-        result = OperationResult(
-            success=False,
-            operation=OperationType.PDF_INFO,
-            input_files=[input_path]
-        )
+        result = OperationResult(success=False, operation=OperationType.PDF_INFO, input_files=[input_path])
 
         try:
             if progress_callback:
@@ -1168,9 +1175,13 @@ class PDFToolkit:
             size /= 1024
         return f"{size:.1f} TB"
 
-    def export_pdf_info(self, input_path: str, output_path: str,
-                         export_format: str = "json",
-                         progress_callback: Optional[Callable[[float, str], None]] = None) -> OperationResult:
+    def export_pdf_info(
+        self,
+        input_path: str,
+        output_path: str,
+        export_format: str = "json",
+        progress_callback: Callable[[float, str], None] | None = None,
+    ) -> OperationResult:
         """Analyze PDF and export info to a file (json | html | txt)."""
         # Run the analysis first; reuse get_pdf_info so we stay DRY.
         info_result = self.get_pdf_info(input_path, progress_callback)
@@ -1183,6 +1194,7 @@ class PDFToolkit:
         try:
             if fmt == "json":
                 import json
+
                 with open(output_path, "w", encoding="utf-8") as f:
                     json.dump(info, f, indent=2, ensure_ascii=False, default=str)
 
@@ -1192,9 +1204,16 @@ class PDFToolkit:
                     f.write(f"<title>PDF Info - {info.get('file_name', '')}</title></head><body>")
                     f.write(f"<h1>{info.get('file_name', 'PDF')}</h1>")
                     f.write("<h2>General</h2><ul>")
-                    for key in ("file_size_human", "page_count", "pdf_version",
-                                "is_encrypted", "image_count", "font_count",
-                                "annotation_count", "form_field_count"):
+                    for key in (
+                        "file_size_human",
+                        "page_count",
+                        "pdf_version",
+                        "is_encrypted",
+                        "image_count",
+                        "font_count",
+                        "annotation_count",
+                        "form_field_count",
+                    ):
                         f.write(f"<li><b>{key}:</b> {info.get(key, '')}</li>")
                     f.write("</ul>")
                     meta = info.get("metadata") or {}

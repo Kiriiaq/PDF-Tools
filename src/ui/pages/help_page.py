@@ -2,19 +2,19 @@
 Help page for PDF Tools Pro.
 """
 
-import customtkinter as ctk
-from typing import Optional, Callable, List
+from collections.abc import Callable
 
-from .base_page import BasePage
-from ..theme import Theme
-from ..components.workflow import WorkflowStep
+import customtkinter as ctk
+
 from ..components.options_panel import OptionDefinition
+from ..components.workflow import WorkflowStep
+from .base_page import BasePage
 
 
 class HelpPage(BasePage):
     """Help and documentation page."""
 
-    def __init__(self, master, log_callback: Optional[Callable] = None, **kwargs):
+    def __init__(self, master, log_callback: Callable | None = None, **kwargs):
         """Initialize help page."""
         self.module_name = "Help"
         super().__init__(master, log_callback, **kwargs)
@@ -27,17 +27,18 @@ class HelpPage(BasePage):
         self.right_panel.pack_forget()
 
         # Main scroll container
-        scroll_frame = ctk.CTkScrollableFrame(
-            self.left_panel,
-            fg_color="transparent"
-        )
+        scroll_frame = ctk.CTkScrollableFrame(self.left_panel, fg_color="transparent")
         scroll_frame.pack(fill="both", expand=True, padx=20, pady=20)
 
         # Welcome section
-        self._create_section(scroll_frame, "Bienvenue", [
-            "PDF Tools Pro est une application complete pour manipuler vos documents PDF.",
-            "Cette application unifie plusieurs outils en une seule interface moderne."
-        ])
+        self._create_section(
+            scroll_frame,
+            "Bienvenue",
+            [
+                "PDF Tools Pro est une application complete pour manipuler vos documents PDF.",
+                "Cette application unifie plusieurs outils en une seule interface moderne.",
+            ],
+        )
 
         # Features section
         features = [
@@ -45,17 +46,14 @@ class HelpPage(BasePage):
             ("Extracteur", "Extrayez toutes les annotations vers un fichier Excel avec captures d'ecran."),
             ("Surlignage", "Surlignez automatiquement des mots ou expressions dans vos documents."),
             ("Renommeur", "Renommez intelligemment vos PDFs academiques selon leurs metadonnees."),
-            ("Boite a outils", "Compression, fusion, division, rotation, conversion et plus.")
+            ("Boite a outils", "Compression, fusion, division, rotation, conversion et plus."),
         ]
 
         features_frame = ctk.CTkFrame(scroll_frame, fg_color=self.colors.bg_light, corner_radius=10)
         features_frame.pack(fill="x", pady=15)
 
         title = ctk.CTkLabel(
-            features_frame,
-            text="Fonctionnalites",
-            font=("Segoe UI", 18, "bold"),
-            text_color=self.colors.text_primary
+            features_frame, text="Fonctionnalites", font=("Segoe UI", 18, "bold"), text_color=self.colors.text_primary
         )
         title.pack(anchor="w", padx=20, pady=(15, 10))
 
@@ -64,18 +62,12 @@ class HelpPage(BasePage):
             item_frame.pack(fill="x", padx=20, pady=5)
 
             name_label = ctk.CTkLabel(
-                item_frame,
-                text=f"* {name}:",
-                font=("Segoe UI", 13, "bold"),
-                text_color=self.colors.primary
+                item_frame, text=f"* {name}:", font=("Segoe UI", 13, "bold"), text_color=self.colors.primary
             )
             name_label.pack(anchor="w")
 
             desc_label = ctk.CTkLabel(
-                item_frame,
-                text=f"  {desc}",
-                font=("Segoe UI", 12),
-                text_color=self.colors.text_secondary
+                item_frame, text=f"  {desc}", font=("Segoe UI", 12), text_color=self.colors.text_secondary
             )
             desc_label.pack(anchor="w")
 
@@ -87,7 +79,7 @@ class HelpPage(BasePage):
             ("Ctrl+S", "Sauvegarder le resultat"),
             ("Ctrl+Q", "Quitter l'application"),
             ("F1", "Afficher l'aide"),
-            ("Echap", "Annuler l'operation en cours")
+            ("Echap", "Annuler l'operation en cours"),
         ]
 
         shortcuts_frame = ctk.CTkFrame(scroll_frame, fg_color=self.colors.bg_light, corner_radius=10)
@@ -97,7 +89,7 @@ class HelpPage(BasePage):
             shortcuts_frame,
             text="Raccourcis clavier",
             font=("Segoe UI", 18, "bold"),
-            text_color=self.colors.text_primary
+            text_color=self.colors.text_primary,
         )
         title.pack(anchor="w", padx=20, pady=(15, 10))
 
@@ -106,19 +98,12 @@ class HelpPage(BasePage):
             item_frame.pack(fill="x", padx=20, pady=3)
 
             key_label = ctk.CTkLabel(
-                item_frame,
-                text=shortcut,
-                font=("Consolas", 12, "bold"),
-                text_color=self.colors.accent,
-                width=80
+                item_frame, text=shortcut, font=("Consolas", 12, "bold"), text_color=self.colors.accent, width=80
             )
             key_label.pack(side="left")
 
             action_label = ctk.CTkLabel(
-                item_frame,
-                text=action,
-                font=("Segoe UI", 12),
-                text_color=self.colors.text_secondary
+                item_frame, text=action, font=("Segoe UI", 12), text_color=self.colors.text_secondary
             )
             action_label.pack(side="left", padx=10)
 
@@ -129,10 +114,7 @@ class HelpPage(BasePage):
         support_frame.pack(fill="x", pady=15)
 
         title = ctk.CTkLabel(
-            support_frame,
-            text="Support et contact",
-            font=("Segoe UI", 18, "bold"),
-            text_color=self.colors.text_primary
+            support_frame, text="Support et contact", font=("Segoe UI", 18, "bold"), text_color=self.colors.text_primary
         )
         title.pack(anchor="w", padx=20, pady=(15, 10))
 
@@ -141,7 +123,7 @@ class HelpPage(BasePage):
             text="Pour signaler un bug ou suggerer une amelioration,\nveuillez contacter l'equipe de developpement.",
             font=("Segoe UI", 12),
             text_color=self.colors.text_secondary,
-            justify="left"
+            justify="left",
         )
         info_label.pack(anchor="w", padx=20, pady=10)
 
@@ -155,15 +137,15 @@ class HelpPage(BasePage):
             version_frame,
             text="PDF Tools Pro v1.0.0 | Licence MIT",
             font=("Segoe UI", 11),
-            text_color=self.colors.text_muted
+            text_color=self.colors.text_muted,
         )
         version_label.pack()
 
-    def _get_workflow_steps(self) -> List[WorkflowStep]:
+    def _get_workflow_steps(self) -> list[WorkflowStep]:
         """Get workflow steps - not used for help page."""
         return []
 
-    def _get_options(self) -> List[OptionDefinition]:
+    def _get_options(self) -> list[OptionDefinition]:
         """Get options - not used for help page."""
         return []
 
@@ -173,10 +155,7 @@ class HelpPage(BasePage):
         frame.pack(fill="x", pady=10)
 
         title_label = ctk.CTkLabel(
-            frame,
-            text=title,
-            font=("Segoe UI", 18, "bold"),
-            text_color=self.colors.text_primary
+            frame, text=title, font=("Segoe UI", 18, "bold"), text_color=self.colors.text_primary
         )
         title_label.pack(anchor="w", padx=20, pady=(15, 10))
 
@@ -187,7 +166,7 @@ class HelpPage(BasePage):
                 font=("Segoe UI", 12),
                 text_color=self.colors.text_secondary,
                 wraplength=700,
-                justify="left"
+                justify="left",
             )
             para_label.pack(anchor="w", padx=20, pady=5)
 

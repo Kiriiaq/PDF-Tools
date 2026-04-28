@@ -4,12 +4,13 @@ Modern dark theme configuration.
 """
 
 from dataclasses import dataclass
-from typing import Dict, Any
+from typing import Any
 
 
 @dataclass
 class Colors:
     """Color palette for the application."""
+
     # Primary colors
     primary: str = "#3B82F6"  # Blue
     primary_hover: str = "#2563EB"
@@ -59,6 +60,7 @@ class Colors:
 @dataclass
 class Fonts:
     """Font configuration."""
+
     family: str = "Segoe UI"
     family_mono: str = "Consolas"
 
@@ -77,6 +79,7 @@ class Fonts:
 @dataclass
 class Spacing:
     """Spacing and padding values."""
+
     xs: int = 4
     sm: int = 8
     md: int = 12
@@ -88,6 +91,7 @@ class Spacing:
 @dataclass
 class Radius:
     """Border radius values."""
+
     sm: int = 4
     md: int = 6
     lg: int = 8
@@ -106,34 +110,24 @@ class Theme:
         self.spacing = Spacing()
         self.radius = Radius()
 
-    def get_ctk_config(self) -> Dict[str, Any]:
+    def get_ctk_config(self) -> dict[str, Any]:
         """Get CustomTkinter configuration."""
-        return {
-            "appearance_mode": "dark" if self.dark_mode else "light",
-            "default_color_theme": "blue"
-        }
+        return {"appearance_mode": "dark" if self.dark_mode else "light", "default_color_theme": "blue"}
 
-    def get_widget_styles(self) -> Dict[str, Dict[str, Any]]:
+    def get_widget_styles(self) -> dict[str, dict[str, Any]]:
         """Get widget style configurations."""
         c = self.colors
         f = self.fonts
-        s = self.spacing
 
         return {
-            "frame": {
-                "fg_color": c.bg_medium,
-                "corner_radius": self.radius.lg
-            },
-            "frame_dark": {
-                "fg_color": c.bg_dark,
-                "corner_radius": self.radius.lg
-            },
+            "frame": {"fg_color": c.bg_medium, "corner_radius": self.radius.lg},
+            "frame_dark": {"fg_color": c.bg_dark, "corner_radius": self.radius.lg},
             "button_primary": {
                 "fg_color": c.primary,
                 "hover_color": c.primary_hover,
                 "text_color": c.text_primary,
                 "corner_radius": self.radius.md,
-                "font": (f.family, f.size_md)
+                "font": (f.family, f.size_md),
             },
             "button_secondary": {
                 "fg_color": c.surface,
@@ -142,21 +136,21 @@ class Theme:
                 "corner_radius": self.radius.md,
                 "border_width": 1,
                 "border_color": c.border,
-                "font": (f.family, f.size_md)
+                "font": (f.family, f.size_md),
             },
             "button_danger": {
                 "fg_color": c.error,
                 "hover_color": "#DC2626",
                 "text_color": c.text_primary,
                 "corner_radius": self.radius.md,
-                "font": (f.family, f.size_md)
+                "font": (f.family, f.size_md),
             },
             "button_success": {
                 "fg_color": c.success,
                 "hover_color": "#16A34A",
                 "text_color": c.text_primary,
                 "corner_radius": self.radius.md,
-                "font": (f.family, f.size_md)
+                "font": (f.family, f.size_md),
             },
             "entry": {
                 "fg_color": c.bg_light,
@@ -164,32 +158,23 @@ class Theme:
                 "text_color": c.text_primary,
                 "placeholder_text_color": c.text_muted,
                 "corner_radius": self.radius.md,
-                "font": (f.family, f.size_md)
+                "font": (f.family, f.size_md),
             },
-            "label": {
-                "text_color": c.text_primary,
-                "font": (f.family, f.size_md)
-            },
-            "label_secondary": {
-                "text_color": c.text_secondary,
-                "font": (f.family, f.size_sm)
-            },
-            "label_title": {
-                "text_color": c.text_primary,
-                "font": (f.family, f.size_xl, f.weight_bold)
-            },
+            "label": {"text_color": c.text_primary, "font": (f.family, f.size_md)},
+            "label_secondary": {"text_color": c.text_secondary, "font": (f.family, f.size_sm)},
+            "label_title": {"text_color": c.text_primary, "font": (f.family, f.size_xl, f.weight_bold)},
             "checkbox": {
                 "fg_color": c.primary,
                 "hover_color": c.primary_hover,
                 "border_color": c.border,
                 "text_color": c.text_primary,
-                "font": (f.family, f.size_md)
+                "font": (f.family, f.size_md),
             },
             "switch": {
                 "fg_color": c.bg_light,
                 "progress_color": c.primary,
                 "button_color": c.text_primary,
-                "button_hover_color": c.text_secondary
+                "button_hover_color": c.text_secondary,
             },
             "dropdown": {
                 "fg_color": c.bg_light,
@@ -199,49 +184,38 @@ class Theme:
                 "dropdown_hover_color": c.surface_hover,
                 "text_color": c.text_primary,
                 "corner_radius": self.radius.md,
-                "font": (f.family, f.size_md)
+                "font": (f.family, f.size_md),
             },
             "textbox": {
                 "fg_color": c.bg_light,
                 "border_color": c.border,
                 "text_color": c.text_primary,
                 "corner_radius": self.radius.md,
-                "font": (f.family_mono, f.size_sm)
+                "font": (f.family_mono, f.size_sm),
             },
-            "progressbar": {
-                "fg_color": c.bg_light,
-                "progress_color": c.primary,
-                "corner_radius": self.radius.sm
-            },
+            "progressbar": {"fg_color": c.bg_light, "progress_color": c.primary, "corner_radius": self.radius.sm},
             "slider": {
                 "fg_color": c.bg_light,
                 "progress_color": c.primary,
                 "button_color": c.text_primary,
-                "button_hover_color": c.primary
+                "button_hover_color": c.primary,
             },
-            "scrollbar": {
-                "fg_color": c.bg_dark,
-                "button_color": c.bg_light,
-                "button_hover_color": c.bg_hover
-            },
+            "scrollbar": {"fg_color": c.bg_dark, "button_color": c.bg_light, "button_hover_color": c.bg_hover},
             "tabview": {
                 "fg_color": c.bg_medium,
                 "segmented_button_fg_color": c.bg_dark,
                 "segmented_button_selected_color": c.primary,
                 "segmented_button_unselected_color": c.bg_light,
                 "text_color": c.text_primary,
-                "corner_radius": self.radius.lg
+                "corner_radius": self.radius.lg,
             },
-            "sidebar": {
-                "fg_color": c.bg_dark,
-                "corner_radius": 0
-            },
+            "sidebar": {"fg_color": c.bg_dark, "corner_radius": 0},
             "card": {
                 "fg_color": c.surface,
                 "corner_radius": self.radius.lg,
                 "border_width": 1,
-                "border_color": c.border
-            }
+                "border_color": c.border,
+            },
         }
 
     def get_status_color(self, status: str) -> str:
@@ -258,7 +232,7 @@ class Theme:
             "failed": self.colors.status_error,
             "warning": self.colors.status_warning,
             "skipped": self.colors.status_skipped,
-            "disabled": self.colors.status_skipped
+            "disabled": self.colors.status_skipped,
         }
         return status_map.get(status.lower(), self.colors.text_muted)
 
@@ -276,6 +250,6 @@ class Theme:
             "failed": "❌",
             "warning": "⚠️",
             "skipped": "⏭️",
-            "disabled": "🚫"
+            "disabled": "🚫",
         }
         return icon_map.get(status.lower(), "•")

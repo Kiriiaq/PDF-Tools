@@ -3,18 +3,16 @@ Renamer page for PDF Tools Pro.
 Intelligent PDF renaming based on metadata.
 """
 
-import customtkinter as ctk
-from typing import Optional, List
 import os
 from pathlib import Path
 
-from .base_page import BasePage
-from ..components.file_list import FileListPanel
-from ..components.workflow import WorkflowStep, StepStatus
+import customtkinter as ctk
+
+from ...modules.renamer import PDFRenamer
 from ..components.options_panel import OptionDefinition
 from ..components.tooltip import ToolTip
-from ...core.logger import LogLevel
-from ...modules.renamer import PDFRenamer
+from ..components.workflow import WorkflowStep
+from .base_page import BasePage
 
 
 class RenamerPage(BasePage):
@@ -23,7 +21,7 @@ class RenamerPage(BasePage):
     def __init__(self, master, **kwargs):
         """Initialize renamer page."""
         self.renamer = PDFRenamer()
-        self.files: List[str] = []
+        self.files: list[str] = []
 
         super().__init__(master, **kwargs)
         self.module_name = "Renamer"
@@ -51,7 +49,7 @@ class RenamerPage(BasePage):
             fg_color=self.colors.bg_medium,
             corner_radius=12,
             border_width=1,
-            border_color=self.colors.border
+            border_color=self.colors.border,
         )
         preview_frame.pack(fill="x")
 
@@ -60,10 +58,7 @@ class RenamerPage(BasePage):
         header.pack(fill="x", padx=12, pady=8)
 
         ctk.CTkLabel(
-            header,
-            text="Apercu du renommage",
-            font=("Segoe UI", 14, "bold"),
-            text_color=self.colors.text_primary
+            header, text="Apercu du renommage", font=("Segoe UI", 14, "bold"), text_color=self.colors.text_primary
         ).pack(side="left")
 
         refresh_btn = ctk.CTkButton(
@@ -74,23 +69,19 @@ class RenamerPage(BasePage):
             fg_color=self.colors.surface,
             hover_color=self.colors.surface_hover,
             font=("Segoe UI", 11),
-            command=self._refresh_preview
+            command=self._refresh_preview,
         )
         refresh_btn.pack(side="right")
 
         # Preview list
-        self.preview_list = ctk.CTkScrollableFrame(
-            preview_frame,
-            fg_color="transparent",
-            height=120
-        )
+        self.preview_list = ctk.CTkScrollableFrame(preview_frame, fg_color="transparent", height=120)
         self.preview_list.pack(fill="x", padx=12, pady=(0, 12))
 
         self.preview_label = ctk.CTkLabel(
             self.preview_list,
             text="Selectionnez des fichiers pour voir l'apercu",
             font=("Segoe UI", 11),
-            text_color=self.colors.text_muted
+            text_color=self.colors.text_muted,
         )
         self.preview_label.pack(pady=20)
 
@@ -101,7 +92,7 @@ class RenamerPage(BasePage):
             fg_color=self.colors.bg_medium,
             corner_radius=12,
             border_width=1,
-            border_color=self.colors.border
+            border_color=self.colors.border,
         )
         template_frame.pack(fill="x", pady=(0, 15))
 
@@ -110,10 +101,7 @@ class RenamerPage(BasePage):
         header.pack(fill="x", padx=12, pady=8)
 
         ctk.CTkLabel(
-            header,
-            text="Modele de nommage",
-            font=("Segoe UI", 14, "bold"),
-            text_color=self.colors.text_primary
+            header, text="Modele de nommage", font=("Segoe UI", 14, "bold"), text_color=self.colors.text_primary
         ).pack(side="left")
 
         # Template entry
@@ -129,7 +117,7 @@ class RenamerPage(BasePage):
             text_color=self.colors.text_primary,
             font=("Consolas", 12),
             height=40,
-            placeholder_text="ex: {YYYY} - {A1} - {T}"
+            placeholder_text="ex: {YYYY} - {A1} - {T}",
         )
         template_entry.pack(fill="x", pady=(0, 4))
 
@@ -137,15 +125,12 @@ class RenamerPage(BasePage):
             content,
             text="Exemple resultat : 2024 - Dupont et al. - Titre de l'article",
             font=("Segoe UI", 10),
-            text_color=self.colors.text_muted
+            text_color=self.colors.text_muted,
         ).pack(anchor="w", pady=(0, 4))
 
         # Tags help
         ctk.CTkLabel(
-            content,
-            text="Tags disponibles :",
-            font=("Segoe UI", 11),
-            text_color=self.colors.text_secondary
+            content, text="Tags disponibles :", font=("Segoe UI", 11), text_color=self.colors.text_secondary
         ).pack(anchor="w")
 
         # Tags grid
@@ -161,7 +146,7 @@ class RenamerPage(BasePage):
             ("{Aall}", "Tous les auteurs"),
             ("{J}", "Journal complet"),
             ("{Jabbr}", "Journal abrege"),
-            ("{DOI}", "DOI")
+            ("{DOI}", "DOI"),
         ]
 
         for i, (tag, desc) in enumerate(tags):
@@ -176,7 +161,7 @@ class RenamerPage(BasePage):
                 fg_color=self.colors.surface,
                 hover_color=self.colors.surface_hover,
                 font=("Consolas", 10),
-                command=lambda t=tag: self._insert_tag(t)
+                command=lambda t=tag: self._insert_tag(t),
             )
             btn.grid(row=row, column=col, padx=2, pady=2, sticky="w")
             ToolTip(btn, desc)
@@ -193,7 +178,7 @@ class RenamerPage(BasePage):
             fg_color=self.colors.bg_medium,
             corner_radius=12,
             border_width=1,
-            border_color=self.colors.border
+            border_color=self.colors.border,
         )
         options_frame.pack(fill="x", pady=(0, 15))
 
@@ -201,12 +186,9 @@ class RenamerPage(BasePage):
         header = ctk.CTkFrame(options_frame, fg_color="transparent")
         header.pack(fill="x", padx=12, pady=8)
 
-        ctk.CTkLabel(
-            header,
-            text="Options",
-            font=("Segoe UI", 14, "bold"),
-            text_color=self.colors.text_primary
-        ).pack(side="left")
+        ctk.CTkLabel(header, text="Options", font=("Segoe UI", 14, "bold"), text_color=self.colors.text_primary).pack(
+            side="left"
+        )
 
         # Options content
         content = ctk.CTkFrame(options_frame, fg_color="transparent")
@@ -219,7 +201,7 @@ class RenamerPage(BasePage):
             text="Gerer les doublons (ajouter numero)",
             variable=self.handle_duplicates,
             fg_color=self.colors.primary,
-            font=("Segoe UI", 12)
+            font=("Segoe UI", 12),
         ).pack(anchor="w", pady=(0, 8))
 
         # Lowercase
@@ -229,7 +211,7 @@ class RenamerPage(BasePage):
             text="Convertir en minuscules",
             variable=self.lowercase,
             fg_color=self.colors.primary,
-            font=("Segoe UI", 12)
+            font=("Segoe UI", 12),
         ).pack(anchor="w", pady=(0, 8))
 
         # Replace spaces
@@ -239,15 +221,12 @@ class RenamerPage(BasePage):
             text="Remplacer espaces par underscore",
             variable=self.replace_spaces,
             fg_color=self.colors.primary,
-            font=("Segoe UI", 12)
+            font=("Segoe UI", 12),
         ).pack(anchor="w", pady=(0, 8))
 
         # Max length
         ctk.CTkLabel(
-            content,
-            text="Longueur max du nom",
-            font=("Segoe UI", 12),
-            text_color=self.colors.text_primary
+            content, text="Longueur max du nom", font=("Segoe UI", 12), text_color=self.colors.text_primary
         ).pack(anchor="w", pady=(0, 4))
 
         length_frame = ctk.CTkFrame(content, fg_color="transparent")
@@ -260,22 +239,16 @@ class RenamerPage(BasePage):
             to=255,
             variable=self.max_length,
             fg_color=self.colors.bg_light,
-            progress_color=self.colors.primary
+            progress_color=self.colors.primary,
         )
         length_slider.pack(side="left", fill="x", expand=True, padx=(0, 8))
 
         self.length_label = ctk.CTkLabel(
-            length_frame,
-            text="200",
-            font=("Segoe UI", 11),
-            text_color=self.colors.text_secondary,
-            width=40
+            length_frame, text="200", font=("Segoe UI", 11), text_color=self.colors.text_secondary, width=40
         )
         self.length_label.pack(side="right")
 
-        self.max_length.trace_add("write", lambda *_: self.length_label.configure(
-            text=str(self.max_length.get())
-        ))
+        self.max_length.trace_add("write", lambda *_: self.length_label.configure(text=str(self.max_length.get())))
 
     def _create_actions(self):
         """Create action buttons."""
@@ -291,7 +264,7 @@ class RenamerPage(BasePage):
             hover_color=self.colors.primary_hover,
             font=("Segoe UI", 14, "bold"),
             state="disabled",
-            command=self._run_renaming
+            command=self._run_renaming,
         )
         self.run_btn.pack(fill="x", pady=(0, 8))
 
@@ -306,7 +279,7 @@ class RenamerPage(BasePage):
             border_color=self.colors.border,
             font=("Segoe UI", 12),
             state="disabled",
-            command=self.cancel_processing
+            command=self.cancel_processing,
         )
         self.cancel_btn.pack(fill="x")
 
@@ -315,23 +288,17 @@ class RenamerPage(BasePage):
         self.progress_frame.pack(fill="x", pady=(15, 0))
 
         self.progress_bar = ctk.CTkProgressBar(
-            self.progress_frame,
-            fg_color=self.colors.bg_light,
-            progress_color=self.colors.primary,
-            height=8
+            self.progress_frame, fg_color=self.colors.bg_light, progress_color=self.colors.primary, height=8
         )
         self.progress_bar.pack(fill="x")
         self.progress_bar.set(0)
 
         self.progress_label = ctk.CTkLabel(
-            self.progress_frame,
-            text="",
-            font=("Segoe UI", 11),
-            text_color=self.colors.text_muted
+            self.progress_frame, text="", font=("Segoe UI", 11), text_color=self.colors.text_muted
         )
         self.progress_label.pack(pady=(4, 0))
 
-    def _on_files_changed(self, files: List[str]):
+    def _on_files_changed(self, files: list[str]):
         """Handle files changed."""
         self.files = files
 
@@ -353,7 +320,7 @@ class RenamerPage(BasePage):
             self.preview_list,
             text="Selectionnez des fichiers pour voir l'apercu",
             font=("Segoe UI", 11),
-            text_color=self.colors.text_muted
+            text_color=self.colors.text_muted,
         )
         self.preview_label.pack(pady=20)
 
@@ -389,7 +356,7 @@ class RenamerPage(BasePage):
                 text=old_name[:40] + "..." if len(old_name) > 40 else old_name,
                 font=("Segoe UI", 10),
                 text_color=self.colors.text_muted,
-                anchor="w"
+                anchor="w",
             ).pack(fill="x")
 
             ctk.CTkLabel(
@@ -397,7 +364,7 @@ class RenamerPage(BasePage):
                 text="-> " + (new_name[:40] + "..." if len(new_name) > 40 else new_name),
                 font=("Segoe UI", 10),
                 text_color=self.colors.success,
-                anchor="w"
+                anchor="w",
             ).pack(fill="x")
 
         if len(self.files) > 5:
@@ -405,7 +372,7 @@ class RenamerPage(BasePage):
                 self.preview_list,
                 text=f"... et {len(self.files) - 5} autre(s)",
                 font=("Segoe UI", 10),
-                text_color=self.colors.text_muted
+                text_color=self.colors.text_muted,
             ).pack(pady=4)
 
     def _apply_name_transforms(self, name: str) -> str:
@@ -485,10 +452,7 @@ class RenamerPage(BasePage):
             base_name = Path(file_path).name
 
             if progress_callback:
-                progress_callback(
-                    (i + 1) / total * 100,
-                    f"Renommage de {base_name}"
-                )
+                progress_callback((i + 1) / total * 100, f"Renommage de {base_name}")
 
             # 1) Compute proposed new name via dry-run (does not touch filesystem)
             preview = self.renamer.rename_file(file_path, template, dry_run=True)
@@ -566,17 +530,15 @@ class RenamerPage(BasePage):
 
             failures = [r for r in data if r and not r.success]
             for failure in failures:
-                self.log_error(
-                    f"Echec sur {Path(failure.input_path).name}: {failure.error or 'erreur inconnue'}"
-                )
+                self.log_error(f"Echec sur {Path(failure.input_path).name}: {failure.error or 'erreur inconnue'}")
         else:
             self.progress_label.configure(text="Termine")
             self.log_success("Renommage termine")
 
-    def _get_workflow_steps(self) -> List[WorkflowStep]:
+    def _get_workflow_steps(self) -> list[WorkflowStep]:
         """Get workflow steps."""
         return []
 
-    def _get_options(self) -> List[OptionDefinition]:
+    def _get_options(self) -> list[OptionDefinition]:
         """Get options."""
         return []

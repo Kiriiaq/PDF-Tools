@@ -6,21 +6,18 @@ Comprehensive PDF operations interface.
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, List, Optional
 
 import customtkinter as ctk
 
-from ...core.logger import LogLevel
 from ...core.pdf_engine import CompressionLevel, ImageFormat
 from ...modules.toolkit import OperationResult, OperationType, PDFToolkit
-from ..components.file_list import FileListPanel
 from ..components.options_panel import OptionDefinition
 from ..components.page_reorder import PageReorderPanel
 from ..components.tooltip import ToolTip
-from ..components.workflow import StepStatus, WorkflowStep
-from ..theme import Theme
+from ..components.workflow import WorkflowStep
 from .base_page import BasePage
 
 
@@ -41,15 +38,17 @@ class _OpContext:
     base_name: str
     output_dir: str
     file_index: int
-    reorder_snapshot: Optional[List[int]] = None
+    reorder_snapshot: list[int] | None = None
 
 
 # Operations that consume the entire batch as a single call (no per-file loop).
-_BATCH_OPS = frozenset({
-    OperationType.MERGE,
-    OperationType.WEB_TO_PDF,
-    OperationType.IMAGES_TO_PDF,
-})
+_BATCH_OPS = frozenset(
+    {
+        OperationType.MERGE,
+        OperationType.WEB_TO_PDF,
+        OperationType.IMAGES_TO_PDF,
+    }
+)
 
 # REORDER applies to the FIRST file only because the reorder widget is loaded
 # from that file.  Subsequent files in the batch are skipped with a warning.
@@ -62,15 +61,15 @@ class ToolkitPage(BasePage):
     def __init__(self, master, **kwargs):
         """Initialize toolkit page."""
         self.toolkit = PDFToolkit()
-        self.current_operation: Optional[OperationType] = None
-        self.files: List[str] = []
+        self.current_operation: OperationType | None = None
+        self.files: list[str] = []
         # IMAGES_TO_PDF consumes images (not PDFs), so it has its own file list
         # that is independent of ``self.files`` (the PDF FileListPanel). See
         # ``_create_images_to_pdf_options`` for the dedicated selector.
-        self.image_files: List[str] = []
+        self.image_files: list[str] = []
         # REORDER uses an interactive drag-and-drop widget whose canonical
         # state is kept in this reference (None until the user selects the op).
-        self.reorder_widget: Optional[PageReorderPanel] = None
+        self.reorder_widget: PageReorderPanel | None = None
 
         super().__init__(master, **kwargs)
         self.module_name = "Toolkit"
@@ -97,7 +96,7 @@ class ToolkitPage(BasePage):
             fg_color=self.colors.bg_medium,
             corner_radius=12,
             border_width=1,
-            border_color=self.colors.border
+            border_color=self.colors.border,
         )
         ops_frame.pack(fill="x")
 
@@ -106,10 +105,7 @@ class ToolkitPage(BasePage):
         header.pack(fill="x", padx=12, pady=8)
 
         title = ctk.CTkLabel(
-            header,
-            text="Opérations",
-            font=("Segoe UI", 14, "bold"),
-            text_color=self.colors.text_primary
+            header, text="Opérations", font=("Segoe UI", 14, "bold"), text_color=self.colors.text_primary
         )
         title.pack(side="left")
 
@@ -146,7 +142,7 @@ class ToolkitPage(BasePage):
                 ("unlock", "Deverrouiller", "Retirer la protection"),
                 ("watermark", "Filigrane", "Ajouter un filigrane"),
                 ("metadata", "Métadonnées", "Modifier les informations"),
-            ]
+            ],
         }
 
         # Category tabs
@@ -156,7 +152,7 @@ class ToolkitPage(BasePage):
             segmented_button_fg_color=self.colors.bg_light,
             segmented_button_selected_color=self.colors.primary,
             corner_radius=8,
-            height=180
+            height=180,
         )
         self.category_tabs.pack(fill="x", padx=12, pady=(0, 12))
 
@@ -180,7 +176,7 @@ class ToolkitPage(BasePage):
                     border_width=1,
                     border_color=self.colors.border,
                     font=("Segoe UI", 12),
-                    command=lambda oid=op_id: self._select_operation(oid)
+                    command=lambda oid=op_id: self._select_operation(oid),
                 )
                 btn.grid(row=row, column=col, padx=6, pady=6, sticky="nsew")
 
@@ -199,7 +195,7 @@ class ToolkitPage(BasePage):
             fg_color=self.colors.surface,
             corner_radius=12,
             border_width=1,
-            border_color=self.colors.border
+            border_color=self.colors.border,
         )
         self.op_info_frame.pack(fill="x", pady=(0, 15))
 
@@ -207,7 +203,7 @@ class ToolkitPage(BasePage):
             self.op_info_frame,
             text="Sélectionne une opération",
             font=("Segoe UI", 16, "bold"),
-            text_color=self.colors.text_primary
+            text_color=self.colors.text_primary,
         )
         self.op_title.pack(padx=16, pady=(16, 4))
 
@@ -216,7 +212,7 @@ class ToolkitPage(BasePage):
             text="Choisis une opération dans la grille",
             font=("Segoe UI", 11),
             text_color=self.colors.text_muted,
-            wraplength=350
+            wraplength=350,
         )
         self.op_desc.pack(padx=16, pady=(0, 16))
 
@@ -229,7 +225,7 @@ class ToolkitPage(BasePage):
             border_color=self.colors.border,
             label_text="Options",
             label_font=("Segoe UI", 13, "bold"),
-            label_fg_color=self.colors.surface
+            label_fg_color=self.colors.surface,
         )
         self.options_frame.pack(fill="both", expand=True, pady=(0, 15))
 
@@ -248,7 +244,7 @@ class ToolkitPage(BasePage):
             hover_color=self.colors.primary_hover,
             font=("Segoe UI", 14, "bold"),
             state="disabled",
-            command=self._run_operation
+            command=self._run_operation,
         )
         self.run_btn.pack(fill="x", pady=(0, 8))
 
@@ -262,7 +258,7 @@ class ToolkitPage(BasePage):
             border_color=self.colors.border,
             font=("Segoe UI", 12),
             state="disabled",
-            command=self.cancel_processing
+            command=self.cancel_processing,
         )
         self.cancel_btn.pack(fill="x")
 
@@ -271,19 +267,13 @@ class ToolkitPage(BasePage):
         self.progress_frame.pack(fill="x", pady=(15, 0))
 
         self.progress_bar = ctk.CTkProgressBar(
-            self.progress_frame,
-            fg_color=self.colors.bg_light,
-            progress_color=self.colors.primary,
-            height=8
+            self.progress_frame, fg_color=self.colors.bg_light, progress_color=self.colors.primary, height=8
         )
         self.progress_bar.pack(fill="x")
         self.progress_bar.set(0)
 
         self.progress_label = ctk.CTkLabel(
-            self.progress_frame,
-            text="",
-            font=("Segoe UI", 11),
-            text_color=self.colors.text_muted
+            self.progress_frame, text="", font=("Segoe UI", 11), text_color=self.colors.text_muted
         )
         self.progress_label.pack(pady=(4, 0))
 
@@ -294,10 +284,7 @@ class ToolkitPage(BasePage):
         out_frame.pack(fill="x", padx=8, pady=8)
 
         ctk.CTkLabel(
-            out_frame,
-            text="Dossier de sortie",
-            font=("Segoe UI", 12),
-            text_color=self.colors.text_primary
+            out_frame, text="Dossier de sortie", font=("Segoe UI", 12), text_color=self.colors.text_primary
         ).pack(anchor="w")
 
         out_entry_frame = ctk.CTkFrame(out_frame, fg_color="transparent")
@@ -311,7 +298,7 @@ class ToolkitPage(BasePage):
             border_color=self.colors.border,
             text_color=self.colors.text_primary,
             font=("Segoe UI", 11),
-            placeholder_text="Sélectionne ou saisis un chemin..."
+            placeholder_text="Sélectionne ou saisis un chemin...",
         )
         self.output_entry.pack(side="left", fill="x", expand=True, padx=(0, 8))
 
@@ -321,20 +308,18 @@ class ToolkitPage(BasePage):
             width=40,
             fg_color=self.colors.surface,
             hover_color=self.colors.surface_hover,
-            command=self._browse_output
+            command=self._browse_output,
         )
         browse_btn.pack(side="right")
 
         # Operation-specific options container
-        self.specific_options_frame = ctk.CTkFrame(
-            self.options_frame,
-            fg_color="transparent"
-        )
+        self.specific_options_frame = ctk.CTkFrame(self.options_frame, fg_color="transparent")
         self.specific_options_frame.pack(fill="both", expand=True, padx=8, pady=8)
 
     def _browse_output(self):
         """Browse for output directory."""
         from tkinter import filedialog
+
         path = filedialog.askdirectory(title="Dossier de sortie")
         if path:
             self.output_dir.set(path)
@@ -344,15 +329,9 @@ class ToolkitPage(BasePage):
         # Update button states
         for bid, btn in self.operation_buttons.items():
             if bid == op_id:
-                btn.configure(
-                    fg_color=self.colors.primary,
-                    border_color=self.colors.primary
-                )
+                btn.configure(fg_color=self.colors.primary, border_color=self.colors.primary)
             else:
-                btn.configure(
-                    fg_color=self.colors.surface,
-                    border_color=self.colors.border
-                )
+                btn.configure(fg_color=self.colors.surface, border_color=self.colors.border)
 
         # Map operation
         op_map = {
@@ -377,7 +356,7 @@ class ToolkitPage(BasePage):
             "excel_to_pdf": OperationType.EXCEL_TO_PDF,
             "web_to_pdf": OperationType.WEB_TO_PDF,
             "extract_forms": OperationType.EXTRACT_FORM_FIELDS,
-            "pdf_info": OperationType.PDF_INFO
+            "pdf_info": OperationType.PDF_INFO,
         }
 
         self.current_operation = op_map.get(op_id)
@@ -404,16 +383,34 @@ class ToolkitPage(BasePage):
     def _get_operation_info(self, op_id: str) -> dict:
         """Get operation info."""
         info = {
-            "merge": {"title": "Fusionner PDFs", "desc": "Combinez plusieurs fichiers PDF en un seul document. L'ordre est preserve."},
+            "merge": {
+                "title": "Fusionner PDFs",
+                "desc": "Combinez plusieurs fichiers PDF en un seul document. L'ordre est preserve.",
+            },
             "split": {"title": "Diviser PDF", "desc": "Separez un PDF en plusieurs fichiers selon le nombre de pages."},
-            "compress": {"title": "Compresser PDF", "desc": "Réduis la taille du fichier en optimisant les images et la structure."},
-            "extract_pages": {"title": "Extraire pages", "desc": "Extrayez des pages specifiques pour creer un nouveau document."},
-            "extract_images": {"title": "Extraire images", "desc": "Sauvegardez toutes les images contenues dans le PDF."},
+            "compress": {
+                "title": "Compresser PDF",
+                "desc": "Réduis la taille du fichier en optimisant les images et la structure.",
+            },
+            "extract_pages": {
+                "title": "Extraire pages",
+                "desc": "Extrayez des pages specifiques pour creer un nouveau document.",
+            },
+            "extract_images": {
+                "title": "Extraire images",
+                "desc": "Sauvegardez toutes les images contenues dans le PDF.",
+            },
             "extract_text": {"title": "Extraire texte", "desc": "Extrayez tout le contenu textuel vers un fichier."},
             "rotate": {"title": "Rotation pages", "desc": "Pivotez les pages de 90, 180 ou 270 degres."},
             "protect": {"title": "Proteger PDF", "desc": "Ajoutez un mot de passe pour securiser le document."},
-            "unlock": {"title": "Déverrouiller PDF", "desc": "Retire la protection par mot de passe (si tu connais le mot de passe)."},
-            "watermark": {"title": "Filigrane", "desc": "Ajoutez un texte ou une image en filigrane sur toutes les pages."},
+            "unlock": {
+                "title": "Déverrouiller PDF",
+                "desc": "Retire la protection par mot de passe (si tu connais le mot de passe).",
+            },
+            "watermark": {
+                "title": "Filigrane",
+                "desc": "Ajoutez un texte ou une image en filigrane sur toutes les pages.",
+            },
             "metadata": {"title": "Métadonnées", "desc": "Modifie le titre, l'auteur, le sujet et les mots-clés."},
             "repair": {"title": "Reparer PDF", "desc": "Tentez de reparer un fichier PDF corrompu."},
             "pdf_to_images": {"title": "PDF vers images", "desc": "Convertissez chaque page en image PNG ou JPEG."},
@@ -421,11 +418,14 @@ class ToolkitPage(BasePage):
             "reorder": {"title": "Réorganiser", "desc": "Modifie l'ordre des pages dans le document."},
             "remove_pages": {"title": "Supprimer pages", "desc": "Retirez des pages specifiques du document."},
             "pdf_to_word": {"title": "PDF vers Word", "desc": "Convertissez le PDF en document Word editable."},
-            "pdf_to_pptx": {"title": "PDF vers PowerPoint", "desc": "Convertissez chaque page en diapositive PowerPoint."},
+            "pdf_to_pptx": {
+                "title": "PDF vers PowerPoint",
+                "desc": "Convertissez chaque page en diapositive PowerPoint.",
+            },
             "excel_to_pdf": {"title": "Excel vers PDF", "desc": "Convertissez un fichier Excel en document PDF."},
             "web_to_pdf": {"title": "Web vers PDF", "desc": "Capturez une page web et convertissez-la en PDF."},
             "extract_forms": {"title": "Champs formulaire", "desc": "Extrayez tous les champs de formulaire du PDF."},
-            "pdf_info": {"title": "Info PDF", "desc": "Analysez et affichez les informations detaillees du PDF."}
+            "pdf_info": {"title": "Info PDF", "desc": "Analysez et affichez les informations detaillees du PDF."},
         }
         return info.get(op_id, {"title": op_id, "desc": ""})
 
@@ -474,7 +474,7 @@ class ToolkitPage(BasePage):
             self.specific_options_frame,
             text="Niveau de compression",
             font=("Segoe UI", 12),
-            text_color=self.colors.text_primary
+            text_color=self.colors.text_primary,
         ).pack(anchor="w", pady=(0, 4))
 
         # Use display value so the segmented button shows a selection by default
@@ -485,7 +485,7 @@ class ToolkitPage(BasePage):
             variable=self.compress_level,
             fg_color=self.colors.bg_light,
             selected_color=self.colors.primary,
-            selected_hover_color=self.colors.primary_hover
+            selected_hover_color=self.colors.primary_hover,
         )
         levels.pack(fill="x", pady=(0, 12))
 
@@ -494,7 +494,7 @@ class ToolkitPage(BasePage):
             self.specific_options_frame,
             text="Qualite des images",
             font=("Segoe UI", 12),
-            text_color=self.colors.text_primary
+            text_color=self.colors.text_primary,
         ).pack(anchor="w", pady=(0, 4))
 
         quality_frame = ctk.CTkFrame(self.specific_options_frame, fg_color="transparent")
@@ -507,22 +507,18 @@ class ToolkitPage(BasePage):
             to=100,
             variable=self.image_quality,
             fg_color=self.colors.bg_light,
-            progress_color=self.colors.primary
+            progress_color=self.colors.primary,
         )
         quality_slider.pack(side="left", fill="x", expand=True, padx=(0, 8))
 
         self.quality_label = ctk.CTkLabel(
-            quality_frame,
-            text="85%",
-            font=("Segoe UI", 11),
-            text_color=self.colors.text_secondary,
-            width=40
+            quality_frame, text="85%", font=("Segoe UI", 11), text_color=self.colors.text_secondary, width=40
         )
         self.quality_label.pack(side="right")
 
-        self.image_quality.trace_add("write", lambda *_: self.quality_label.configure(
-            text=f"{self.image_quality.get()}%"
-        ))
+        self.image_quality.trace_add(
+            "write", lambda *_: self.quality_label.configure(text=f"{self.image_quality.get()}%")
+        )
 
     def _create_split_options(self):
         """Create split options."""
@@ -530,7 +526,7 @@ class ToolkitPage(BasePage):
             self.specific_options_frame,
             text="Pages par fichier",
             font=("Segoe UI", 12),
-            text_color=self.colors.text_primary
+            text_color=self.colors.text_primary,
         ).pack(anchor="w", pady=(0, 4))
 
         self.pages_per_file = ctk.IntVar(value=1)
@@ -541,14 +537,14 @@ class ToolkitPage(BasePage):
             border_color=self.colors.border,
             text_color=self.colors.text_primary,
             width=100,
-            placeholder_text="ex: 1, 5, 10"
+            placeholder_text="ex: 1, 5, 10",
         ).pack(anchor="w")
 
         ctk.CTkLabel(
             self.specific_options_frame,
             text="Valeurs courantes : 1 (une page par fichier), 5, 10...",
             font=("Segoe UI", 10),
-            text_color=self.colors.text_muted
+            text_color=self.colors.text_muted,
         ).pack(anchor="w", pady=(4, 0))
 
     def _create_rotate_options(self):
@@ -557,7 +553,7 @@ class ToolkitPage(BasePage):
             self.specific_options_frame,
             text="Angle de rotation",
             font=("Segoe UI", 12),
-            text_color=self.colors.text_primary
+            text_color=self.colors.text_primary,
         ).pack(anchor="w", pady=(0, 4))
 
         self.rotation = ctk.StringVar(value="90")
@@ -566,14 +562,14 @@ class ToolkitPage(BasePage):
             values=["90", "180", "270"],
             variable=self.rotation,
             fg_color=self.colors.bg_light,
-            selected_color=self.colors.primary
+            selected_color=self.colors.primary,
         ).pack(fill="x", pady=(0, 12))
 
         ctk.CTkLabel(
             self.specific_options_frame,
             text="Pages (ex: 1,3,5 ou 1-5)",
             font=("Segoe UI", 12),
-            text_color=self.colors.text_primary
+            text_color=self.colors.text_primary,
         ).pack(anchor="w", pady=(0, 4))
 
         self.rotate_pages = ctk.StringVar(value="all")
@@ -583,14 +579,14 @@ class ToolkitPage(BasePage):
             fg_color=self.colors.bg_light,
             border_color=self.colors.border,
             text_color=self.colors.text_primary,
-            placeholder_text="all = toutes les pages"
+            placeholder_text="all = toutes les pages",
         ).pack(fill="x")
 
         ctk.CTkLabel(
             self.specific_options_frame,
             text="Syntaxe : 'all', '1,3,5' ou '1-10'",
             font=("Segoe UI", 10),
-            text_color=self.colors.text_muted
+            text_color=self.colors.text_muted,
         ).pack(anchor="w", pady=(4, 0))
 
     def _create_pages_options(self):
@@ -599,7 +595,7 @@ class ToolkitPage(BasePage):
             self.specific_options_frame,
             text="Pages (ex: 1,3,5-10)",
             font=("Segoe UI", 12),
-            text_color=self.colors.text_primary
+            text_color=self.colors.text_primary,
         ).pack(anchor="w", pady=(0, 4))
 
         self.selected_pages = ctk.StringVar()
@@ -609,7 +605,7 @@ class ToolkitPage(BasePage):
             fg_color=self.colors.bg_light,
             border_color=self.colors.border,
             text_color=self.colors.text_primary,
-            placeholder_text="ex: 1,3,5-10"
+            placeholder_text="ex: 1,3,5-10",
         ).pack(fill="x")
 
     def _create_protect_options(self):
@@ -618,7 +614,7 @@ class ToolkitPage(BasePage):
             self.specific_options_frame,
             text="Mot de passe utilisateur",
             font=("Segoe UI", 12),
-            text_color=self.colors.text_primary
+            text_color=self.colors.text_primary,
         ).pack(anchor="w", pady=(0, 4))
 
         self.user_password = ctk.StringVar()
@@ -629,14 +625,14 @@ class ToolkitPage(BasePage):
             border_color=self.colors.border,
             text_color=self.colors.text_primary,
             show="*",
-            placeholder_text="Mot de passe requis"
+            placeholder_text="Mot de passe requis",
         ).pack(fill="x", pady=(0, 12))
 
         ctk.CTkLabel(
             self.specific_options_frame,
             text="Mot de passe proprietaire (optionnel)",
             font=("Segoe UI", 12),
-            text_color=self.colors.text_primary
+            text_color=self.colors.text_primary,
         ).pack(anchor="w", pady=(0, 4))
 
         self.owner_password = ctk.StringVar()
@@ -647,7 +643,7 @@ class ToolkitPage(BasePage):
             border_color=self.colors.border,
             text_color=self.colors.text_primary,
             show="*",
-            placeholder_text="Laisser vide si non requis"
+            placeholder_text="Laisser vide si non requis",
         ).pack(fill="x")
 
     def _create_unlock_options(self):
@@ -656,7 +652,7 @@ class ToolkitPage(BasePage):
             self.specific_options_frame,
             text="Mot de passe actuel",
             font=("Segoe UI", 12),
-            text_color=self.colors.text_primary
+            text_color=self.colors.text_primary,
         ).pack(anchor="w", pady=(0, 4))
 
         self.current_password = ctk.StringVar()
@@ -667,7 +663,7 @@ class ToolkitPage(BasePage):
             border_color=self.colors.border,
             text_color=self.colors.text_primary,
             show="*",
-            placeholder_text="Saisissez le mot de passe"
+            placeholder_text="Saisissez le mot de passe",
         ).pack(fill="x")
 
     def _create_watermark_options(self):
@@ -676,7 +672,7 @@ class ToolkitPage(BasePage):
             self.specific_options_frame,
             text="Texte du filigrane",
             font=("Segoe UI", 12),
-            text_color=self.colors.text_primary
+            text_color=self.colors.text_primary,
         ).pack(anchor="w", pady=(0, 4))
 
         self.watermark_text = ctk.StringVar(value="CONFIDENTIEL")
@@ -686,21 +682,18 @@ class ToolkitPage(BasePage):
             fg_color=self.colors.bg_light,
             border_color=self.colors.border,
             text_color=self.colors.text_primary,
-            placeholder_text="ex: CONFIDENTIEL, BROUILLON"
+            placeholder_text="ex: CONFIDENTIEL, BROUILLON",
         ).pack(fill="x", pady=(0, 2))
 
         ctk.CTkLabel(
             self.specific_options_frame,
             text="Exemples : CONFIDENTIEL, BROUILLON, COPIE",
             font=("Segoe UI", 10),
-            text_color=self.colors.text_muted
+            text_color=self.colors.text_muted,
         ).pack(anchor="w", pady=(0, 12))
 
         ctk.CTkLabel(
-            self.specific_options_frame,
-            text="Opacite",
-            font=("Segoe UI", 12),
-            text_color=self.colors.text_primary
+            self.specific_options_frame, text="Opacite", font=("Segoe UI", 12), text_color=self.colors.text_primary
         ).pack(anchor="w", pady=(0, 4))
 
         self.watermark_opacity = ctk.DoubleVar(value=0.3)
@@ -710,7 +703,7 @@ class ToolkitPage(BasePage):
             to=1.0,
             variable=self.watermark_opacity,
             fg_color=self.colors.bg_light,
-            progress_color=self.colors.primary
+            progress_color=self.colors.primary,
         ).pack(fill="x")
 
     def _create_metadata_options(self):
@@ -719,17 +712,14 @@ class ToolkitPage(BasePage):
             ("Titre", "title", "ex: Mon document PDF"),
             ("Auteur", "author", "ex: Jean Dupont"),
             ("Sujet", "subject", "ex: Rapport annuel 2024"),
-            ("Mots-cles", "keywords", "ex: finance, rapport, 2024")
+            ("Mots-cles", "keywords", "ex: finance, rapport, 2024"),
         ]
 
         self.metadata_vars = {}
 
         for label, key, placeholder in fields:
             ctk.CTkLabel(
-                self.specific_options_frame,
-                text=label,
-                font=("Segoe UI", 12),
-                text_color=self.colors.text_primary
+                self.specific_options_frame, text=label, font=("Segoe UI", 12), text_color=self.colors.text_primary
             ).pack(anchor="w", pady=(8, 4))
 
             var = ctk.StringVar()
@@ -741,7 +731,7 @@ class ToolkitPage(BasePage):
                 fg_color=self.colors.bg_light,
                 border_color=self.colors.border,
                 text_color=self.colors.text_primary,
-                placeholder_text=placeholder
+                placeholder_text=placeholder,
             ).pack(fill="x")
 
     def _create_pdf_to_images_options(self):
@@ -750,7 +740,7 @@ class ToolkitPage(BasePage):
             self.specific_options_frame,
             text="Format de sortie",
             font=("Segoe UI", 12),
-            text_color=self.colors.text_primary
+            text_color=self.colors.text_primary,
         ).pack(anchor="w", pady=(0, 4))
 
         self.image_format = ctk.StringVar(value="PNG")
@@ -759,14 +749,14 @@ class ToolkitPage(BasePage):
             values=["PNG", "JPEG"],
             variable=self.image_format,
             fg_color=self.colors.bg_light,
-            selected_color=self.colors.primary
+            selected_color=self.colors.primary,
         ).pack(fill="x", pady=(0, 12))
 
         ctk.CTkLabel(
             self.specific_options_frame,
             text="Resolution (DPI)",
             font=("Segoe UI", 12),
-            text_color=self.colors.text_primary
+            text_color=self.colors.text_primary,
         ).pack(anchor="w", pady=(0, 4))
 
         self.dpi = ctk.IntVar(value=150)
@@ -777,17 +767,17 @@ class ToolkitPage(BasePage):
             border_color=self.colors.border,
             text_color=self.colors.text_primary,
             width=100,
-            placeholder_text="ex: 72, 150, 300"
+            placeholder_text="ex: 72, 150, 300",
         ).pack(anchor="w")
 
         ctk.CTkLabel(
             self.specific_options_frame,
             text="72 = web, 150 = standard, 300 = impression haute qualite",
             font=("Segoe UI", 10),
-            text_color=self.colors.text_muted
+            text_color=self.colors.text_muted,
         ).pack(anchor="w", pady=(4, 0))
 
-    def _on_files_changed(self, files: List[str]):
+    def _on_files_changed(self, files: list[str]):
         """Handle files changed."""
         self.files = files
 
@@ -836,9 +826,8 @@ class ToolkitPage(BasePage):
 
         # Snapshot interactive widget state in the UI thread before the
         # worker starts (Tk widgets cannot be safely read from a thread).
-        reorder_snapshot: Optional[List[int]] = None
-        if (self.current_operation == OperationType.REORDER
-                and self.reorder_widget is not None):
+        reorder_snapshot: list[int] | None = None
+        if self.current_operation == OperationType.REORDER and self.reorder_widget is not None:
             reorder_snapshot = self.reorder_widget.get_new_order()
 
         # Start operation in background
@@ -848,11 +837,13 @@ class ToolkitPage(BasePage):
             reorder_snapshot=reorder_snapshot,
         )
 
-    def _execute_operation(self, output_dir: str,
-                           reorder_snapshot: Optional[List[int]] = None,
-                           progress_callback: Optional[Callable[[float, str], None]] = None,
-                           is_cancelled: Optional[Callable[[], bool]] = None
-                           ) -> List[OperationResult]:
+    def _execute_operation(
+        self,
+        output_dir: str,
+        reorder_snapshot: list[int] | None = None,
+        progress_callback: Callable[[float, str], None] | None = None,
+        is_cancelled: Callable[[], bool] | None = None,
+    ) -> list[OperationResult]:
         """Execute the selected operation in a worker thread.
 
         Top-level orchestrator: dispatches to a batch handler (single call
@@ -876,13 +867,20 @@ class ToolkitPage(BasePage):
             return self._execute_batch_op(op, output_dir, progress_callback)
 
         return self._execute_per_file_loop(
-            op, output_dir, reorder_snapshot, progress_callback, is_cancelled,
+            op,
+            output_dir,
+            reorder_snapshot,
+            progress_callback,
+            is_cancelled,
         )
 
     # -- Batch entry -----------------------------------------------------
-    def _execute_batch_op(self, op: OperationType, output_dir: str,
-                           progress_callback: Optional[Callable[[float, str], None]],
-                           ) -> List[OperationResult]:
+    def _execute_batch_op(
+        self,
+        op: OperationType,
+        output_dir: str,
+        progress_callback: Callable[[float, str], None] | None,
+    ) -> list[OperationResult]:
         """Single-call ops: IMAGES_TO_PDF, MERGE, WEB_TO_PDF."""
         if progress_callback:
             progress_callback(10.0, "Demarrage...")
@@ -909,24 +907,25 @@ class ToolkitPage(BasePage):
 
     # -- Per-file loop ---------------------------------------------------
     def _execute_per_file_loop(
-        self, op: OperationType, output_dir: str,
-        reorder_snapshot: Optional[List[int]],
-        progress_callback: Optional[Callable[[float, str], None]],
-        is_cancelled: Optional[Callable[[], bool]],
-    ) -> List[OperationResult]:
+        self,
+        op: OperationType,
+        output_dir: str,
+        reorder_snapshot: list[int] | None,
+        progress_callback: Callable[[float, str], None] | None,
+        is_cancelled: Callable[[], bool] | None,
+    ) -> list[OperationResult]:
         """Iterate files, dispatching each one to the registered handler."""
         handler = self._per_file_handlers().get(op)
         if handler is None:
             return []
 
-        results: List[OperationResult] = []
+        results: list[OperationResult] = []
         total = len(self.files)
         for i, file_path in enumerate(self.files):
             if is_cancelled and is_cancelled():
                 break
             if progress_callback:
-                progress_callback((i + 1) / total * 100,
-                                   f"Traitement de {Path(file_path).name}")
+                progress_callback((i + 1) / total * 100, f"Traitement de {Path(file_path).name}")
 
             ctx = _OpContext(
                 file_path=file_path,
@@ -949,61 +948,65 @@ class ToolkitPage(BasePage):
         return results
 
     # -- Dispatch table --------------------------------------------------
-    def _per_file_handlers(self) -> dict[OperationType, Callable[[_OpContext], Optional[OperationResult]]]:
+    def _per_file_handlers(self) -> dict[OperationType, Callable[[_OpContext], OperationResult | None]]:
         """Map of per-file operations to their handler methods.
 
         Built lazily once per page instance (cheap dict literal).
         """
         return {
-            OperationType.COMPRESS:            self._handle_compress,
-            OperationType.SPLIT:               self._handle_split,
-            OperationType.PDF_TO_IMAGES:       self._handle_pdf_to_images,
-            OperationType.EXTRACT_TEXT:        self._handle_extract_text,
-            OperationType.EXTRACT_IMAGES:      self._handle_extract_images,
-            OperationType.REPAIR:              self._handle_repair,
-            OperationType.PROTECT:             self._handle_protect,
-            OperationType.UNLOCK:              self._handle_unlock,
-            OperationType.WATERMARK:           self._handle_watermark,
-            OperationType.ROTATE:              self._handle_rotate,
-            OperationType.PDF_TO_WORD:         self._handle_pdf_to_word,
-            OperationType.PDF_TO_PPTX:         self._handle_pdf_to_pptx,
-            OperationType.EXCEL_TO_PDF:        self._handle_excel_to_pdf,
+            OperationType.COMPRESS: self._handle_compress,
+            OperationType.SPLIT: self._handle_split,
+            OperationType.PDF_TO_IMAGES: self._handle_pdf_to_images,
+            OperationType.EXTRACT_TEXT: self._handle_extract_text,
+            OperationType.EXTRACT_IMAGES: self._handle_extract_images,
+            OperationType.REPAIR: self._handle_repair,
+            OperationType.PROTECT: self._handle_protect,
+            OperationType.UNLOCK: self._handle_unlock,
+            OperationType.WATERMARK: self._handle_watermark,
+            OperationType.ROTATE: self._handle_rotate,
+            OperationType.PDF_TO_WORD: self._handle_pdf_to_word,
+            OperationType.PDF_TO_PPTX: self._handle_pdf_to_pptx,
+            OperationType.EXCEL_TO_PDF: self._handle_excel_to_pdf,
             OperationType.EXTRACT_FORM_FIELDS: self._handle_extract_form_fields,
-            OperationType.PDF_INFO:            self._handle_pdf_info,
-            OperationType.EXTRACT_PAGES:       self._handle_extract_pages,
-            OperationType.REMOVE_PAGES:        self._handle_remove_pages,
-            OperationType.METADATA:            self._handle_metadata,
-            OperationType.REORDER:             self._handle_reorder,
+            OperationType.PDF_INFO: self._handle_pdf_info,
+            OperationType.EXTRACT_PAGES: self._handle_extract_pages,
+            OperationType.REMOVE_PAGES: self._handle_remove_pages,
+            OperationType.METADATA: self._handle_metadata,
+            OperationType.REORDER: self._handle_reorder,
         }
 
     # -- Per-file handlers (one each) -----------------------------------
     def _handle_compress(self, ctx: _OpContext) -> OperationResult:
-        level_map = {"Faible": CompressionLevel.LOW,
-                     "Moyen": CompressionLevel.MEDIUM,
-                     "Fort": CompressionLevel.HIGH}
+        level_map = {"Faible": CompressionLevel.LOW, "Moyen": CompressionLevel.MEDIUM, "Fort": CompressionLevel.HIGH}
         level = level_map.get(self.compress_level.get(), CompressionLevel.MEDIUM)
         output_path = os.path.join(ctx.output_dir, f"{ctx.base_name}_compressed.pdf")
         return self.toolkit.compress_pdf(
-            ctx.file_path, output_path,
-            level=level, image_quality=self.image_quality.get(),
+            ctx.file_path,
+            output_path,
+            level=level,
+            image_quality=self.image_quality.get(),
         )
 
     def _handle_split(self, ctx: _OpContext) -> OperationResult:
         return self.toolkit.split_pdf(
-            ctx.file_path, ctx.output_dir,
+            ctx.file_path,
+            ctx.output_dir,
             pages_per_file=self.pages_per_file.get(),
         )
 
     def _handle_pdf_to_images(self, ctx: _OpContext) -> OperationResult:
         fmt = ImageFormat.PNG if self.image_format.get() == "PNG" else ImageFormat.JPEG
         return self.toolkit.pdf_to_images(
-            ctx.file_path, ctx.output_dir,
-            format=fmt, dpi=self.dpi.get(),
+            ctx.file_path,
+            ctx.output_dir,
+            format=fmt,
+            dpi=self.dpi.get(),
         )
 
     def _handle_extract_text(self, ctx: _OpContext) -> OperationResult:
         return self.toolkit.extract_text(
-            ctx.file_path, os.path.join(ctx.output_dir, f"{ctx.base_name}.txt"),
+            ctx.file_path,
+            os.path.join(ctx.output_dir, f"{ctx.base_name}.txt"),
         )
 
     def _handle_extract_images(self, ctx: _OpContext) -> OperationResult:
@@ -1011,7 +1014,8 @@ class ToolkitPage(BasePage):
 
     def _handle_repair(self, ctx: _OpContext) -> OperationResult:
         return self.toolkit.repair_pdf(
-            ctx.file_path, os.path.join(ctx.output_dir, f"{ctx.base_name}_repaired.pdf"),
+            ctx.file_path,
+            os.path.join(ctx.output_dir, f"{ctx.base_name}_repaired.pdf"),
         )
 
     def _handle_protect(self, ctx: _OpContext) -> OperationResult:
@@ -1042,22 +1046,26 @@ class ToolkitPage(BasePage):
         return self.toolkit.rotate_pages(
             ctx.file_path,
             os.path.join(ctx.output_dir, f"{ctx.base_name}_rotated.pdf"),
-            pages=pages, rotation=int(self.rotation.get()),
+            pages=pages,
+            rotation=int(self.rotation.get()),
         )
 
     def _handle_pdf_to_word(self, ctx: _OpContext) -> OperationResult:
         return self.toolkit.pdf_to_word(
-            ctx.file_path, os.path.join(ctx.output_dir, f"{ctx.base_name}.docx"),
+            ctx.file_path,
+            os.path.join(ctx.output_dir, f"{ctx.base_name}.docx"),
         )
 
     def _handle_pdf_to_pptx(self, ctx: _OpContext) -> OperationResult:
         return self.toolkit.pdf_to_pptx(
-            ctx.file_path, os.path.join(ctx.output_dir, f"{ctx.base_name}.pptx"),
+            ctx.file_path,
+            os.path.join(ctx.output_dir, f"{ctx.base_name}.pptx"),
         )
 
     def _handle_excel_to_pdf(self, ctx: _OpContext) -> OperationResult:
         return self.toolkit.excel_to_pdf(
-            ctx.file_path, os.path.join(ctx.output_dir, f"{ctx.base_name}.pdf"),
+            ctx.file_path,
+            os.path.join(ctx.output_dir, f"{ctx.base_name}.pdf"),
         )
 
     def _handle_extract_form_fields(self, ctx: _OpContext) -> OperationResult:
@@ -1076,7 +1084,7 @@ class ToolkitPage(BasePage):
             fmt,
         )
 
-    def _handle_extract_pages(self, ctx: _OpContext) -> Optional[OperationResult]:
+    def _handle_extract_pages(self, ctx: _OpContext) -> OperationResult | None:
         pages = self._parse_pages(self.selected_pages.get())
         if not pages:
             self.log_warning(f"Aucune page valide pour {ctx.base_name}")
@@ -1087,7 +1095,7 @@ class ToolkitPage(BasePage):
             pages,
         )
 
-    def _handle_remove_pages(self, ctx: _OpContext) -> Optional[OperationResult]:
+    def _handle_remove_pages(self, ctx: _OpContext) -> OperationResult | None:
         pages = self._parse_pages(self.selected_pages.get())
         if not pages:
             self.log_warning(f"Aucune page valide pour {ctx.base_name}")
@@ -1098,11 +1106,9 @@ class ToolkitPage(BasePage):
             pages,
         )
 
-    def _handle_metadata(self, ctx: _OpContext) -> Optional[OperationResult]:
+    def _handle_metadata(self, ctx: _OpContext) -> OperationResult | None:
         metadata = {
-            key: var.get()
-            for key, var in (getattr(self, "metadata_vars", {}) or {}).items()
-            if var.get().strip()
+            key: var.get() for key, var in (getattr(self, "metadata_vars", {}) or {}).items() if var.get().strip()
         }
         if not metadata:
             self.log_warning("Aucune métadonnée à modifier")
@@ -1113,13 +1119,12 @@ class ToolkitPage(BasePage):
             metadata,
         )
 
-    def _handle_reorder(self, ctx: _OpContext) -> Optional[OperationResult]:
+    def _handle_reorder(self, ctx: _OpContext) -> OperationResult | None:
         # The reorder widget is loaded from the FIRST file only.  Skip
         # subsequent files in the batch with a warning.
         if ctx.file_index > 0:
             self.log_warning(
-                f"Réorganisation ignorée pour {ctx.base_name}: le widget est "
-                "chargé avec le premier fichier uniquement."
+                f"Réorganisation ignorée pour {ctx.base_name}: le widget est chargé avec le premier fichier uniquement."
             )
             return None
         if not ctx.reorder_snapshot:
@@ -1131,7 +1136,7 @@ class ToolkitPage(BasePage):
             list(ctx.reorder_snapshot),
         )
 
-    def _parse_pages(self, pages_str: str) -> List[int]:
+    def _parse_pages(self, pages_str: str) -> list[int]:
         """Parse page string to list of page numbers."""
         if pages_str.lower() == "all" or not pages_str:
             return []  # Empty means all pages
@@ -1167,14 +1172,13 @@ class ToolkitPage(BasePage):
             self.progress_label.configure(text="Terminé")
             self.log_success("Opération terminée")
 
-
     def _create_web_to_pdf_options(self):
         """Create web to PDF options."""
         ctk.CTkLabel(
             self.specific_options_frame,
             text="URL de la page web",
             font=("Segoe UI", 12),
-            text_color=self.colors.text_primary
+            text_color=self.colors.text_primary,
         ).pack(anchor="w", pady=(0, 4))
 
         self.web_url = ctk.StringVar(value="https://")
@@ -1184,14 +1188,14 @@ class ToolkitPage(BasePage):
             fg_color=self.colors.bg_light,
             border_color=self.colors.border,
             text_color=self.colors.text_primary,
-            placeholder_text="ex: https://fr.wikipedia.org/wiki/PDF"
+            placeholder_text="ex: https://fr.wikipedia.org/wiki/PDF",
         ).pack(fill="x")
 
         ctk.CTkLabel(
             self.specific_options_frame,
             text="Collez l'URL complete avec https:// ou http://",
             font=("Segoe UI", 10),
-            text_color=self.colors.text_muted
+            text_color=self.colors.text_muted,
         ).pack(anchor="w", pady=(4, 0))
 
     def _create_extract_forms_options(self):
@@ -1200,7 +1204,7 @@ class ToolkitPage(BasePage):
             self.specific_options_frame,
             text="Format d'export",
             font=("Segoe UI", 12),
-            text_color=self.colors.text_primary
+            text_color=self.colors.text_primary,
         ).pack(anchor="w", pady=(0, 4))
 
         self.form_export_format = ctk.StringVar(value="json")
@@ -1209,7 +1213,7 @@ class ToolkitPage(BasePage):
             values=["json", "csv", "txt"],
             variable=self.form_export_format,
             fg_color=self.colors.bg_light,
-            selected_color=self.colors.primary
+            selected_color=self.colors.primary,
         ).pack(fill="x")
 
     def _create_pdf_info_options(self):
@@ -1218,7 +1222,7 @@ class ToolkitPage(BasePage):
             self.specific_options_frame,
             text="Format d'export",
             font=("Segoe UI", 12),
-            text_color=self.colors.text_primary
+            text_color=self.colors.text_primary,
         ).pack(anchor="w", pady=(0, 4))
 
         self.info_export_format = ctk.StringVar(value="json")
@@ -1227,7 +1231,7 @@ class ToolkitPage(BasePage):
             values=["json", "html", "txt"],
             variable=self.info_export_format,
             fg_color=self.colors.bg_light,
-            selected_color=self.colors.primary
+            selected_color=self.colors.primary,
         ).pack(fill="x")
 
     def _create_images_to_pdf_options(self):
@@ -1267,7 +1271,8 @@ class ToolkitPage(BasePage):
         ctk.CTkButton(
             btn_row,
             text="Vider",
-            height=32, width=70,
+            height=32,
+            width=70,
             fg_color=self.colors.surface,
             hover_color=self.colors.error,
             font=("Segoe UI", 11),
@@ -1305,6 +1310,7 @@ class ToolkitPage(BasePage):
     def _add_images(self):
         """Open file dialog to add image files."""
         from tkinter import filedialog
+
         files = filedialog.askopenfilenames(
             title="Sélectionner des images",
             filetypes=[
@@ -1364,16 +1370,16 @@ class ToolkitPage(BasePage):
 
                 ctk.CTkButton(
                     row,
-                    text="X", width=24, height=22,
+                    text="X",
+                    width=24,
+                    height=22,
                     fg_color=self.colors.surface,
                     hover_color=self.colors.error,
                     font=("Segoe UI", 10),
                     command=lambda p=path: self._remove_image(p),
                 ).pack(side="right")
 
-        self.images_count_label.configure(
-            text=f"{len(self.image_files)} image(s) selectionnee(s)"
-        )
+        self.images_count_label.configure(text=f"{len(self.image_files)} image(s) selectionnee(s)")
         # Enable the main run button as soon as the user has images loaded,
         # even if no PDF is selected in the left panel.
         if self.current_operation == OperationType.IMAGES_TO_PDF and self.image_files:
@@ -1418,10 +1424,10 @@ class ToolkitPage(BasePage):
             count = self.reorder_widget.load_pdf(self.files[0])
             self.log_info(f"Réorganisation : {count} page(s) chargée(s) depuis {Path(self.files[0]).name}")
 
-    def _get_workflow_steps(self) -> List[WorkflowStep]:
+    def _get_workflow_steps(self) -> list[WorkflowStep]:
         """Get workflow steps."""
         return []
 
-    def _get_options(self) -> List[OptionDefinition]:
+    def _get_options(self) -> list[OptionDefinition]:
         """Get options."""
         return []

@@ -3,25 +3,25 @@ PDF Annotator Module - Add text annotations to PDFs.
 Consolidated from PDF Annotate functionality.
 """
 
-import os
-from typing import Optional, List, Dict, Any, Callable, Tuple
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 
 try:
     import fitz
+
     FITZ_AVAILABLE = True
 except ImportError:
     FITZ_AVAILABLE = False
 
 from ..core.logger import get_logger
 from ..utils.file_utils import FileUtils
-from ..utils.validators import Validators
 
 
 class AnnotationType(Enum):
     """Types of annotations."""
+
     TEXT = "text"
     HIGHLIGHT = "highlight"
     UNDERLINE = "underline"
@@ -35,17 +35,19 @@ class AnnotationType(Enum):
 @dataclass
 class AnnotationStyle:
     """Annotation styling options."""
+
     color: str = "#FFFF00"  # Yellow
     opacity: float = 0.8
     font_size: int = 12
     font_name: str = "Helvetica"
     border_width: float = 1.0
-    fill_color: Optional[str] = None
+    fill_color: str | None = None
 
 
 @dataclass
 class Annotation:
     """Annotation data structure."""
+
     type: AnnotationType
     page: int
     x: float
@@ -59,6 +61,7 @@ class Annotation:
 @dataclass
 class AnnotationResult:
     """Result of annotation operation."""
+
     success: bool
     input_path: str
     output_path: str = ""
@@ -77,17 +80,24 @@ class PDFAnnotator:
             self.logger.error("PyMuPDF (fitz) is required for annotations", "Annotator")
 
     @staticmethod
-    def hex_to_rgb(hex_color: str) -> Tuple[float, float, float]:
+    def hex_to_rgb(hex_color: str) -> tuple[float, float, float]:
         """Convert hex color to RGB tuple (0-1 range)."""
-        hex_color = hex_color.lstrip('#')
+        hex_color = hex_color.lstrip("#")
         r = int(hex_color[0:2], 16) / 255
         g = int(hex_color[2:4], 16) / 255
         b = int(hex_color[4:6], 16) / 255
         return (r, g, b)
 
-    def add_text_annotation(self, input_path: str, output_path: str,
-                            page: int, x: float, y: float,
-                            text: str, style: Optional[AnnotationStyle] = None) -> bool:
+    def add_text_annotation(
+        self,
+        input_path: str,
+        output_path: str,
+        page: int,
+        x: float,
+        y: float,
+        text: str,
+        style: AnnotationStyle | None = None,
+    ) -> bool:
         """Add a text annotation to PDF."""
         if not FITZ_AVAILABLE:
             return False
@@ -117,9 +127,15 @@ class PDFAnnotator:
             self.logger.error(f"Failed to add annotation: {e}", "Annotator")
             return False
 
-    def add_freetext_annotation(self, input_path: str, output_path: str,
-                                 page: int, rect: Tuple[float, float, float, float],
-                                 text: str, style: Optional[AnnotationStyle] = None) -> bool:
+    def add_freetext_annotation(
+        self,
+        input_path: str,
+        output_path: str,
+        page: int,
+        rect: tuple[float, float, float, float],
+        text: str,
+        style: AnnotationStyle | None = None,
+    ) -> bool:
         """Add a free text annotation to PDF."""
         if not FITZ_AVAILABLE:
             return False
@@ -142,7 +158,7 @@ class PDFAnnotator:
                     fontname=style.font_name,
                     text_color=color,
                     fill_color=fill,
-                    border_color=color
+                    border_color=color,
                 )
                 annot.set_opacity(style.opacity)
                 annot.update()
@@ -157,9 +173,14 @@ class PDFAnnotator:
             self.logger.error(f"Failed to add freetext annotation: {e}", "Annotator")
             return False
 
-    def add_highlight_annotation(self, input_path: str, output_path: str,
-                                  page: int, rect: Tuple[float, float, float, float],
-                                  style: Optional[AnnotationStyle] = None) -> bool:
+    def add_highlight_annotation(
+        self,
+        input_path: str,
+        output_path: str,
+        page: int,
+        rect: tuple[float, float, float, float],
+        style: AnnotationStyle | None = None,
+    ) -> bool:
         """Add a highlight annotation to PDF."""
         if not FITZ_AVAILABLE:
             return False
@@ -188,9 +209,14 @@ class PDFAnnotator:
             self.logger.error(f"Failed to add highlight: {e}", "Annotator")
             return False
 
-    def add_stamp_annotation(self, input_path: str, output_path: str,
-                              page: int, rect: Tuple[float, float, float, float],
-                              stamp_name: str = "Approved") -> bool:
+    def add_stamp_annotation(
+        self,
+        input_path: str,
+        output_path: str,
+        page: int,
+        rect: tuple[float, float, float, float],
+        stamp_name: str = "Approved",
+    ) -> bool:
         """Add a stamp annotation to PDF."""
         if not FITZ_AVAILABLE:
             return False
@@ -213,23 +239,19 @@ class PDFAnnotator:
             self.logger.error(f"Failed to add stamp: {e}", "Annotator")
             return False
 
-    def add_multiple_annotations(self, input_path: str, output_path: str,
-                                  annotations: List[Annotation],
-                                  progress_callback: Optional[Callable[[float, str], None]] = None,
-                                  is_cancelled: Optional[Callable[[], bool]] = None) -> AnnotationResult:
+    def add_multiple_annotations(
+        self,
+        input_path: str,
+        output_path: str,
+        annotations: list[Annotation],
+        progress_callback: Callable[[float, str], None] | None = None,
+        is_cancelled: Callable[[], bool] | None = None,
+    ) -> AnnotationResult:
         """Add multiple annotations to PDF."""
         if not FITZ_AVAILABLE:
-            return AnnotationResult(
-                success=False,
-                input_path=input_path,
-                error="PyMuPDF required"
-            )
+            return AnnotationResult(success=False, input_path=input_path, error="PyMuPDF required")
 
-        result = AnnotationResult(
-            success=False,
-            input_path=input_path,
-            output_path=output_path
-        )
+        result = AnnotationResult(success=False, input_path=input_path, output_path=output_path)
 
         try:
             doc = fitz.open(input_path)
@@ -258,37 +280,29 @@ class PDFAnnotator:
                         pdf_annot.set_colors(stroke=color)
 
                     elif annot.type == AnnotationType.FREETEXT:
-                        rect = fitz.Rect(annot.x, annot.y,
-                                        annot.x + annot.width, annot.y + annot.height)
+                        rect = fitz.Rect(annot.x, annot.y, annot.x + annot.width, annot.y + annot.height)
                         fill = self.hex_to_rgb(annot.style.fill_color) if annot.style.fill_color else None
                         pdf_annot = pdf_page.add_freetext_annot(
-                            rect, annot.text,
-                            fontsize=annot.style.font_size,
-                            text_color=color,
-                            fill_color=fill
+                            rect, annot.text, fontsize=annot.style.font_size, text_color=color, fill_color=fill
                         )
 
                     elif annot.type == AnnotationType.HIGHLIGHT:
-                        rect = fitz.Rect(annot.x, annot.y,
-                                        annot.x + annot.width, annot.y + annot.height)
+                        rect = fitz.Rect(annot.x, annot.y, annot.x + annot.width, annot.y + annot.height)
                         pdf_annot = pdf_page.add_highlight_annot(rect)
                         pdf_annot.set_colors(stroke=color)
 
                     elif annot.type == AnnotationType.UNDERLINE:
-                        rect = fitz.Rect(annot.x, annot.y,
-                                        annot.x + annot.width, annot.y + annot.height)
+                        rect = fitz.Rect(annot.x, annot.y, annot.x + annot.width, annot.y + annot.height)
                         pdf_annot = pdf_page.add_underline_annot(rect)
                         pdf_annot.set_colors(stroke=color)
 
                     elif annot.type == AnnotationType.STRIKEOUT:
-                        rect = fitz.Rect(annot.x, annot.y,
-                                        annot.x + annot.width, annot.y + annot.height)
+                        rect = fitz.Rect(annot.x, annot.y, annot.x + annot.width, annot.y + annot.height)
                         pdf_annot = pdf_page.add_strikeout_annot(rect)
                         pdf_annot.set_colors(stroke=color)
 
                     elif annot.type == AnnotationType.SQUIGGLY:
-                        rect = fitz.Rect(annot.x, annot.y,
-                                        annot.x + annot.width, annot.y + annot.height)
+                        rect = fitz.Rect(annot.x, annot.y, annot.x + annot.width, annot.y + annot.height)
                         pdf_annot = pdf_page.add_squiggly_annot(rect)
                         pdf_annot.set_colors(stroke=color)
 
@@ -315,14 +329,19 @@ class PDFAnnotator:
 
         return result
 
-    def add_annotation_to_pages(self, input_path: str, output_path: str,
-                                 text: str,
-                                 x: float, y: float,
-                                 pages: Optional[List[int]] = None,
-                                 annotation_type: AnnotationType = AnnotationType.TEXT,
-                                 style: Optional[AnnotationStyle] = None,
-                                 progress_callback: Optional[Callable[[float, str], None]] = None,
-                                 is_cancelled: Optional[Callable[[], bool]] = None) -> AnnotationResult:
+    def add_annotation_to_pages(
+        self,
+        input_path: str,
+        output_path: str,
+        text: str,
+        x: float,
+        y: float,
+        pages: list[int] | None = None,
+        annotation_type: AnnotationType = AnnotationType.TEXT,
+        style: AnnotationStyle | None = None,
+        progress_callback: Callable[[float, str], None] | None = None,
+        is_cancelled: Callable[[], bool] | None = None,
+    ) -> AnnotationResult:
         """Add the same annotation to one or more pages (or all pages if ``pages`` is None).
 
         This avoids the "open the PDF twice" anti-pattern (once in the UI to
@@ -346,11 +365,7 @@ class PDFAnnotator:
             An :class:`AnnotationResult` with ``annotations_added`` populated.
         """
         if not FITZ_AVAILABLE:
-            return AnnotationResult(
-                success=False,
-                input_path=input_path,
-                error="PyMuPDF required"
-            )
+            return AnnotationResult(success=False, input_path=input_path, error="PyMuPDF required")
 
         result = AnnotationResult(
             success=False,
@@ -387,10 +402,7 @@ class PDFAnnotator:
                     break
 
                 if progress_callback:
-                    progress_callback(
-                        (i + 1) / total * 100 if total else 100.0,
-                        f"Annotation {i + 1}/{total}"
-                    )
+                    progress_callback((i + 1) / total * 100 if total else 100.0, f"Annotation {i + 1}/{total}")
 
                 pdf_page = doc[annot.page]
                 color = self.hex_to_rgb(annot.style.color)
@@ -402,12 +414,14 @@ class PDFAnnotator:
                         pdf_annot.set_colors(stroke=color)
                     elif annot.type == AnnotationType.FREETEXT:
                         rect = fitz.Rect(
-                            annot.x, annot.y,
+                            annot.x,
+                            annot.y,
                             annot.x + max(annot.width, 200),
                             annot.y + max(annot.height, 50),
                         )
                         pdf_annot = pdf_page.add_freetext_annot(
-                            rect, annot.text,
+                            rect,
+                            annot.text,
                             fontsize=annot.style.font_size,
                             text_color=color,
                         )
@@ -437,11 +451,14 @@ class PDFAnnotator:
 
         return result
 
-    def annotate_batch(self, input_files: List[str],
-                        output_dir: str,
-                        annotations_per_file: Dict[str, List[Annotation]],
-                        progress_callback: Optional[Callable[[float, str], None]] = None,
-                        is_cancelled: Optional[Callable[[], bool]] = None) -> List[AnnotationResult]:
+    def annotate_batch(
+        self,
+        input_files: list[str],
+        output_dir: str,
+        annotations_per_file: dict[str, list[Annotation]],
+        progress_callback: Callable[[float, str], None] | None = None,
+        is_cancelled: Callable[[], bool] | None = None,
+    ) -> list[AnnotationResult]:
         """Process multiple files with annotations."""
         results = []
         total = len(input_files)
@@ -458,18 +475,20 @@ class PDFAnnotator:
             annotations = annotations_per_file.get(file_key, [])
 
             # Generate output path
-            output_path = FileUtils.get_output_path(
-                input_path, "_annotated", output_dir
-            )
+            output_path = FileUtils.get_output_path(input_path, "_annotated", output_dir)
 
             result = self.add_multiple_annotations(input_path, output_path, annotations)
             results.append(result)
 
         return results
 
-    def remove_annotations(self, input_path: str, output_path: str,
-                            pages: Optional[List[int]] = None,
-                            annotation_types: Optional[List[AnnotationType]] = None) -> bool:
+    def remove_annotations(
+        self,
+        input_path: str,
+        output_path: str,
+        pages: list[int] | None = None,
+        annotation_types: list[AnnotationType] | None = None,
+    ) -> bool:
         """Remove annotations from PDF."""
         if not FITZ_AVAILABLE:
             return False
@@ -500,16 +519,16 @@ class PDFAnnotator:
             doc.save(output_path)
             doc.close()
 
-            self.logger.success(f"Removed annotations from PDF", "Annotator")
+            self.logger.success("Removed annotations from PDF", "Annotator")
             return True
 
         except Exception as e:
             self.logger.error(f"Failed to remove annotations: {e}", "Annotator")
             return False
 
-    def get_annotation_count(self, input_path: str) -> Dict[str, int]:
+    def get_annotation_count(self, input_path: str) -> dict[str, int]:
         """Get count of annotations by type."""
-        counts: Dict[str, int] = {}
+        counts: dict[str, int] = {}
 
         if not FITZ_AVAILABLE:
             return counts

@@ -3,9 +3,11 @@ Options panel component for PDF Tools Pro.
 Advanced options configuration.
 """
 
-import customtkinter as ctk
-from typing import Dict, Any, Optional, Callable, List
+from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
+
+import customtkinter as ctk
 
 from ..theme import Theme
 from .tooltip import ToolTip
@@ -14,12 +16,13 @@ from .tooltip import ToolTip
 @dataclass
 class OptionDefinition:
     """Option definition."""
+
     id: str
     label: str
     type: str  # "bool", "int", "float", "str", "choice", "color", "file", "folder"
     default: Any
     tooltip: str = ""
-    choices: List[str] = None
+    choices: list[str] = None
     min_value: float = None
     max_value: float = None
     step: float = 1
@@ -28,25 +31,23 @@ class OptionDefinition:
 class OptionsPanel(ctk.CTkScrollableFrame):
     """Panel for advanced options configuration."""
 
-    def __init__(self, master,
-                 options: Optional[List[OptionDefinition]] = None,
-                 on_change: Optional[Callable[[str, Any], None]] = None,
-                 **kwargs):
+    def __init__(
+        self,
+        master,
+        options: list[OptionDefinition] | None = None,
+        on_change: Callable[[str, Any], None] | None = None,
+        **kwargs,
+    ):
         """Initialize options panel."""
         self.theme = Theme()
         self.colors = self.theme.colors
 
-        super().__init__(
-            master,
-            fg_color=self.colors.bg_medium,
-            corner_radius=12,
-            **kwargs
-        )
+        super().__init__(master, fg_color=self.colors.bg_medium, corner_radius=12, **kwargs)
 
         self.options = options or []
         self.on_change = on_change
-        self.widgets: Dict[str, Any] = {}
-        self.values: Dict[str, Any] = {}
+        self.widgets: dict[str, Any] = {}
+        self.values: dict[str, Any] = {}
 
         self._create_widgets()
 
@@ -57,10 +58,7 @@ class OptionsPanel(ctk.CTkScrollableFrame):
         header.pack(fill="x", padx=8, pady=(8, 12))
 
         title = ctk.CTkLabel(
-            header,
-            text="⚙️ Options avancées",
-            font=("Segoe UI", 14, "bold"),
-            text_color=self.colors.text_primary
+            header, text="⚙️ Options avancées", font=("Segoe UI", 14, "bold"), text_color=self.colors.text_primary
         )
         title.pack(side="left")
 
@@ -75,7 +73,7 @@ class OptionsPanel(ctk.CTkScrollableFrame):
             border_width=1,
             border_color=self.colors.border,
             font=("Segoe UI", 11),
-            command=self.reset_to_defaults
+            command=self.reset_to_defaults,
         )
         reset_btn.pack(side="right")
 
@@ -90,11 +88,7 @@ class OptionsPanel(ctk.CTkScrollableFrame):
 
         # Label
         label = ctk.CTkLabel(
-            frame,
-            text=option.label,
-            font=("Segoe UI", 12),
-            text_color=self.colors.text_primary,
-            anchor="w"
+            frame, text=option.label, font=("Segoe UI", 12), text_color=self.colors.text_primary, anchor="w"
         )
         label.pack(fill="x")
 
@@ -138,7 +132,7 @@ class OptionsPanel(ctk.CTkScrollableFrame):
             fg_color=self.colors.bg_light,
             progress_color=self.colors.primary,
             font=("Segoe UI", 11),
-            command=lambda: self._on_bool_change(option.id, var, switch)
+            command=lambda: self._on_bool_change(option.id, var, switch),
         )
         switch.pack(anchor="w", pady=4)
 
@@ -169,7 +163,7 @@ class OptionsPanel(ctk.CTkScrollableFrame):
                 variable=var,
                 fg_color=self.colors.bg_light,
                 progress_color=self.colors.primary,
-                command=lambda v: self._on_slider_change(option.id, var, value_label)
+                command=lambda v: self._on_slider_change(option.id, var, value_label),
             )
             slider.pack(side="left", fill="x", expand=True, padx=(0, 8))
 
@@ -178,7 +172,7 @@ class OptionsPanel(ctk.CTkScrollableFrame):
                 text=str(option.default),
                 font=("Segoe UI", 11),
                 text_color=self.colors.text_secondary,
-                width=50
+                width=50,
             )
             value_label.pack(side="right")
 
@@ -191,7 +185,7 @@ class OptionsPanel(ctk.CTkScrollableFrame):
                 width=100,
                 fg_color=self.colors.bg_light,
                 border_color=self.colors.border,
-                font=("Segoe UI", 11)
+                font=("Segoe UI", 11),
             )
             entry.pack(anchor="w")
             entry.bind("<FocusOut>", lambda e: self._on_entry_change(option.id, var))
@@ -233,7 +227,7 @@ class OptionsPanel(ctk.CTkScrollableFrame):
                 variable=var,
                 fg_color=self.colors.bg_light,
                 progress_color=self.colors.primary,
-                command=lambda v: self._on_float_slider_change(option.id, var, value_label)
+                command=lambda v: self._on_float_slider_change(option.id, var, value_label),
             )
             slider.pack(side="left", fill="x", expand=True, padx=(0, 8))
 
@@ -242,7 +236,7 @@ class OptionsPanel(ctk.CTkScrollableFrame):
                 text=f"{option.default:.2f}",
                 font=("Segoe UI", 11),
                 text_color=self.colors.text_secondary,
-                width=50
+                width=50,
             )
             value_label.pack(side="right")
 
@@ -254,7 +248,7 @@ class OptionsPanel(ctk.CTkScrollableFrame):
                 width=100,
                 fg_color=self.colors.bg_light,
                 border_color=self.colors.border,
-                font=("Segoe UI", 11)
+                font=("Segoe UI", 11),
             )
             entry.pack(anchor="w")
 
@@ -278,7 +272,7 @@ class OptionsPanel(ctk.CTkScrollableFrame):
             textvariable=var,
             fg_color=self.colors.bg_light,
             border_color=self.colors.border,
-            font=("Segoe UI", 11)
+            font=("Segoe UI", 11),
         )
         entry.pack(fill="x", pady=4)
         entry.bind("<FocusOut>", lambda e: self._on_str_change(option.id, var))
@@ -305,7 +299,7 @@ class OptionsPanel(ctk.CTkScrollableFrame):
             button_color=self.colors.primary,
             dropdown_fg_color=self.colors.surface,
             font=("Segoe UI", 11),
-            command=lambda v: self._on_choice_change(option.id, v)
+            command=lambda v: self._on_choice_change(option.id, v),
         )
         dropdown.pack(anchor="w", pady=4)
 
@@ -325,13 +319,7 @@ class OptionsPanel(ctk.CTkScrollableFrame):
 
         var = ctk.StringVar(value=option.default)
 
-        color_preview = ctk.CTkFrame(
-            container,
-            width=32,
-            height=32,
-            fg_color=option.default,
-            corner_radius=4
-        )
+        color_preview = ctk.CTkFrame(container, width=32, height=32, fg_color=option.default, corner_radius=4)
         color_preview.pack(side="left", padx=(0, 8))
 
         entry = ctk.CTkEntry(
@@ -340,7 +328,7 @@ class OptionsPanel(ctk.CTkScrollableFrame):
             width=100,
             fg_color=self.colors.bg_light,
             border_color=self.colors.border,
-            font=("Segoe UI", 11)
+            font=("Segoe UI", 11),
         )
         entry.pack(side="left")
         entry.bind("<FocusOut>", lambda e: self._on_color_change(option.id, var, color_preview))
@@ -372,7 +360,7 @@ class OptionsPanel(ctk.CTkScrollableFrame):
             textvariable=var,
             fg_color=self.colors.bg_light,
             border_color=self.colors.border,
-            font=("Segoe UI", 11)
+            font=("Segoe UI", 11),
         )
         entry.pack(side="left", fill="x", expand=True, padx=(0, 8))
 
@@ -382,7 +370,7 @@ class OptionsPanel(ctk.CTkScrollableFrame):
             width=40,
             fg_color=self.colors.surface,
             hover_color=self.colors.surface_hover,
-            command=lambda: self._browse_file(option.id, var)
+            command=lambda: self._browse_file(option.id, var),
         )
         browse_btn.pack(side="right")
 
@@ -412,7 +400,7 @@ class OptionsPanel(ctk.CTkScrollableFrame):
             textvariable=var,
             fg_color=self.colors.bg_light,
             border_color=self.colors.border,
-            font=("Segoe UI", 11)
+            font=("Segoe UI", 11),
         )
         entry.pack(side="left", fill="x", expand=True, padx=(0, 8))
 
@@ -422,7 +410,7 @@ class OptionsPanel(ctk.CTkScrollableFrame):
             width=40,
             fg_color=self.colors.surface,
             hover_color=self.colors.surface_hover,
-            command=lambda: self._browse_folder(option.id, var)
+            command=lambda: self._browse_folder(option.id, var),
         )
         browse_btn.pack(side="right")
 
@@ -440,7 +428,7 @@ class OptionsPanel(ctk.CTkScrollableFrame):
             if self.on_change:
                 self.on_change(option_id, path)
 
-    def get_values(self) -> Dict[str, Any]:
+    def get_values(self) -> dict[str, Any]:
         """Get all option values."""
         return self.values.copy()
 
@@ -462,7 +450,7 @@ class OptionsPanel(ctk.CTkScrollableFrame):
         for option in self.options:
             self.set_value(option.id, option.default)
 
-    def set_options(self, options: List[OptionDefinition]):
+    def set_options(self, options: list[OptionDefinition]):
         """Set new options."""
         # Clear existing
         for widget in self.winfo_children():

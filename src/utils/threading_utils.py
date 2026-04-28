@@ -4,16 +4,17 @@ Unified worker pattern for background processing.
 """
 
 import threading
-from concurrent.futures import ThreadPoolExecutor, Future
-from typing import Callable, Optional, Any, List, Dict
-from queue import Queue
+import time
+from collections.abc import Callable
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from enum import Enum
-import time
+from typing import Any
 
 
 class TaskStatus(Enum):
     """Task status enumeration."""
+
     PENDING = "pending"
     RUNNING = "running"
     COMPLETED = "completed"
@@ -24,20 +25,25 @@ class TaskStatus(Enum):
 @dataclass
 class TaskResult:
     """Result of a background task."""
+
     status: TaskStatus
     result: Any = None
-    error: Optional[str] = None
+    error: str | None = None
     elapsed_time: float = 0.0
 
 
 class WorkerThread(threading.Thread):
     """Worker thread for background tasks with progress callback."""
 
-    def __init__(self, target: Callable, args: tuple = (),
-                 kwargs: dict = None,
-                 on_progress: Optional[Callable[[float, str], None]] = None,
-                 on_complete: Optional[Callable[[TaskResult], None]] = None,
-                 on_error: Optional[Callable[[str], None]] = None):
+    def __init__(
+        self,
+        target: Callable,
+        args: tuple = (),
+        kwargs: dict = None,
+        on_progress: Callable[[float, str], None] | None = None,
+        on_complete: Callable[[TaskResult], None] | None = None,
+        on_error: Callable[[str], None] | None = None,
+    ):
         """Initialize worker thread."""
         super().__init__(daemon=True)
 
@@ -50,7 +56,7 @@ class WorkerThread(threading.Thread):
 
         self._cancelled = threading.Event()
         self._paused = threading.Event()
-        self._result: Optional[TaskResult] = None
+        self._result: TaskResult | None = None
         self._progress = 0.0
         self._status_message = ""
 
@@ -61,19 +67,15 @@ class WorkerThread(threading.Thread):
         try:
             # Inject progress callback into kwargs if function accepts it
             if self._on_progress:
-                self._kwargs['progress_callback'] = self._report_progress
+                self._kwargs["progress_callback"] = self._report_progress
 
             # Inject cancel check
-            self._kwargs['is_cancelled'] = lambda: self._cancelled.is_set()
+            self._kwargs["is_cancelled"] = lambda: self._cancelled.is_set()
 
             result = self._target(*self._args, **self._kwargs)
 
             elapsed = time.time() - start_time
-            self._result = TaskResult(
-                status=TaskStatus.COMPLETED,
-                result=result,
-                elapsed_time=elapsed
-            )
+            self._result = TaskResult(status=TaskStatus.COMPLETED, result=result, elapsed_time=elapsed)
 
             if self._on_complete:
                 self._on_complete(self._result)
@@ -82,11 +84,7 @@ class WorkerThread(threading.Thread):
             elapsed = time.time() - start_time
             error_msg = str(e)
 
-            self._result = TaskResult(
-                status=TaskStatus.FAILED,
-                error=error_msg,
-                elapsed_time=elapsed
-            )
+            self._result = TaskResult(status=TaskStatus.FAILED, error=error_msg, elapsed_time=elapsed)
 
             if self._on_error:
                 self._on_error(error_msg)
@@ -130,7 +128,7 @@ class WorkerThread(threading.Thread):
         return self._progress
 
     @property
-    def result(self) -> Optional[TaskResult]:
+    def result(self) -> TaskResult | None:
         """Get task result."""
         return self._result
 
@@ -141,9 +139,9 @@ class TaskRunner:
     def __init__(self, max_workers: int = 4):
         """Initialize task runner."""
         self._max_workers = max_workers
-        self._executor: Optional[ThreadPoolExecutor] = None
-        self._futures: Dict[str, Future] = {}
-        self._results: Dict[str, TaskResult] = {}
+        self._executor: ThreadPoolExecutor | None = None
+        self._futures: dict[str, Future] = {}
+        self._results: dict[str, TaskResult] = {}
         self._cancelled = threading.Event()
         self._lock = threading.Lock()
 
@@ -192,7 +190,7 @@ class TaskRunner:
         """Check if runner is cancelled."""
         return self._cancelled.is_set()
 
-    def get_result(self, task_id: str, timeout: float = None) -> Optional[TaskResult]:
+    def get_result(self, task_id: str, timeout: float = None) -> TaskResult | None:
         """Get result of a task."""
         with self._lock:
             if task_id not in self._futures:
@@ -212,16 +210,19 @@ class TaskRunner:
                 return self._futures[task_id].done()
         return False
 
-    def run_batch(self, tasks: List[tuple],
-                  on_progress: Optional[Callable[[int, int, str], None]] = None,
-                  on_complete: Optional[Callable[[List[TaskResult]], None]] = None) -> List[TaskResult]:
+    def run_batch(
+        self,
+        tasks: list[tuple],
+        on_progress: Callable[[int, int, str], None] | None = None,
+        on_complete: Callable[[list[TaskResult]], None] | None = None,
+    ) -> list[TaskResult]:
         """Run multiple tasks and collect results."""
         self.start()
         results = []
         total = len(tasks)
 
         # Submit all tasks
-        for i, (task_id, func, args, kwargs) in enumerate(tasks):
+        for task_id, func, args, kwargs in tasks:
             if self._cancelled.is_set():
                 break
             self.submit(task_id, func, *args, **kwargs)
@@ -260,7 +261,7 @@ class ProgressTracker:
         self._sub_progress = 0.0
         self._message = ""
         self._lock = threading.Lock()
-        self._callbacks: List[Callable[[float, str], None]] = []
+        self._callbacks: list[Callable[[float, str], None]] = []
 
     def add_callback(self, callback: Callable[[float, str], None]):
         """Add progress callback."""

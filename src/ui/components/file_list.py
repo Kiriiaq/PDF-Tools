@@ -3,34 +3,29 @@ File list panel component for PDF Tools Pro.
 Manages file selection and display.
 """
 
-import customtkinter as ctk
-from typing import List, Optional, Callable
-from pathlib import Path
 import os
+from collections.abc import Callable
+from pathlib import Path
 
-from ..theme import Theme
+import customtkinter as ctk
+
 from ...utils.file_utils import FileUtils
+from ..theme import Theme
 
 
 class FileListPanel(ctk.CTkFrame):
     """Panel for displaying and managing file list."""
 
-    def __init__(self, master,
-                 on_files_changed: Optional[Callable[[List[str]], None]] = None,
-                 accept_folders: bool = True,
-                 **kwargs):
+    def __init__(
+        self, master, on_files_changed: Callable[[list[str]], None] | None = None, accept_folders: bool = True, **kwargs
+    ):
         """Initialize file list panel."""
         self.theme = Theme()
         self.colors = self.theme.colors
 
-        super().__init__(
-            master,
-            fg_color=self.colors.bg_medium,
-            corner_radius=12,
-            **kwargs
-        )
+        super().__init__(master, fg_color=self.colors.bg_medium, corner_radius=12, **kwargs)
 
-        self.files: List[str] = []
+        self.files: list[str] = []
         self.on_files_changed = on_files_changed
         self.accept_folders = accept_folders
 
@@ -44,19 +39,13 @@ class FileListPanel(ctk.CTkFrame):
 
         # Title
         title = ctk.CTkLabel(
-            header,
-            text="📁 Fichiers",
-            font=("Segoe UI", 14, "bold"),
-            text_color=self.colors.text_primary
+            header, text="📁 Fichiers", font=("Segoe UI", 14, "bold"), text_color=self.colors.text_primary
         )
         title.pack(side="left")
 
         # File count
         self.count_label = ctk.CTkLabel(
-            header,
-            text="0 fichiers",
-            font=("Segoe UI", 11),
-            text_color=self.colors.text_muted
+            header, text="0 fichiers", font=("Segoe UI", 11), text_color=self.colors.text_muted
         )
         self.count_label.pack(side="right")
 
@@ -73,7 +62,7 @@ class FileListPanel(ctk.CTkFrame):
             fg_color=self.colors.primary,
             hover_color=self.colors.primary_hover,
             font=("Segoe UI", 12),
-            command=self._add_files
+            command=self._add_files,
         )
         add_files_btn.pack(side="left", padx=(0, 8))
 
@@ -89,7 +78,7 @@ class FileListPanel(ctk.CTkFrame):
                 border_width=1,
                 border_color=self.colors.border,
                 font=("Segoe UI", 12),
-                command=self._add_folder
+                command=self._add_folder,
             )
             add_folder_btn.pack(side="left", padx=(0, 8))
 
@@ -104,7 +93,7 @@ class FileListPanel(ctk.CTkFrame):
             border_width=1,
             border_color=self.colors.border,
             font=("Segoe UI", 12),
-            command=self.clear
+            command=self.clear,
         )
         clear_btn.pack(side="right")
 
@@ -119,7 +108,7 @@ class FileListPanel(ctk.CTkFrame):
             border_width=1,
             border_color=self.colors.border,
             font=("Segoe UI", 12),
-            command=self._remove_selected
+            command=self._remove_selected,
         )
         remove_btn.pack(side="right", padx=8)
 
@@ -135,7 +124,7 @@ class FileListPanel(ctk.CTkFrame):
             border_width=1,
             border_color=self.colors.border,
             font=("Segoe UI", 12),
-            command=self._toggle_select_all
+            command=self._toggle_select_all,
         )
         self.select_all_btn.pack(side="right", padx=8)
 
@@ -144,10 +133,7 @@ class FileListPanel(ctk.CTkFrame):
         self.file_listbox_frame.pack(fill="both", expand=True, padx=12, pady=(0, 12))
 
         # Using a scrollable frame for the file list
-        self.file_list = ctk.CTkScrollableFrame(
-            self.file_listbox_frame,
-            fg_color="transparent"
-        )
+        self.file_list = ctk.CTkScrollableFrame(self.file_listbox_frame, fg_color="transparent")
         self.file_list.pack(fill="both", expand=True, padx=4, pady=4)
 
         self.file_items: dict = {}
@@ -159,7 +145,7 @@ class FileListPanel(ctk.CTkFrame):
             text="Glissez-déposez des fichiers ici\nou utilisez les boutons ci-dessus",
             font=("Segoe UI", 12),
             text_color=self.colors.text_muted,
-            justify="center"
+            justify="center",
         )
         self.empty_label.pack(expand=True, pady=40)
 
@@ -177,8 +163,7 @@ class FileListPanel(ctk.CTkFrame):
         from tkinter import filedialog
 
         files = filedialog.askopenfilenames(
-            title="Sélectionner des fichiers PDF",
-            filetypes=[("PDF files", "*.pdf"), ("All files", "*.*")]
+            title="Sélectionner des fichiers PDF", filetypes=[("PDF files", "*.pdf"), ("All files", "*.*")]
         )
 
         if files:
@@ -200,7 +185,7 @@ class FileListPanel(ctk.CTkFrame):
         if self.selected_files:
             self.remove_files(list(self.selected_files))
 
-    def add_files(self, files: List[str]):
+    def add_files(self, files: list[str]):
         """Add files to the list."""
         # Hide empty label if showing
         self.empty_label.pack_forget()
@@ -217,12 +202,7 @@ class FileListPanel(ctk.CTkFrame):
 
     def _add_file_item(self, file_path: str):
         """Add file item widget."""
-        item = ctk.CTkFrame(
-            self.file_list,
-            fg_color=self.colors.surface,
-            corner_radius=6,
-            height=40
-        )
+        item = ctk.CTkFrame(self.file_list, fg_color=self.colors.surface, corner_radius=6, height=40)
         item.pack(fill="x", pady=2)
         item.pack_propagate(False)
 
@@ -235,46 +215,27 @@ class FileListPanel(ctk.CTkFrame):
             width=20,
             fg_color=self.colors.primary,
             hover_color=self.colors.primary_hover,
-            command=lambda p=file_path: self._on_item_select(p)
+            command=lambda p=file_path: self._on_item_select(p),
         )
         checkbox.pack(side="left", padx=8)
 
         # File icon
-        icon = ctk.CTkLabel(
-            item,
-            text="📄",
-            font=("Segoe UI", 14),
-            width=24
-        )
+        icon = ctk.CTkLabel(item, text="📄", font=("Segoe UI", 14), width=24)
         icon.pack(side="left")
 
         # File name
         name = Path(file_path).name
         name_label = ctk.CTkLabel(
-            item,
-            text=name,
-            font=("Segoe UI", 11),
-            text_color=self.colors.text_primary,
-            anchor="w"
+            item, text=name, font=("Segoe UI", 11), text_color=self.colors.text_primary, anchor="w"
         )
         name_label.pack(side="left", fill="x", expand=True, padx=8)
 
         # File size
         size = FileUtils.format_size(os.path.getsize(file_path))
-        size_label = ctk.CTkLabel(
-            item,
-            text=size,
-            font=("Segoe UI", 10),
-            text_color=self.colors.text_muted,
-            width=70
-        )
+        size_label = ctk.CTkLabel(item, text=size, font=("Segoe UI", 10), text_color=self.colors.text_muted, width=70)
         size_label.pack(side="right", padx=8)
 
-        self.file_items[file_path] = {
-            "frame": item,
-            "checkbox": checkbox,
-            "var": var
-        }
+        self.file_items[file_path] = {"frame": item, "checkbox": checkbox, "var": var}
 
     def _on_item_select(self, file_path: str):
         """Handle item selection."""
@@ -285,7 +246,7 @@ class FileListPanel(ctk.CTkFrame):
             else:
                 self.selected_files.discard(file_path)
 
-    def remove_files(self, files: List[str]):
+    def remove_files(self, files: list[str]):
         """Remove files from the list."""
         for file_path in files:
             if file_path in self.files:
@@ -327,7 +288,7 @@ class FileListPanel(ctk.CTkFrame):
         text = f"{count} fichier{'s' if count != 1 else ''}"
         self.count_label.configure(text=text)
 
-    def get_files(self) -> List[str]:
+    def get_files(self) -> list[str]:
         """Get list of files."""
         return self.files.copy()
 

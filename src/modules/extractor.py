@@ -5,11 +5,11 @@ Consolidated from PDF Extract Comment functionality.
 
 import os
 import re
-from typing import Optional, List, Dict, Any, Callable, Tuple
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-
+from typing import Any
 
 # Control characters openpyxl rejects (NULL ... US, except TAB/LF/CR).
 # See D2-007 in audit/DIAGNOSTIC.md.
@@ -27,8 +27,10 @@ def _sanitize_excel(value: Any) -> Any:
         return _EXCEL_ILLEGAL.sub("", value)
     return value
 
+
 try:
     import fitz
+
     FITZ_AVAILABLE = True
 except ImportError:
     FITZ_AVAILABLE = False
@@ -36,21 +38,21 @@ except ImportError:
 try:
     import pandas as pd
     from openpyxl import Workbook
-    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
     from openpyxl.utils.dataframe import dataframe_to_rows
+
     EXCEL_AVAILABLE = True
 except ImportError:
     EXCEL_AVAILABLE = False
 
 try:
     from PIL import Image
+
     PIL_AVAILABLE = True
 except ImportError:
     PIL_AVAILABLE = False
 
 from ..core.logger import get_logger
-from ..utils.file_utils import FileUtils
-
 
 # Annotation type mapping
 ANNOTATION_TYPES = {
@@ -79,13 +81,14 @@ ANNOTATION_TYPES = {
     22: "TrapNet",
     23: "Watermark",
     24: "3D",
-    25: "Redact"
+    25: "Redact",
 }
 
 
 @dataclass
 class ExtractedAnnotation:
     """Extracted annotation data."""
+
     page: int
     type: str
     type_code: int
@@ -94,8 +97,8 @@ class ExtractedAnnotation:
     subject: str
     created: str
     modified: str
-    rect: Tuple[float, float, float, float]
-    color: Optional[str]
+    rect: tuple[float, float, float, float]
+    color: str | None
     opacity: float
     flags: int
     name: str
@@ -116,12 +119,13 @@ class ExtractedAnnotation:
 @dataclass
 class ExtractionResult:
     """Result of annotation extraction."""
+
     success: bool
     input_path: str
     output_path: str = ""
     annotation_count: int = 0
-    annotations: List[ExtractedAnnotation] = field(default_factory=list)
-    screenshots: List[str] = field(default_factory=list)
+    annotations: list[ExtractedAnnotation] = field(default_factory=list)
+    screenshots: list[str] = field(default_factory=list)
     error: str = ""
 
 
@@ -136,7 +140,7 @@ class PDFExtractor:
             self.logger.error("PyMuPDF (fitz) is required for extraction", "Extractor")
 
     @staticmethod
-    def _color_to_hex(color: Optional[Tuple[float, ...]]) -> Optional[str]:
+    def _color_to_hex(color: tuple[float, ...] | None) -> str | None:
         """Convert color tuple to hex string."""
         if not color:
             return None
@@ -158,7 +162,7 @@ class PDFExtractor:
                 date_str = date_str[2:]
 
             # Remove timezone info
-            date_str = date_str.split('+')[0].split('-')[0].split('Z')[0]
+            date_str = date_str.split("+")[0].split("-")[0].split("Z")[0]
 
             if len(date_str) >= 14:
                 dt = datetime.strptime(date_str[:14], "%Y%m%d%H%M%S")
@@ -174,12 +178,15 @@ class PDFExtractor:
     # ------------------------------------------------------------------
     # Public entry: extract_annotations (orchestrator only - cc=5)
     # ------------------------------------------------------------------
-    def extract_annotations(self, input_path: str,
-                             include_screenshots: bool = False,
-                             screenshot_dir: Optional[str] = None,
-                             screenshot_context_px: int = 300,
-                             progress_callback: Optional[Callable[[float, str], None]] = None,
-                             is_cancelled: Optional[Callable[[], bool]] = None) -> ExtractionResult:
+    def extract_annotations(
+        self,
+        input_path: str,
+        include_screenshots: bool = False,
+        screenshot_dir: str | None = None,
+        screenshot_context_px: int = 300,
+        progress_callback: Callable[[float, str], None] | None = None,
+        is_cancelled: Callable[[], bool] | None = None,
+    ) -> ExtractionResult:
         """Extract every annotation from ``input_path``.
 
         Args:
@@ -217,7 +224,8 @@ class PDFExtractor:
 
         try:
             self._collect_annotations(
-                doc, result,
+                doc,
+                result,
                 capture_screenshots=capture_screenshots,
                 screenshot_dir=screenshot_dir or "",
                 screenshot_context_px=screenshot_context_px,
@@ -226,8 +234,7 @@ class PDFExtractor:
             )
             result.success = True
             self.logger.success(
-                f"{result.annotation_count} annotation(s) extraite(s) de "
-                f"{Path(input_path).name}",
+                f"{result.annotation_count} annotation(s) extraite(s) de {Path(input_path).name}",
                 "Extractor",
             )
         except Exception as exc:
@@ -253,12 +260,17 @@ class PDFExtractor:
             )
             return False
 
-    def _collect_annotations(self, doc: Any, result: ExtractionResult, *,
-                              capture_screenshots: bool,
-                              screenshot_dir: str,
-                              screenshot_context_px: int,
-                              progress_callback: Optional[Callable[[float, str], None]],
-                              is_cancelled: Optional[Callable[[], bool]]) -> None:
+    def _collect_annotations(
+        self,
+        doc: Any,
+        result: ExtractionResult,
+        *,
+        capture_screenshots: bool,
+        screenshot_dir: str,
+        screenshot_context_px: int,
+        progress_callback: Callable[[float, str], None] | None,
+        is_cancelled: Callable[[], bool] | None,
+    ) -> None:
         """Iterate ``doc`` pages and fill ``result`` in-place. cc<=4."""
         total_pages = doc.page_count
         for page_num in range(total_pages):
@@ -272,17 +284,26 @@ class PDFExtractor:
             page = doc[page_num]
             for annot in page.annots():
                 self._collect_one(
-                    annot, page, page_num, result,
+                    annot,
+                    page,
+                    page_num,
+                    result,
                     capture_screenshots=capture_screenshots,
                     screenshot_dir=screenshot_dir,
                     screenshot_context_px=screenshot_context_px,
                 )
 
-    def _collect_one(self, annot: Any, page: Any, page_num: int,
-                      result: ExtractionResult, *,
-                      capture_screenshots: bool,
-                      screenshot_dir: str,
-                      screenshot_context_px: int) -> None:
+    def _collect_one(
+        self,
+        annot: Any,
+        page: Any,
+        page_num: int,
+        result: ExtractionResult,
+        *,
+        capture_screenshots: bool,
+        screenshot_dir: str,
+        screenshot_context_px: int,
+    ) -> None:
         """Build one record + optional screenshot. Errors are logged + skipped."""
         try:
             record = self._build_annotation_record(annot, page_num)
@@ -295,9 +316,12 @@ class PDFExtractor:
 
         if capture_screenshots:
             path = self._capture_screenshot(
-                page, annot, page_num,
+                page,
+                annot,
+                page_num,
                 len(result.annotations),
-                screenshot_dir, screenshot_context_px,
+                screenshot_dir,
+                screenshot_context_px,
             )
             if path:
                 result.screenshots.append(path)
@@ -336,16 +360,16 @@ class PDFExtractor:
             rich_text=info.get("RC", "") or "",
         )
 
-    def _extract_annot_color(self, annot: Any) -> Optional[str]:
+    def _extract_annot_color(self, annot: Any) -> str | None:
         """Pick the most informative color (stroke first, then fill)."""
         colors = getattr(annot, "colors", None) or {}
         stroke = self._color_to_hex(colors.get("stroke"))
         fill = self._color_to_hex(colors.get("fill"))
         return stroke or fill
 
-    def _capture_screenshot(self, page: Any, annot: Any, page_num: int,
-                             annot_index: int, output_dir: str,
-                             context_px: int = 300) -> Optional[str]:
+    def _capture_screenshot(
+        self, page: Any, annot: Any, page_num: int, annot_index: int, output_dir: str, context_px: int = 300
+    ) -> str | None:
         """Capture screenshot of annotation area."""
         try:
             # Get annotation rect
@@ -356,7 +380,7 @@ class PDFExtractor:
                 max(0, rect.x0 - context_px),
                 max(0, rect.y0 - context_px),
                 min(page.rect.width, rect.x1 + context_px),
-                min(page.rect.height, rect.y1 + context_px)
+                min(page.rect.height, rect.y1 + context_px),
             )
 
             # Render to pixmap
@@ -377,13 +401,10 @@ class PDFExtractor:
     # ------------------------------------------------------------------
     # Excel export (orchestrator + 4 helpers, cc <= 6 each)
     # ------------------------------------------------------------------
-    def export_to_excel(self, result: ExtractionResult,
-                         output_path: str,
-                         include_all_fields: bool = False) -> bool:
+    def export_to_excel(self, result: ExtractionResult, output_path: str, include_all_fields: bool = False) -> bool:
         """Export ``result.annotations`` to a styled .xlsx workbook."""
         if not EXCEL_AVAILABLE:
-            self.logger.error(
-                "pandas et openpyxl requis pour l'export Excel", "Extractor")
+            self.logger.error("pandas et openpyxl requis pour l'export Excel", "Extractor")
             return False
 
         try:
@@ -407,40 +428,48 @@ class PDFExtractor:
             self.logger.error(f"Export Excel échoué : {exc}", "Extractor")
             return False
 
-    def _build_excel_rows(self, result: ExtractionResult,
-                           include_all: bool) -> List[Dict[str, Any]]:
-        """Project annotations to a flat list of dicts ready for Excel."""
+    def _build_excel_rows(self, result: ExtractionResult, include_all: bool) -> list[dict[str, Any]]:
+        """Project annotations to a flat list of dicts ready for Excel.
+
+        The dict insertion order IS the column order; ``include_all`` adds
+        the spatial + state metadata block after ``Color``.
+        """
         if include_all:
-            keys = ("Page", "Type", "Content", "Author", "Subject", "Created",
-                    "Modified", "Color", "Opacity",
-                    "Rect X0", "Rect Y0", "Rect X1", "Rect Y1",
-                    "Icon", "State", "Name")
             return [
                 {
-                    "Page": a.page, "Type": a.type,
+                    "Page": a.page,
+                    "Type": a.type,
                     "Content": _sanitize_excel(a.content),
                     "Author": _sanitize_excel(a.author),
                     "Subject": _sanitize_excel(a.subject),
-                    "Created": a.created, "Modified": a.modified,
-                    "Color": a.color, "Opacity": a.opacity,
-                    "Rect X0": a.rect[0], "Rect Y0": a.rect[1],
-                    "Rect X1": a.rect[2], "Rect Y1": a.rect[3],
-                    "Icon": a.icon, "State": a.state, "Name": a.name,
+                    "Created": a.created,
+                    "Modified": a.modified,
+                    "Color": a.color,
+                    "Opacity": a.opacity,
+                    "Rect X0": a.rect[0],
+                    "Rect Y0": a.rect[1],
+                    "Rect X1": a.rect[2],
+                    "Rect Y1": a.rect[3],
+                    "Icon": a.icon,
+                    "State": a.state,
+                    "Name": a.name,
                 }
                 for a in result.annotations
             ]
         return [
             {
-                "Page": a.page, "Type": a.type,
+                "Page": a.page,
+                "Type": a.type,
                 "Content": _sanitize_excel(a.content),
                 "Author": _sanitize_excel(a.author),
-                "Created": a.created, "Color": a.color,
+                "Created": a.created,
+                "Color": a.color,
             }
             for a in result.annotations
         ]
 
     @staticmethod
-    def _write_excel_headers(ws: Any, data: List[Dict[str, Any]]) -> None:
+    def _write_excel_headers(ws: Any, data: list[dict[str, Any]]) -> None:
         """Write the first row with bold/white-on-blue formatting."""
         if not data:
             return
@@ -453,7 +482,7 @@ class PDFExtractor:
             cell.alignment = Alignment(horizontal="center")
 
     @staticmethod
-    def _write_excel_rows(ws: Any, data: List[Dict[str, Any]]) -> None:
+    def _write_excel_rows(ws: Any, data: list[dict[str, Any]]) -> None:
         """Write data rows; color column gets its hex value as background."""
         for row_idx, row_data in enumerate(data, 2):
             for col_idx, (key, value) in enumerate(row_data.items(), 1):
@@ -461,8 +490,7 @@ class PDFExtractor:
                 if key == "Color" and value and isinstance(value, str):
                     hex_val = value.lstrip("#")
                     if len(hex_val) == 6:
-                        cell.fill = PatternFill(
-                            "solid", fgColor=hex_val.upper())
+                        cell.fill = PatternFill("solid", fgColor=hex_val.upper())
 
     @staticmethod
     def _autosize_columns(ws: Any) -> None:
@@ -480,8 +508,7 @@ class PDFExtractor:
         """Apply a thin border to every populated cell."""
         thin = Side(style="thin")
         border = Border(left=thin, right=thin, top=thin, bottom=thin)
-        for row in ws.iter_rows(min_row=1, max_row=ws.max_row,
-                                  max_col=ws.max_column):
+        for row in ws.iter_rows(min_row=1, max_row=ws.max_row, max_col=ws.max_column):
             for cell in row:
                 cell.border = border
 
@@ -490,21 +517,19 @@ class PDFExtractor:
         try:
             import csv
 
-            with open(output_path, 'w', newline='', encoding='utf-8') as f:
+            with open(output_path, "w", newline="", encoding="utf-8") as f:
                 writer = csv.writer(f)
 
                 # Headers
-                writer.writerow([
-                    "Page", "Type", "Content", "Author", "Subject",
-                    "Created", "Modified", "Color", "Opacity"
-                ])
+                writer.writerow(
+                    ["Page", "Type", "Content", "Author", "Subject", "Created", "Modified", "Color", "Opacity"]
+                )
 
                 # Data
                 for a in result.annotations:
-                    writer.writerow([
-                        a.page, a.type, a.content, a.author, a.subject,
-                        a.created, a.modified, a.color, a.opacity
-                    ])
+                    writer.writerow(
+                        [a.page, a.type, a.content, a.author, a.subject, a.created, a.modified, a.color, a.opacity]
+                    )
 
             self.logger.success(f"Exported annotations to {output_path}", "Extractor")
             return True
@@ -532,13 +557,13 @@ class PDFExtractor:
                         "modified": a.modified,
                         "color": a.color,
                         "opacity": a.opacity,
-                        "rect": list(a.rect)
+                        "rect": list(a.rect),
                     }
                     for a in result.annotations
-                ]
+                ],
             }
 
-            with open(output_path, 'w', encoding='utf-8') as f:
+            with open(output_path, "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=2, ensure_ascii=False)
 
             self.logger.success(f"Exported annotations to {output_path}", "Extractor")
@@ -548,9 +573,9 @@ class PDFExtractor:
             self.logger.error(f"Failed to export to JSON: {e}", "Extractor")
             return False
 
-    def create_review_template(self, result: ExtractionResult,
-                                output_path: str,
-                                columns: Optional[List[str]] = None) -> bool:
+    def create_review_template(
+        self, result: ExtractionResult, output_path: str, columns: list[str] | None = None
+    ) -> bool:
         """Create a review template from annotations."""
         if not EXCEL_AVAILABLE:
             self.logger.error("openpyxl required for review template", "Extractor")
@@ -601,12 +626,15 @@ class PDFExtractor:
             self.logger.error(f"Failed to create review template: {e}", "Extractor")
             return False
 
-    def extract_batch(self, input_files: List[str],
-                       output_dir: str,
-                       export_format: str = "xlsx",
-                       include_screenshots: bool = False,
-                       progress_callback: Optional[Callable[[float, str], None]] = None,
-                       is_cancelled: Optional[Callable[[], bool]] = None) -> List[ExtractionResult]:
+    def extract_batch(
+        self,
+        input_files: list[str],
+        output_dir: str,
+        export_format: str = "xlsx",
+        include_screenshots: bool = False,
+        progress_callback: Callable[[float, str], None] | None = None,
+        is_cancelled: Callable[[], bool] | None = None,
+    ) -> list[ExtractionResult]:
         """Extract annotations from multiple PDFs."""
         results = []
         total = len(input_files)
@@ -616,10 +644,7 @@ class PDFExtractor:
                 break
 
             if progress_callback:
-                progress_callback(
-                    i / total * 100,
-                    f"Processing {Path(input_path).name}"
-                )
+                progress_callback(i / total * 100, f"Processing {Path(input_path).name}")
 
             # Create output paths
             base_name = Path(input_path).stem
@@ -631,9 +656,7 @@ class PDFExtractor:
 
             # Extract annotations
             result = self.extract_annotations(
-                input_path,
-                include_screenshots=include_screenshots,
-                screenshot_dir=screenshot_dir
+                input_path, include_screenshots=include_screenshots, screenshot_dir=screenshot_dir
             )
 
             if result.success and result.annotations:

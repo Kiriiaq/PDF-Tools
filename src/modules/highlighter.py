@@ -5,19 +5,20 @@ Consolidated from PDF Highlight Comment functionality.
 
 import os
 import re
-from typing import Optional, List, Dict, Any, Callable, Tuple
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 try:
     import fitz
+
     FITZ_AVAILABLE = True
 except ImportError:
     FITZ_AVAILABLE = False
 
 from ..core.logger import get_logger
 from ..utils.file_utils import FileUtils
-
 
 # Compiled once at module-import: strip leading + trailing punctuation/spaces.
 # Used by whole_word matching to neutralize "Test." vs "Test" comparisons.
@@ -45,7 +46,7 @@ COLOR_PALETTES = {
     "purple": "#DDA0DD",
     "purple_light": "#E6E6FA",
     "cyan": "#00FFFF",
-    "cyan_light": "#E0FFFF"
+    "cyan_light": "#E0FFFF",
 }
 
 
@@ -62,6 +63,7 @@ class HighlightWord:
             rectangles — leading/trailing punctuation is stripped so
             ``"Test."`` still matches ``"Test"``.
     """
+
     word: str
     color: str = "#FFFF00"
     case_sensitive: bool = False
@@ -71,10 +73,11 @@ class HighlightWord:
 @dataclass
 class HighlightResult:
     """Result of highlight operation."""
+
     success: bool
     input_path: str
     output_path: str = ""
-    words_found: Dict[str, int] = field(default_factory=dict)
+    words_found: dict[str, int] = field(default_factory=dict)
     total_highlights: int = 0
     pages_modified: int = 0
     error: str = ""
@@ -91,9 +94,9 @@ class PDFHighlighter:
             self.logger.error("PyMuPDF (fitz) is required for highlighting", "Highlighter")
 
     @staticmethod
-    def hex_to_rgb(hex_color: str) -> Tuple[float, float, float]:
+    def hex_to_rgb(hex_color: str) -> tuple[float, float, float]:
         """Convert hex color to RGB tuple (0-1 range)."""
-        hex_color = hex_color.lstrip('#')
+        hex_color = hex_color.lstrip("#")
         r = int(hex_color[0:2], 16) / 255
         g = int(hex_color[2:4], 16) / 255
         b = int(hex_color[4:6], 16) / 255
@@ -107,10 +110,14 @@ class PDFHighlighter:
     # ------------------------------------------------------------------
     # Public entry: highlight_words (orchestrator only - cc=4)
     # ------------------------------------------------------------------
-    def highlight_words(self, input_path: str, output_path: str,
-                         words: List[HighlightWord],
-                         progress_callback: Optional[Callable[[float, str], None]] = None,
-                         is_cancelled: Optional[Callable[[], bool]] = None) -> HighlightResult:
+    def highlight_words(
+        self,
+        input_path: str,
+        output_path: str,
+        words: list[HighlightWord],
+        progress_callback: Callable[[float, str], None] | None = None,
+        is_cancelled: Callable[[], bool] | None = None,
+    ) -> HighlightResult:
         """Highlight every occurrence of ``words`` in ``input_path``.
 
         Each :class:`HighlightWord` carries its own matching mode:
@@ -132,8 +139,7 @@ class PDFHighlighter:
         Returns:
             :class:`HighlightResult` populated with counters.
         """
-        result = HighlightResult(success=False, input_path=input_path,
-                                   output_path=output_path)
+        result = HighlightResult(success=False, input_path=input_path, output_path=output_path)
         if not FITZ_AVAILABLE:
             result.error = "PyMuPDF requis pour le surlignage"
             return result
@@ -158,15 +164,16 @@ class PDFHighlighter:
 
         try:
             self._highlight_loop(
-                doc, words, result,
+                doc,
+                words,
+                result,
                 progress_callback=progress_callback,
                 is_cancelled=is_cancelled,
             )
             doc.save(output_path)
             result.success = True
             self.logger.success(
-                f"{result.total_highlights} surlignage(s) sur "
-                f"{result.pages_modified} page(s)",
+                f"{result.total_highlights} surlignage(s) sur {result.pages_modified} page(s)",
                 "Highlighter",
             )
         except Exception as exc:
@@ -180,12 +187,17 @@ class PDFHighlighter:
     # ------------------------------------------------------------------
     # Helpers (private)
     # ------------------------------------------------------------------
-    def _highlight_loop(self, doc: Any, words: List[HighlightWord],
-                         result: HighlightResult, *,
-                         progress_callback: Optional[Callable[[float, str], None]],
-                         is_cancelled: Optional[Callable[[], bool]]) -> None:
+    def _highlight_loop(
+        self,
+        doc: Any,
+        words: list[HighlightWord],
+        result: HighlightResult,
+        *,
+        progress_callback: Callable[[float, str], None] | None,
+        is_cancelled: Callable[[], bool] | None,
+    ) -> None:
         """Iterate pages and aggregate per-page results. cc<=6."""
-        words_found: Dict[str, int] = {w.word: 0 for w in words}
+        words_found: dict[str, int] = {w.word: 0 for w in words}
         pages_modified: set[int] = set()
         total_highlights = 0
         total_pages = doc.page_count
@@ -199,7 +211,9 @@ class PDFHighlighter:
                     f"Page {page_num + 1}/{total_pages}",
                 )
             page_modified, page_total = self._highlight_one_page(
-                doc[page_num], words, words_found,
+                doc[page_num],
+                words,
+                words_found,
             )
             total_highlights += page_total
             if page_modified:
@@ -209,13 +223,14 @@ class PDFHighlighter:
         result.total_highlights = total_highlights
         result.pages_modified = len(pages_modified)
 
-    def _highlight_one_page(self, page: Any, words: List[HighlightWord],
-                              words_found: Dict[str, int]) -> Tuple[bool, int]:
+    def _highlight_one_page(
+        self, page: Any, words: list[HighlightWord], words_found: dict[str, int]
+    ) -> tuple[bool, int]:
         """Apply every word's matching mode to ``page``; return modification flag + count.
 
         Mutates ``words_found`` in place (per-word counters across pages).
         """
-        page_words_cache: Optional[List[Any]] = None
+        page_words_cache: list[Any] | None = None
         page_modified = False
         page_total = 0
         for hw in words:
@@ -232,8 +247,7 @@ class PDFHighlighter:
             page_modified = True
         return page_modified, page_total
 
-    def _find_match_rects(self, page: Any, hw: HighlightWord,
-                            page_words_cache: Optional[List[Any]]) -> List[Any]:
+    def _find_match_rects(self, page: Any, hw: HighlightWord, page_words_cache: list[Any] | None) -> list[Any]:
         """Dispatch on ``hw.whole_word`` to the appropriate matcher."""
         if hw.whole_word:
             cache = page_words_cache if page_words_cache is not None else page.get_text("words")
@@ -241,11 +255,10 @@ class PDFHighlighter:
         return self._match_substring(page, hw.word, hw.case_sensitive)
 
     @staticmethod
-    def _match_whole_word(page_words: List[Any], query: str,
-                           case_sensitive: bool) -> List[Any]:
+    def _match_whole_word(page_words: list[Any], query: str, case_sensitive: bool) -> list[Any]:
         """Word-boundary matching using PyMuPDF's word layout. cc<=3."""
         target = query if case_sensitive else query.lower()
-        rects: List[Any] = []
+        rects: list[Any] = []
         for word_tuple in page_words:
             # Tuple shape: (x0, y0, x1, y1, text, block, line, word)
             x0, y0, x1, y1, word_text, *_ = word_tuple
@@ -256,15 +269,14 @@ class PDFHighlighter:
         return rects
 
     @staticmethod
-    def _match_substring(page: Any, query: str,
-                          case_sensitive: bool) -> List[Any]:
+    def _match_substring(page: Any, query: str, case_sensitive: bool) -> list[Any]:
         """Substring matching via ``page.search_for``. cc<=3."""
         quads = page.search_for(query, quads=True)
         if not case_sensitive:
             return list(quads)
         # Post-filter: re-extract text under each quad and drop those
         # whose actual text casing differs from the query.
-        filtered: List[Any] = []
+        filtered: list[Any] = []
         for q in quads:
             rect = q.rect if hasattr(q, "rect") else q
             actual = page.get_textbox(rect) or ""
@@ -272,8 +284,7 @@ class PDFHighlighter:
                 filtered.append(q)
         return filtered
 
-    def _apply_highlights(self, page: Any, rects: List[Any],
-                            color_name: str) -> int:
+    def _apply_highlights(self, page: Any, rects: list[Any], color_name: str) -> int:
         """Add highlight annotations on ``rects`` and return the count.
 
         Per-rect failures are logged + skipped (don't tank the whole page).
@@ -294,25 +305,28 @@ class PDFHighlighter:
                 )
         return applied
 
-    def highlight_from_list(self, input_path: str, output_path: str,
-                             words_colors: List[Tuple[str, str]],
-                             case_sensitive: bool = False,
-                             progress_callback: Optional[Callable[[float, str], None]] = None,
-                             is_cancelled: Optional[Callable[[], bool]] = None) -> HighlightResult:
+    def highlight_from_list(
+        self,
+        input_path: str,
+        output_path: str,
+        words_colors: list[tuple[str, str]],
+        case_sensitive: bool = False,
+        progress_callback: Callable[[float, str], None] | None = None,
+        is_cancelled: Callable[[], bool] | None = None,
+    ) -> HighlightResult:
         """Highlight words from a list of (word, color) tuples."""
-        words = [
-            HighlightWord(word=word, color=color, case_sensitive=case_sensitive)
-            for word, color in words_colors
-        ]
-        return self.highlight_words(input_path, output_path, words,
-                                   progress_callback, is_cancelled)
+        words = [HighlightWord(word=word, color=color, case_sensitive=case_sensitive) for word, color in words_colors]
+        return self.highlight_words(input_path, output_path, words, progress_callback, is_cancelled)
 
-    def highlight_batch(self, input_files: List[str],
-                         output_dir: str,
-                         words: List[HighlightWord],
-                         suffix: str = "_highlighted",
-                         progress_callback: Optional[Callable[[float, str], None]] = None,
-                         is_cancelled: Optional[Callable[[], bool]] = None) -> List[HighlightResult]:
+    def highlight_batch(
+        self,
+        input_files: list[str],
+        output_dir: str,
+        words: list[HighlightWord],
+        suffix: str = "_highlighted",
+        progress_callback: Callable[[float, str], None] | None = None,
+        is_cancelled: Callable[[], bool] | None = None,
+    ) -> list[HighlightResult]:
         """Highlight words in multiple PDFs."""
         results = []
         total = len(input_files)
@@ -322,10 +336,7 @@ class PDFHighlighter:
                 break
 
             if progress_callback:
-                progress_callback(
-                    i / total * 100,
-                    f"Processing {Path(input_path).name}"
-                )
+                progress_callback(i / total * 100, f"Processing {Path(input_path).name}")
 
             # Generate output path
             output_path = FileUtils.get_output_path(input_path, suffix, output_dir)
@@ -335,11 +346,15 @@ class PDFHighlighter:
 
         return results
 
-    def highlight_with_patterns(self, input_path: str, output_path: str,
-                                 patterns: Dict[str, str],
-                                 use_regex: bool = False,
-                                 progress_callback: Optional[Callable[[float, str], None]] = None,
-                                 is_cancelled: Optional[Callable[[], bool]] = None) -> HighlightResult:
+    def highlight_with_patterns(
+        self,
+        input_path: str,
+        output_path: str,
+        patterns: dict[str, str],
+        use_regex: bool = False,
+        progress_callback: Callable[[float, str], None] | None = None,
+        is_cancelled: Callable[[], bool] | None = None,
+    ) -> HighlightResult:
         """Highlight text matching ``patterns`` (literal words or regex).
 
         ``patterns`` is a ``{pattern: color}`` mapping.  When ``use_regex``
@@ -347,8 +362,7 @@ class PDFHighlighter:
         matched against the per-page text, then the matched substring is
         located on the page via PyMuPDF's ``search_for``.
         """
-        result = HighlightResult(success=False, input_path=input_path,
-                                   output_path=output_path)
+        result = HighlightResult(success=False, input_path=input_path, output_path=output_path)
         if not FITZ_AVAILABLE:
             result.error = "PyMuPDF requis pour le surlignage"
             return result
@@ -362,7 +376,10 @@ class PDFHighlighter:
 
         try:
             self._patterns_loop(
-                doc, patterns, use_regex, result,
+                doc,
+                patterns,
+                use_regex,
+                result,
                 progress_callback=progress_callback,
                 is_cancelled=is_cancelled,
             )
@@ -376,12 +393,18 @@ class PDFHighlighter:
 
         return result
 
-    def _patterns_loop(self, doc: Any, patterns: Dict[str, str],
-                        use_regex: bool, result: HighlightResult, *,
-                        progress_callback: Optional[Callable[[float, str], None]],
-                        is_cancelled: Optional[Callable[[], bool]]) -> None:
+    def _patterns_loop(
+        self,
+        doc: Any,
+        patterns: dict[str, str],
+        use_regex: bool,
+        result: HighlightResult,
+        *,
+        progress_callback: Callable[[float, str], None] | None,
+        is_cancelled: Callable[[], bool] | None,
+    ) -> None:
         """Page loop driver for ``highlight_with_patterns``. cc<=4."""
-        patterns_found: Dict[str, int] = {p: 0 for p in patterns}
+        patterns_found: dict[str, int] = {p: 0 for p in patterns}
         pages_modified: set[int] = set()
         total_highlights = 0
         total_pages = doc.page_count
@@ -413,19 +436,17 @@ class PDFHighlighter:
         result.pages_modified = len(pages_modified)
 
     @staticmethod
-    def _find_pattern_rects(page: Any, pattern: str,
-                              use_regex: bool) -> List[Any]:
+    def _find_pattern_rects(page: Any, pattern: str, use_regex: bool) -> list[Any]:
         """Find every rectangle matching ``pattern`` on ``page``."""
         if not use_regex:
             return list(page.search_for(pattern, quads=True))
-        rects: List[Any] = []
+        rects: list[Any] = []
         page_text = page.get_text()
         for match in re.finditer(pattern, page_text, re.IGNORECASE):
             rects.extend(page.search_for(match.group(), quads=True))
         return rects
 
-    def remove_highlights(self, input_path: str, output_path: str,
-                           pages: Optional[List[int]] = None) -> bool:
+    def remove_highlights(self, input_path: str, output_path: str, pages: list[int] | None = None) -> bool:
         """Remove every highlight annotation from ``input_path``."""
         if not FITZ_AVAILABLE:
             return False
@@ -449,15 +470,14 @@ class PDFHighlighter:
             self.logger.success("Surlignages retirés du PDF", "Highlighter")
             return True
         except Exception as exc:
-            self.logger.error(
-                f"Échec du retrait des surlignages : {exc}", "Highlighter")
+            self.logger.error(f"Échec du retrait des surlignages : {exc}", "Highlighter")
             return False
         finally:
             doc.close()
 
-    def get_highlight_summary(self, input_path: str) -> Dict[str, Any]:
+    def get_highlight_summary(self, input_path: str) -> dict[str, Any]:
         """Return aggregate stats on the highlights present in ``input_path``."""
-        summary: Dict[str, Any] = {
+        summary: dict[str, Any] = {
             "total_highlights": 0,
             "pages_with_highlights": 0,
             "colors_used": {},
@@ -480,15 +500,14 @@ class PDFHighlighter:
                     summary["total_highlights"] += page_highlights
                     summary["pages_with_highlights"] += 1
         except Exception as exc:
-            self.logger.error(
-                f"Échec du résumé des surlignages : {exc}", "Highlighter")
+            self.logger.error(f"Échec du résumé des surlignages : {exc}", "Highlighter")
         finally:
             doc.close()
 
         return summary
 
     @staticmethod
-    def _summarize_page_highlights(page: Any, summary: Dict[str, Any]) -> int:
+    def _summarize_page_highlights(page: Any, summary: dict[str, Any]) -> int:
         """Increment ``summary['colors_used']`` and return the count for ``page``."""
         page_highlights = 0
         for annot in page.annots():
@@ -498,17 +517,11 @@ class PDFHighlighter:
             colors = annot.colors
             if colors and colors.get("stroke"):
                 stroke = colors["stroke"]
-                color_hex = "#{:02x}{:02x}{:02x}".format(
-                    int(stroke[0] * 255),
-                    int(stroke[1] * 255),
-                    int(stroke[2] * 255),
-                )
-                summary["colors_used"][color_hex] = (
-                    summary["colors_used"].get(color_hex, 0) + 1
-                )
+                color_hex = f"#{int(stroke[0] * 255):02x}{int(stroke[1] * 255):02x}{int(stroke[2] * 255):02x}"
+                summary["colors_used"][color_hex] = summary["colors_used"].get(color_hex, 0) + 1
         return page_highlights
 
     @staticmethod
-    def get_available_colors() -> Dict[str, str]:
+    def get_available_colors() -> dict[str, str]:
         """Get available color palette."""
         return COLOR_PALETTES.copy()

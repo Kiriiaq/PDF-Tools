@@ -17,20 +17,22 @@ Public API
 - ``panel.get_page_count()`` -> number of pages currently managed.
 """
 
+from collections.abc import Callable
+
 import customtkinter as ctk
-from typing import List, Optional, Callable
-from pathlib import Path
 
 from ..theme import Theme
 
 try:
     import fitz  # type: ignore
+
     FITZ_AVAILABLE = True
 except ImportError:
     FITZ_AVAILABLE = False
 
 try:
     from PIL import Image  # type: ignore
+
     PIL_AVAILABLE = True
 except ImportError:
     PIL_AVAILABLE = False
@@ -42,10 +44,9 @@ class _PageCard(ctk.CTkFrame):
     CARD_WIDTH = 110
     CARD_HEIGHT = 160
 
-    def __init__(self, master, owner: "PageReorderPanel",
-                 original_index: int,
-                 thumbnail: Optional[ctk.CTkImage] = None,
-                 **kwargs):
+    def __init__(
+        self, master, owner: "PageReorderPanel", original_index: int, thumbnail: ctk.CTkImage | None = None, **kwargs
+    ):
         self.theme = Theme()
         self.colors = self.theme.colors
         self.owner = owner
@@ -89,15 +90,23 @@ class _PageCard(ctk.CTkFrame):
         btn_row.pack(pady=(0, 4))
 
         ctk.CTkButton(
-            btn_row, text="<", width=28, height=22,
-            fg_color=self.colors.bg_light, hover_color=self.colors.primary,
+            btn_row,
+            text="<",
+            width=28,
+            height=22,
+            fg_color=self.colors.bg_light,
+            hover_color=self.colors.primary,
             font=("Segoe UI", 10, "bold"),
             command=lambda: self.owner._move_card(self, delta=-1),
         ).pack(side="left", padx=2)
 
         ctk.CTkButton(
-            btn_row, text=">", width=28, height=22,
-            fg_color=self.colors.bg_light, hover_color=self.colors.primary,
+            btn_row,
+            text=">",
+            width=28,
+            height=22,
+            fg_color=self.colors.bg_light,
+            hover_color=self.colors.primary,
             font=("Segoe UI", 10, "bold"),
             command=lambda: self.owner._move_card(self, delta=+1),
         ).pack(side="left", padx=2)
@@ -146,9 +155,7 @@ class PageReorderPanel(ctk.CTkFrame):
     always repacked from left to right according to this list.
     """
 
-    def __init__(self, master,
-                 on_changed: Optional[Callable[[List[int]], None]] = None,
-                 **kwargs):
+    def __init__(self, master, on_changed: Callable[[list[int]], None] | None = None, **kwargs):
         self.theme = Theme()
         self.colors = self.theme.colors
         self.on_changed = on_changed
@@ -177,7 +184,8 @@ class PageReorderPanel(ctk.CTkFrame):
         self.reset_btn = ctk.CTkButton(
             header,
             text="Reinitialiser",
-            width=90, height=24,
+            width=90,
+            height=24,
             fg_color=self.colors.surface,
             hover_color=self.colors.surface_hover,
             font=("Segoe UI", 10),
@@ -196,10 +204,10 @@ class PageReorderPanel(ctk.CTkFrame):
         )
         self.card_area.pack(fill="x", padx=8, pady=(0, 8))
 
-        self._cards: List[_PageCard] = []       # keyed by original_index
-        self._order: List[int] = []             # current visible order
-        self._thumbnails: List[Optional[ctk.CTkImage]] = []
-        self._source_pdf: Optional[str] = None
+        self._cards: list[_PageCard] = []  # keyed by original_index
+        self._order: list[int] = []  # current visible order
+        self._thumbnails: list[ctk.CTkImage | None] = []
+        self._source_pdf: str | None = None
 
         self.empty_label = ctk.CTkLabel(
             self.card_area,
@@ -225,7 +233,7 @@ class PageReorderPanel(ctk.CTkFrame):
         self._source_pdf = path
 
         page_count = 0
-        thumbs: List[Optional[ctk.CTkImage]] = []
+        thumbs: list[ctk.CTkImage | None] = []
 
         if FITZ_AVAILABLE and PIL_AVAILABLE:
             try:
@@ -239,7 +247,8 @@ class PageReorderPanel(ctk.CTkFrame):
                     pix = page.get_pixmap(matrix=mat)
                     img = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
                     ctk_img = ctk.CTkImage(
-                        light_image=img, dark_image=img,
+                        light_image=img,
+                        dark_image=img,
                         size=(pix.width, pix.height),
                     )
                     thumbs.append(ctk_img)
@@ -297,7 +306,7 @@ class PageReorderPanel(ctk.CTkFrame):
         self._repack()
         self._notify_changed()
 
-    def get_new_order(self) -> List[int]:
+    def get_new_order(self) -> list[int]:
         """Return the user-chosen order (list of 0-based original indices)."""
         return list(self._order)
 
@@ -315,8 +324,7 @@ class PageReorderPanel(ctk.CTkFrame):
 
         for idx in range(len(self._order)):
             thumb = self._thumbnails[idx] if idx < len(self._thumbnails) else None
-            card = _PageCard(self.card_area, owner=self,
-                             original_index=idx, thumbnail=thumb)
+            card = _PageCard(self.card_area, owner=self, original_index=idx, thumbnail=thumb)
             self._cards.append(card)
 
         self._repack()
@@ -328,9 +336,7 @@ class PageReorderPanel(ctk.CTkFrame):
         for position, orig_idx in enumerate(self._order):
             card = self._cards[orig_idx]
             card.pack(side="left", padx=5, pady=8)
-            card.caption.configure(
-                text=f"Pos. {position + 1}  (orig. #{orig_idx + 1})"
-            )
+            card.caption.configure(text=f"Pos. {position + 1}  (orig. #{orig_idx + 1})")
 
     def _move_card(self, card: _PageCard, delta: int) -> bool:
         """Move ``card`` by ``delta`` slots (negative = left, positive = right).

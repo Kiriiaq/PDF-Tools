@@ -3,12 +3,12 @@ Log panel component for PDF Tools Pro.
 Real-time log display with filtering.
 """
 
-import customtkinter as ctk
-from typing import Optional, Callable
 from datetime import datetime
 
+import customtkinter as ctk
+
+from ...core.logger import LogEntry, LogLevel
 from ..theme import Theme
-from ...core.logger import LogLevel, LogEntry
 
 
 class LogPanel(ctk.CTkFrame):
@@ -19,12 +19,7 @@ class LogPanel(ctk.CTkFrame):
         self.theme = Theme()
         self.colors = self.theme.colors
 
-        super().__init__(
-            master,
-            fg_color=self.colors.bg_medium,
-            corner_radius=12,
-            **kwargs
-        )
+        super().__init__(master, fg_color=self.colors.bg_medium, corner_radius=12, **kwargs)
 
         self.log_level = LogLevel.INFO
         self.auto_scroll = True
@@ -39,12 +34,7 @@ class LogPanel(ctk.CTkFrame):
         header.pack(fill="x", padx=12, pady=8)
 
         # Title
-        title = ctk.CTkLabel(
-            header,
-            text="📋 Logs",
-            font=("Segoe UI", 14, "bold"),
-            text_color=self.colors.text_primary
-        )
+        title = ctk.CTkLabel(header, text="📋 Logs", font=("Segoe UI", 14, "bold"), text_color=self.colors.text_primary)
         title.pack(side="left")
 
         # Controls
@@ -61,7 +51,7 @@ class LogPanel(ctk.CTkFrame):
             fg_color=self.colors.bg_light,
             button_color=self.colors.primary,
             dropdown_fg_color=self.colors.surface,
-            font=("Segoe UI", 11)
+            font=("Segoe UI", 11),
         )
         self.level_menu.set("INFO")
         self.level_menu.pack(side="left", padx=4)
@@ -75,7 +65,7 @@ class LogPanel(ctk.CTkFrame):
             text_color=self.colors.text_secondary,
             fg_color=self.colors.bg_light,
             progress_color=self.colors.primary,
-            command=self._on_auto_scroll_toggle
+            command=self._on_auto_scroll_toggle,
         )
         self.auto_scroll_switch.select()
         self.auto_scroll_switch.pack(side="left", padx=8)
@@ -88,7 +78,7 @@ class LogPanel(ctk.CTkFrame):
             height=28,
             fg_color=self.colors.bg_light,
             hover_color=self.colors.bg_hover,
-            command=self.clear
+            command=self.clear,
         )
         clear_btn.pack(side="left", padx=4)
 
@@ -100,7 +90,7 @@ class LogPanel(ctk.CTkFrame):
             height=28,
             fg_color=self.colors.bg_light,
             hover_color=self.colors.bg_hover,
-            command=self._on_export
+            command=self._on_export,
         )
         export_btn.pack(side="left")
 
@@ -111,7 +101,7 @@ class LogPanel(ctk.CTkFrame):
             text_color=self.colors.text_primary,
             font=("Consolas", 11),
             corner_radius=8,
-            state="disabled"
+            state="disabled",
         )
         self.log_text.pack(fill="both", expand=True, padx=12, pady=(0, 12))
 
@@ -139,7 +129,7 @@ class LogPanel(ctk.CTkFrame):
         path = filedialog.asksaveasfilename(
             defaultextension=".txt",
             filetypes=[("Text files", "*.txt"), ("All files", "*.*")],
-            title="Exporter les logs"
+            title="Exporter les logs",
         )
 
         if path:
@@ -177,12 +167,7 @@ class LogPanel(ctk.CTkFrame):
 
     def log(self, level: LogLevel, message: str, module: str = ""):
         """Log a message."""
-        entry = LogEntry(
-            timestamp=datetime.now(),
-            level=level,
-            message=message,
-            module=module
-        )
+        entry = LogEntry(timestamp=datetime.now(), level=level, message=message, module=module)
         self.add_log(entry)
 
     def info(self, message: str, module: str = ""):
@@ -214,7 +199,7 @@ class LogPanel(ctk.CTkFrame):
     def export_to_file(self, path: str):
         """Export logs to file."""
         content = self.log_text.get("1.0", "end")
-        with open(path, 'w', encoding='utf-8') as f:
+        with open(path, "w", encoding="utf-8") as f:
             f.write(content)
 
     def set_log_level(self, level: LogLevel):

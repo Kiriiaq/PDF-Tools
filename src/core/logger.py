@@ -7,17 +7,18 @@ from __future__ import annotations
 
 import logging
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
 from queue import Queue
 from threading import Lock
-from typing import Any, Callable, List, Optional
 
 
 class LogLevel(Enum):
     """Log level enumeration."""
+
     DEBUG = 10
     INFO = 20
     WARNING = 30
@@ -28,6 +29,7 @@ class LogLevel(Enum):
 @dataclass
 class LogEntry:
     """Log entry dataclass."""
+
     timestamp: datetime
     level: LogLevel
     message: str
@@ -49,22 +51,22 @@ class LogEntry:
 class Logger:
     """Thread-safe logger with queue-based UI updates."""
 
-    _instance: Optional["Logger"] = None
+    _instance: Logger | None = None
     _lock = Lock()
 
     # Class-level type hints so mypy understands attributes set on the
     # singleton instance.  All initialised in ``__init__``.
     _initialized: bool
-    _log_queue: "Queue[LogEntry]"
-    _callbacks: List[Callable[[LogEntry], None]]
+    _log_queue: Queue[LogEntry]
+    _callbacks: list[Callable[[LogEntry], None]]
     _log_level: LogLevel
-    _log_file: Optional[Path]
-    _file_handler: Optional[logging.FileHandler]
-    _entries: List[LogEntry]
+    _log_file: Path | None
+    _file_handler: logging.FileHandler | None
+    _entries: list[LogEntry]
     _max_entries: int
     _logger: logging.Logger
 
-    def __new__(cls) -> "Logger":
+    def __new__(cls) -> Logger:
         """Singleton pattern."""
         with cls._lock:
             if cls._instance is None:
@@ -95,9 +97,7 @@ class Logger:
 
         # Console handler
         console_handler = logging.StreamHandler(sys.stdout)
-        console_handler.setFormatter(
-            logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s")
-        )
+        console_handler.setFormatter(logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s"))
         self._logger.addHandler(console_handler)
 
     def set_log_level(self, level: LogLevel) -> None:
@@ -117,9 +117,7 @@ class Logger:
             self._log_file,
             encoding="utf-8",
         )
-        self._file_handler.setFormatter(
-            logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s")
-        )
+        self._file_handler.setFormatter(logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s"))
         self._logger.addHandler(self._file_handler)
 
     def add_callback(self, callback: Callable[[LogEntry], None]) -> None:
@@ -131,8 +129,7 @@ class Logger:
         if callback in self._callbacks:
             self._callbacks.remove(callback)
 
-    def _log(self, level: LogLevel, message: str,
-              module: str = "", details: str = "") -> None:
+    def _log(self, level: LogLevel, message: str, module: str = "", details: str = "") -> None:
         """Internal log method."""
         if level.value < self._log_level.value:
             return
@@ -154,8 +151,7 @@ class Logger:
         self._log_queue.put(entry)
 
         # Log to Python logger
-        self._logger.log(level.value,
-                          f"[{module}] {message}" if module else message)
+        self._logger.log(level.value, f"[{module}] {message}" if module else message)
 
         # Notify callbacks; intentional swallow -- a UI callback failure
         # must NOT cascade into a logging crash (would loop forever).
@@ -185,9 +181,7 @@ class Logger:
         """Log error message."""
         self._log(LogLevel.ERROR, message, module, details)
 
-    def get_entries(self, level: Optional[LogLevel] = None,
-                    module: Optional[str] = None,
-                    limit: int = 100) -> List[LogEntry]:
+    def get_entries(self, level: LogLevel | None = None, module: str | None = None, limit: int = 100) -> list[LogEntry]:
         """Get log entries with optional filtering."""
         entries = self._entries[-limit:]
 
@@ -205,7 +199,7 @@ class Logger:
         while not self._log_queue.empty():
             self._log_queue.get()
 
-    def get_queue(self) -> "Queue[LogEntry]":
+    def get_queue(self) -> Queue[LogEntry]:
         """Get the log queue for async processing."""
         return self._log_queue
 
@@ -218,8 +212,10 @@ class Logger:
             elif format == "csv":
                 f.write("timestamp,level,module,message,details\n")
                 for entry in self._entries:
-                    f.write(f'"{entry.timestamp}","{entry.level.name}",'
-                           f'"{entry.module}","{entry.message}","{entry.details}"\n')
+                    f.write(
+                        f'"{entry.timestamp}","{entry.level.name}",'
+                        f'"{entry.module}","{entry.message}","{entry.details}"\n'
+                    )
 
 
 # Convenience functions

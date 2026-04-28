@@ -6,15 +6,15 @@ Unified configuration system using JSON.
 from __future__ import annotations
 
 import json
-import os
 from dataclasses import asdict, dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 
 class LogLevel(Enum):
     """Log level enumeration."""
+
     DEBUG = "DEBUG"
     INFO = "INFO"
     WARNING = "WARNING"
@@ -24,6 +24,7 @@ class LogLevel(Enum):
 @dataclass
 class AppSettings:
     """Application settings dataclass."""
+
     # General
     theme: str = "dark"
     language: str = "fr"
@@ -43,37 +44,29 @@ class AppSettings:
     sidebar_expanded: bool = True
 
     # Modules settings
-    annotator: Dict[str, Any] = field(default_factory=lambda: {
-        "default_font_size": 12,
-        "default_color": "#FFFF00",
-        "default_opacity": 0.8
-    })
+    annotator: dict[str, Any] = field(
+        default_factory=lambda: {"default_font_size": 12, "default_color": "#FFFF00", "default_opacity": 0.8}
+    )
 
-    extractor: Dict[str, Any] = field(default_factory=lambda: {
-        "include_screenshots": True,
-        "screenshot_context_px": 300,
-        "export_format": "xlsx"
-    })
+    extractor: dict[str, Any] = field(
+        default_factory=lambda: {"include_screenshots": True, "screenshot_context_px": 300, "export_format": "xlsx"}
+    )
 
-    highlighter: Dict[str, Any] = field(default_factory=lambda: {
-        "default_colors": ["#FFFF00", "#90EE90", "#ADD8E6"],
-        "case_sensitive": False
-    })
+    highlighter: dict[str, Any] = field(
+        default_factory=lambda: {"default_colors": ["#FFFF00", "#90EE90", "#ADD8E6"], "case_sensitive": False}
+    )
 
-    renamer: Dict[str, Any] = field(default_factory=lambda: {
-        "template": "{YYYY} - {A3etal} - {T}",
-        "handle_duplicates": True
-    })
+    renamer: dict[str, Any] = field(
+        default_factory=lambda: {"template": "{YYYY} - {A3etal} - {T}", "handle_duplicates": True}
+    )
 
-    toolkit: Dict[str, Any] = field(default_factory=lambda: {
-        "compression_level": "medium",
-        "image_quality": 85,
-        "ocr_enabled": False
-    })
+    toolkit: dict[str, Any] = field(
+        default_factory=lambda: {"compression_level": "medium", "image_quality": 85, "ocr_enabled": False}
+    )
 
     # Recent files
-    recent_files: List[str] = field(default_factory=list)
-    recent_folders: List[str] = field(default_factory=list)
+    recent_files: list[str] = field(default_factory=list)
+    recent_folders: list[str] = field(default_factory=list)
 
 
 class Config:
@@ -83,13 +76,13 @@ class Config:
     CONFIG_FILE = CONFIG_DIR / "config.json"
     MAX_RECENT = 10
 
-    _instance: Optional["Config"] = None
+    _instance: Config | None = None
     # Type hint for the singleton's settings attribute. ``_initialize``
     # always populates it before any caller observes it, so the rest of
     # the class can rely on ``AppSettings`` (non-Optional).
     _settings: AppSettings
 
-    def __new__(cls) -> "Config":
+    def __new__(cls) -> Config:
         """Singleton pattern."""
         if cls._instance is None:
             cls._instance = super().__new__(cls)
@@ -110,7 +103,7 @@ class Config:
         """Load configuration from file."""
         if self.CONFIG_FILE.exists():
             try:
-                with open(self.CONFIG_FILE, "r", encoding="utf-8") as f:
+                with open(self.CONFIG_FILE, encoding="utf-8") as f:
                     data = json.load(f)
                 return AppSettings(**data)
             except (json.JSONDecodeError, TypeError):
@@ -153,11 +146,11 @@ class Config:
         self._settings.recent_folders = self._settings.recent_folders[: self.MAX_RECENT]
         self.save()
 
-    def get_module_settings(self, module: str) -> Dict[str, Any]:
+    def get_module_settings(self, module: str) -> dict[str, Any]:
         """Get settings for a specific module."""
         return getattr(self._settings, module, {})
 
-    def update_module_settings(self, module: str, settings: Dict[str, Any]) -> None:
+    def update_module_settings(self, module: str, settings: dict[str, Any]) -> None:
         """Update settings for a specific module."""
         current = getattr(self._settings, module, {})
         current.update(settings)

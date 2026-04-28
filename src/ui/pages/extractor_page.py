@@ -3,17 +3,15 @@ Extractor page for PDF Tools Pro.
 Extract annotations from PDFs to Excel.
 """
 
-import customtkinter as ctk
-from typing import Optional, List
 import os
 from pathlib import Path
 
-from .base_page import BasePage
-from ..components.file_list import FileListPanel
-from ..components.workflow import WorkflowStep, StepStatus, WorkflowPanel
-from ..components.options_panel import OptionDefinition
-from ...core.logger import LogLevel
+import customtkinter as ctk
+
 from ...modules.extractor import PDFExtractor
+from ..components.options_panel import OptionDefinition
+from ..components.workflow import StepStatus, WorkflowStep
+from .base_page import BasePage
 
 
 class ExtractorPage(BasePage):
@@ -22,7 +20,7 @@ class ExtractorPage(BasePage):
     def __init__(self, master, **kwargs):
         """Initialize extractor page."""
         self.extractor = PDFExtractor()
-        self.files: List[str] = []
+        self.files: list[str] = []
 
         super().__init__(master, **kwargs)
         self.module_name = "Extractor"
@@ -37,10 +35,7 @@ class ExtractorPage(BasePage):
 
         # Right panel: Workflow + Options + Actions
         # Workflow
-        self.workflow_panel = self.create_workflow_panel(
-            self.right_panel,
-            self._get_workflow_steps()
-        )
+        self.workflow_panel = self.create_workflow_panel(self.right_panel, self._get_workflow_steps())
         self.workflow_panel.pack(fill="x", pady=(0, 15))
 
         # Options
@@ -49,33 +44,27 @@ class ExtractorPage(BasePage):
         # Actions
         self._create_actions()
 
-    def _get_workflow_steps(self) -> List[WorkflowStep]:
+    def _get_workflow_steps(self) -> list[WorkflowStep]:
         """Get workflow steps."""
         return [
             WorkflowStep(
-                id="scan",
-                name="Scanner les PDFs",
-                description="Analyser les fichiers pour detecter les annotations"
+                id="scan", name="Scanner les PDFs", description="Analyser les fichiers pour detecter les annotations"
             ),
             WorkflowStep(
                 id="extract",
                 name="Extraire les annotations",
-                description="Recuperer toutes les annotations avec leurs metadonnees"
+                description="Recuperer toutes les annotations avec leurs metadonnees",
             ),
             WorkflowStep(
                 id="screenshot",
                 name="Captures d'ecran",
                 description="Generer des captures pour chaque annotation",
-                enabled=True
+                enabled=True,
             ),
-            WorkflowStep(
-                id="export",
-                name="Exporter vers Excel",
-                description="Creer le fichier Excel formate"
-            )
+            WorkflowStep(id="export", name="Exporter vers Excel", description="Creer le fichier Excel formate"),
         ]
 
-    def _get_options(self) -> List[OptionDefinition]:
+    def _get_options(self) -> list[OptionDefinition]:
         """Get options."""
         return []
 
@@ -86,7 +75,7 @@ class ExtractorPage(BasePage):
             fg_color=self.colors.bg_medium,
             corner_radius=12,
             border_width=1,
-            border_color=self.colors.border
+            border_color=self.colors.border,
         )
         options_frame.pack(fill="x", pady=(0, 15))
 
@@ -94,24 +83,18 @@ class ExtractorPage(BasePage):
         header = ctk.CTkFrame(options_frame, fg_color="transparent")
         header.pack(fill="x", padx=12, pady=8)
 
-        ctk.CTkLabel(
-            header,
-            text="Options",
-            font=("Segoe UI", 14, "bold"),
-            text_color=self.colors.text_primary
-        ).pack(side="left")
+        ctk.CTkLabel(header, text="Options", font=("Segoe UI", 14, "bold"), text_color=self.colors.text_primary).pack(
+            side="left"
+        )
 
         # Options content
         content = ctk.CTkFrame(options_frame, fg_color="transparent")
         content.pack(fill="x", padx=12, pady=(0, 12))
 
         # Export format
-        ctk.CTkLabel(
-            content,
-            text="Format d'export",
-            font=("Segoe UI", 12),
-            text_color=self.colors.text_primary
-        ).pack(anchor="w", pady=(0, 4))
+        ctk.CTkLabel(content, text="Format d'export", font=("Segoe UI", 12), text_color=self.colors.text_primary).pack(
+            anchor="w", pady=(0, 4)
+        )
 
         self.export_format = ctk.StringVar(value="xlsx")
         format_frame = ctk.CTkFrame(content, fg_color="transparent")
@@ -124,7 +107,7 @@ class ExtractorPage(BasePage):
                 variable=self.export_format,
                 value=fmt,
                 fg_color=self.colors.primary,
-                font=("Segoe UI", 11)
+                font=("Segoe UI", 11),
             ).pack(side="left", padx=(0, 16))
 
         # Screenshots option
@@ -134,15 +117,12 @@ class ExtractorPage(BasePage):
             text="Inclure les captures d'ecran",
             variable=self.include_screenshots,
             fg_color=self.colors.primary,
-            font=("Segoe UI", 12)
+            font=("Segoe UI", 12),
         ).pack(anchor="w", pady=(0, 8))
 
         # Screenshot context
         ctk.CTkLabel(
-            content,
-            text="Zone de contexte (pixels)",
-            font=("Segoe UI", 12),
-            text_color=self.colors.text_primary
+            content, text="Zone de contexte (pixels)", font=("Segoe UI", 12), text_color=self.colors.text_primary
         ).pack(anchor="w", pady=(0, 4))
 
         context_frame = ctk.CTkFrame(content, fg_color="transparent")
@@ -155,22 +135,18 @@ class ExtractorPage(BasePage):
             to=500,
             variable=self.screenshot_context,
             fg_color=self.colors.bg_light,
-            progress_color=self.colors.primary
+            progress_color=self.colors.primary,
         )
         context_slider.pack(side="left", fill="x", expand=True, padx=(0, 8))
 
         self.context_label = ctk.CTkLabel(
-            context_frame,
-            text="300px",
-            font=("Segoe UI", 11),
-            text_color=self.colors.text_secondary,
-            width=50
+            context_frame, text="300px", font=("Segoe UI", 11), text_color=self.colors.text_secondary, width=50
         )
         self.context_label.pack(side="right")
 
-        self.screenshot_context.trace_add("write", lambda *_: self.context_label.configure(
-            text=f"{self.screenshot_context.get()}px"
-        ))
+        self.screenshot_context.trace_add(
+            "write", lambda *_: self.context_label.configure(text=f"{self.screenshot_context.get()}px")
+        )
 
         # All fields option
         self.include_all_fields = ctk.BooleanVar(value=False)
@@ -179,15 +155,12 @@ class ExtractorPage(BasePage):
             text="Inclure tous les champs (26 colonnes)",
             variable=self.include_all_fields,
             fg_color=self.colors.primary,
-            font=("Segoe UI", 12)
+            font=("Segoe UI", 12),
         ).pack(anchor="w", pady=(0, 8))
 
         # Output directory
         ctk.CTkLabel(
-            content,
-            text="Dossier de sortie",
-            font=("Segoe UI", 12),
-            text_color=self.colors.text_primary
+            content, text="Dossier de sortie", font=("Segoe UI", 12), text_color=self.colors.text_primary
         ).pack(anchor="w", pady=(0, 4))
 
         out_frame = ctk.CTkFrame(content, fg_color="transparent")
@@ -201,7 +174,7 @@ class ExtractorPage(BasePage):
             border_color=self.colors.border,
             text_color=self.colors.text_primary,
             font=("Segoe UI", 11),
-            placeholder_text="Selectionnez ou saisissez un chemin..."
+            placeholder_text="Selectionnez ou saisissez un chemin...",
         )
         self.output_entry.pack(side="left", fill="x", expand=True, padx=(0, 8))
 
@@ -211,7 +184,7 @@ class ExtractorPage(BasePage):
             width=40,
             fg_color=self.colors.surface,
             hover_color=self.colors.surface_hover,
-            command=self._browse_output
+            command=self._browse_output,
         )
         browse_btn.pack(side="right")
 
@@ -229,7 +202,7 @@ class ExtractorPage(BasePage):
             hover_color=self.colors.primary_hover,
             font=("Segoe UI", 14, "bold"),
             state="disabled",
-            command=self._run_extraction
+            command=self._run_extraction,
         )
         self.run_btn.pack(fill="x", pady=(0, 8))
 
@@ -244,7 +217,7 @@ class ExtractorPage(BasePage):
             border_color=self.colors.border,
             font=("Segoe UI", 12),
             state="disabled",
-            command=self.cancel_processing
+            command=self.cancel_processing,
         )
         self.cancel_btn.pack(fill="x")
 
@@ -253,30 +226,25 @@ class ExtractorPage(BasePage):
         self.progress_frame.pack(fill="x", pady=(15, 0))
 
         self.progress_bar = ctk.CTkProgressBar(
-            self.progress_frame,
-            fg_color=self.colors.bg_light,
-            progress_color=self.colors.primary,
-            height=8
+            self.progress_frame, fg_color=self.colors.bg_light, progress_color=self.colors.primary, height=8
         )
         self.progress_bar.pack(fill="x")
         self.progress_bar.set(0)
 
         self.progress_label = ctk.CTkLabel(
-            self.progress_frame,
-            text="",
-            font=("Segoe UI", 11),
-            text_color=self.colors.text_muted
+            self.progress_frame, text="", font=("Segoe UI", 11), text_color=self.colors.text_muted
         )
         self.progress_label.pack(pady=(4, 0))
 
     def _browse_output(self):
         """Browse for output directory."""
         from tkinter import filedialog
+
         path = filedialog.askdirectory(title="Dossier de sortie")
         if path:
             self.output_dir.set(path)
 
-    def _on_files_changed(self, files: List[str]):
+    def _on_files_changed(self, files: list[str]):
         """Handle files changed."""
         self.files = files
 
@@ -303,14 +271,9 @@ class ExtractorPage(BasePage):
         output_dir = self.output_dir.get()
         os.makedirs(output_dir, exist_ok=True)
 
-        self.start_processing(
-            self._execute_extraction,
-            output_dir=output_dir
-        )
+        self.start_processing(self._execute_extraction, output_dir=output_dir)
 
-    def _execute_extraction(self, output_dir: str,
-                             progress_callback=None,
-                             is_cancelled=None):
+    def _execute_extraction(self, output_dir: str, progress_callback=None, is_cancelled=None):
         """Execute extraction in background."""
         results = []
         total = len(self.files)
@@ -327,23 +290,23 @@ class ExtractorPage(BasePage):
             base_name = Path(file_path).stem
 
             if progress_callback:
-                progress_callback(
-                    (i + 1) / total * 100,
-                    f"Extraction de {base_name}"
-                )
+                progress_callback((i + 1) / total * 100, f"Extraction de {base_name}")
 
             # Update workflow steps (capture base_name via default arg to avoid
             # late-binding closures seeing the final loop value).
-            self.after(0, lambda name=base_name: self.workflow_panel.update_step_status(
-                "extract", StepStatus.RUNNING, f"Traitement de {name}"
-            ))
+            self.after(
+                0,
+                lambda name=base_name: self.workflow_panel.update_step_status(
+                    "extract", StepStatus.RUNNING, f"Traitement de {name}"
+                ),
+            )
 
             # Extract annotations
             result = self.extractor.extract_annotations(
                 file_path,
                 include_screenshots=self.include_screenshots.get(),
                 screenshot_dir=screenshot_dir,
-                screenshot_context_px=self.screenshot_context.get()
+                screenshot_context_px=self.screenshot_context.get(),
             )
 
             if result.success and result.annotations:
@@ -353,8 +316,7 @@ class ExtractorPage(BasePage):
                 if export_format == "xlsx":
                     export_path = os.path.join(output_dir, f"{base_name}_annotations.xlsx")
                     self.extractor.export_to_excel(
-                        result, export_path,
-                        include_all_fields=self.include_all_fields.get()
+                        result, export_path, include_all_fields=self.include_all_fields.get()
                     )
                 elif export_format == "csv":
                     export_path = os.path.join(output_dir, f"{base_name}_annotations.csv")
@@ -400,9 +362,7 @@ class ExtractorPage(BasePage):
 
             failures = [r for r in data if r and not getattr(r, "success", True)]
             for failure in failures:
-                self.log_error(
-                    f"Echec sur {Path(failure.input_path).name}: {failure.error or 'erreur inconnue'}"
-                )
+                self.log_error(f"Echec sur {Path(failure.input_path).name}: {failure.error or 'erreur inconnue'}")
         else:
             self.progress_label.configure(text="Termine")
             self.log_success("Extraction terminee")

@@ -3,19 +3,15 @@ Highlighter page for PDF Tools Pro.
 Highlight words/expressions in PDFs.
 """
 
-import customtkinter as ctk
-from typing import Optional, List, Dict, Tuple
 import os
 from pathlib import Path
 
-from .base_page import BasePage
-from ..components.file_list import FileListPanel
-from ..components.workflow import WorkflowStep, StepStatus
-from ..components.options_panel import OptionDefinition
-from ..components.tooltip import ToolTip
-from ...core.logger import LogLevel
-from ...modules.highlighter import PDFHighlighter, HighlightWord
+import customtkinter as ctk
 
+from ...modules.highlighter import HighlightWord, PDFHighlighter
+from ..components.options_panel import OptionDefinition
+from ..components.workflow import WorkflowStep
+from .base_page import BasePage
 
 # Color palette
 COLOR_PALETTE = {
@@ -30,7 +26,7 @@ COLOR_PALETTE = {
     "Vert menthe": "#98FB98",
     "Lavande": "#E6E6FA",
     "Peche": "#FFDAB9",
-    "Turquoise": "#40E0D0"
+    "Turquoise": "#40E0D0",
 }
 
 
@@ -54,7 +50,7 @@ class WordHighlightRow(ctk.CTkFrame):
             placeholder_text="ex: resultat, conclusion, p<0.05",
             width=200,
             height=36,
-            font=("Segoe UI", 11)
+            font=("Segoe UI", 11),
         )
         self.word_entry.pack(side="left", padx=(0, 8))
 
@@ -67,18 +63,12 @@ class WordHighlightRow(ctk.CTkFrame):
             width=120,
             height=36,
             font=("Segoe UI", 11),
-            command=self._update_preview
+            command=self._update_preview,
         )
         self.color_menu.pack(side="left", padx=(0, 8))
 
         # Color preview
-        self.color_preview = ctk.CTkFrame(
-            self,
-            width=36,
-            height=36,
-            fg_color=COLOR_PALETTE["Jaune"],
-            corner_radius=6
-        )
+        self.color_preview = ctk.CTkFrame(self, width=36, height=36, fg_color=COLOR_PALETTE["Jaune"], corner_radius=6)
         self.color_preview.pack(side="left", padx=(0, 8))
 
         # Delete button
@@ -90,7 +80,7 @@ class WordHighlightRow(ctk.CTkFrame):
             fg_color="#DC2626",
             hover_color="#B91C1C",
             font=("Segoe UI", 12, "bold"),
-            command=self._on_delete
+            command=self._on_delete,
         )
         delete_btn.pack(side="left")
 
@@ -104,7 +94,7 @@ class WordHighlightRow(ctk.CTkFrame):
         if self.on_delete:
             self.on_delete(self)
 
-    def get_data(self) -> Tuple[str, str]:
+    def get_data(self) -> tuple[str, str]:
         """Get word and color."""
         word = self.word_var.get().strip()
         color = COLOR_PALETTE.get(self.color_var.get(), "#FFFF00")
@@ -117,8 +107,8 @@ class HighlighterPage(BasePage):
     def __init__(self, master, **kwargs):
         """Initialize highlighter page."""
         self.highlighter = PDFHighlighter()
-        self.files: List[str] = []
-        self.word_rows: List[WordHighlightRow] = []
+        self.files: list[str] = []
+        self.word_rows: list[WordHighlightRow] = []
 
         super().__init__(master, **kwargs)
         self.module_name = "Highlighter"
@@ -146,7 +136,7 @@ class HighlighterPage(BasePage):
             fg_color=self.colors.bg_medium,
             corner_radius=12,
             border_width=1,
-            border_color=self.colors.border
+            border_color=self.colors.border,
         )
         words_frame.pack(fill="x")
 
@@ -155,10 +145,7 @@ class HighlighterPage(BasePage):
         header.pack(fill="x", padx=12, pady=8)
 
         ctk.CTkLabel(
-            header,
-            text="Mots a surligner",
-            font=("Segoe UI", 14, "bold"),
-            text_color=self.colors.text_primary
+            header, text="Mots a surligner", font=("Segoe UI", 14, "bold"), text_color=self.colors.text_primary
         ).pack(side="left")
 
         # Add word button
@@ -170,16 +157,12 @@ class HighlighterPage(BasePage):
             fg_color=self.colors.primary,
             hover_color=self.colors.primary_hover,
             font=("Segoe UI", 12),
-            command=self._add_word_row
+            command=self._add_word_row,
         )
         add_btn.pack(side="right")
 
         # Words container
-        self.words_container = ctk.CTkScrollableFrame(
-            words_frame,
-            fg_color="transparent",
-            height=150
-        )
+        self.words_container = ctk.CTkScrollableFrame(words_frame, fg_color="transparent", height=150)
         self.words_container.pack(fill="x", padx=12, pady=(0, 12))
 
         # Add initial row
@@ -187,10 +170,7 @@ class HighlighterPage(BasePage):
 
     def _add_word_row(self):
         """Add a new word row."""
-        row = WordHighlightRow(
-            self.words_container,
-            on_delete=self._remove_word_row
-        )
+        row = WordHighlightRow(self.words_container, on_delete=self._remove_word_row)
         row.pack(fill="x", pady=4)
         self.word_rows.append(row)
 
@@ -207,7 +187,7 @@ class HighlighterPage(BasePage):
             fg_color=self.colors.bg_medium,
             corner_radius=12,
             border_width=1,
-            border_color=self.colors.border
+            border_color=self.colors.border,
         )
         options_frame.pack(fill="x", pady=(0, 15))
 
@@ -215,12 +195,9 @@ class HighlighterPage(BasePage):
         header = ctk.CTkFrame(options_frame, fg_color="transparent")
         header.pack(fill="x", padx=12, pady=8)
 
-        ctk.CTkLabel(
-            header,
-            text="Options",
-            font=("Segoe UI", 14, "bold"),
-            text_color=self.colors.text_primary
-        ).pack(side="left")
+        ctk.CTkLabel(header, text="Options", font=("Segoe UI", 14, "bold"), text_color=self.colors.text_primary).pack(
+            side="left"
+        )
 
         # Options content
         content = ctk.CTkFrame(options_frame, fg_color="transparent")
@@ -233,7 +210,7 @@ class HighlighterPage(BasePage):
             text="Sensible a la casse",
             variable=self.case_sensitive,
             fg_color=self.colors.primary,
-            font=("Segoe UI", 12)
+            font=("Segoe UI", 12),
         ).pack(anchor="w", pady=(0, 8))
 
         # Whole word
@@ -243,15 +220,12 @@ class HighlighterPage(BasePage):
             text="Mots entiers uniquement",
             variable=self.whole_word,
             fg_color=self.colors.primary,
-            font=("Segoe UI", 12)
+            font=("Segoe UI", 12),
         ).pack(anchor="w", pady=(0, 8))
 
         # Output suffix
         ctk.CTkLabel(
-            content,
-            text="Suffixe du fichier de sortie",
-            font=("Segoe UI", 12),
-            text_color=self.colors.text_primary
+            content, text="Suffixe du fichier de sortie", font=("Segoe UI", 12), text_color=self.colors.text_primary
         ).pack(anchor="w", pady=(0, 4))
 
         self.output_suffix = ctk.StringVar(value="_highlighted")
@@ -263,22 +237,19 @@ class HighlighterPage(BasePage):
             text_color=self.colors.text_primary,
             font=("Segoe UI", 11),
             width=150,
-            placeholder_text="ex: _highlighted, _surlig"
+            placeholder_text="ex: _highlighted, _surlig",
         ).pack(anchor="w", pady=(0, 2))
 
         ctk.CTkLabel(
             content,
             text="Suffixe ajoute au nom : document.pdf -> document_highlighted.pdf",
             font=("Segoe UI", 10),
-            text_color=self.colors.text_muted
+            text_color=self.colors.text_muted,
         ).pack(anchor="w", pady=(0, 12))
 
         # Output directory
         ctk.CTkLabel(
-            content,
-            text="Dossier de sortie",
-            font=("Segoe UI", 12),
-            text_color=self.colors.text_primary
+            content, text="Dossier de sortie", font=("Segoe UI", 12), text_color=self.colors.text_primary
         ).pack(anchor="w", pady=(0, 4))
 
         out_frame = ctk.CTkFrame(content, fg_color="transparent")
@@ -292,7 +263,7 @@ class HighlighterPage(BasePage):
             border_color=self.colors.border,
             text_color=self.colors.text_primary,
             font=("Segoe UI", 11),
-            placeholder_text="Meme dossier que l'original"
+            placeholder_text="Meme dossier que l'original",
         )
         self.output_entry.pack(side="left", fill="x", expand=True, padx=(0, 8))
 
@@ -302,7 +273,7 @@ class HighlighterPage(BasePage):
             width=40,
             fg_color=self.colors.surface,
             hover_color=self.colors.surface_hover,
-            command=self._browse_output
+            command=self._browse_output,
         )
         browse_btn.pack(side="right")
 
@@ -320,7 +291,7 @@ class HighlighterPage(BasePage):
             hover_color=self.colors.primary_hover,
             font=("Segoe UI", 14, "bold"),
             state="disabled",
-            command=self._run_highlighting
+            command=self._run_highlighting,
         )
         self.run_btn.pack(fill="x", pady=(0, 8))
 
@@ -335,7 +306,7 @@ class HighlighterPage(BasePage):
             border_color=self.colors.border,
             font=("Segoe UI", 12),
             state="disabled",
-            command=self.cancel_processing
+            command=self.cancel_processing,
         )
         self.cancel_btn.pack(fill="x")
 
@@ -344,30 +315,25 @@ class HighlighterPage(BasePage):
         self.progress_frame.pack(fill="x", pady=(15, 0))
 
         self.progress_bar = ctk.CTkProgressBar(
-            self.progress_frame,
-            fg_color=self.colors.bg_light,
-            progress_color=self.colors.primary,
-            height=8
+            self.progress_frame, fg_color=self.colors.bg_light, progress_color=self.colors.primary, height=8
         )
         self.progress_bar.pack(fill="x")
         self.progress_bar.set(0)
 
         self.progress_label = ctk.CTkLabel(
-            self.progress_frame,
-            text="",
-            font=("Segoe UI", 11),
-            text_color=self.colors.text_muted
+            self.progress_frame, text="", font=("Segoe UI", 11), text_color=self.colors.text_muted
         )
         self.progress_label.pack(pady=(4, 0))
 
     def _browse_output(self):
         """Browse for output directory."""
         from tkinter import filedialog
+
         path = filedialog.askdirectory(title="Dossier de sortie")
         if path:
             self.output_dir.set(path)
 
-    def _on_files_changed(self, files: List[str]):
+    def _on_files_changed(self, files: list[str]):
         """Handle files changed."""
         self.files = files
 
@@ -378,7 +344,7 @@ class HighlighterPage(BasePage):
 
         self.log_info(f"{len(files)} fichier(s) selectionne(s)")
 
-    def _get_words_and_colors(self) -> List[Tuple[str, str]]:
+    def _get_words_and_colors(self) -> list[tuple[str, str]]:
         """Get words and colors from UI."""
         words_colors = []
         for row in self.word_rows:
@@ -401,14 +367,9 @@ class HighlighterPage(BasePage):
         self.cancel_btn.configure(state="normal")
         self.progress_bar.set(0)
 
-        self.start_processing(
-            self._execute_highlighting,
-            words_colors=words_colors
-        )
+        self.start_processing(self._execute_highlighting, words_colors=words_colors)
 
-    def _execute_highlighting(self, words_colors: List[Tuple[str, str]],
-                               progress_callback=None,
-                               is_cancelled=None):
+    def _execute_highlighting(self, words_colors: list[tuple[str, str]], progress_callback=None, is_cancelled=None):
         """Execute highlighting in background."""
         results = []
         total = len(self.files)
@@ -422,7 +383,7 @@ class HighlighterPage(BasePage):
         # TRUE word-boundary matching when whole_word=True (via PyMuPDF's
         # get_text("words") layout + punctuation stripping) — no string
         # approximation at the UI layer.
-        highlight_words: List[HighlightWord] = [
+        highlight_words: list[HighlightWord] = [
             HighlightWord(
                 word=word,
                 color=color,
@@ -443,10 +404,7 @@ class HighlighterPage(BasePage):
             base_name = Path(file_path).stem
 
             if progress_callback:
-                progress_callback(
-                    (i + 1) / total * 100,
-                    f"Traitement de {base_name}"
-                )
+                progress_callback((i + 1) / total * 100, f"Traitement de {base_name}")
 
             # Determine output path
             if output_dir:
@@ -481,9 +439,7 @@ class HighlighterPage(BasePage):
         if data:
             success_count = sum(1 for r in data if r and r.success)
             # HighlightResult exposes the counter as `total_highlights`, not `highlight_count`
-            total_highlights = sum(
-                getattr(r, "total_highlights", 0) for r in data if r and r.success
-            )
+            total_highlights = sum(getattr(r, "total_highlights", 0) for r in data if r and r.success)
             self.progress_label.configure(
                 text=f"Termine - {total_highlights} occurrence(s) surlignee(s) dans {success_count} fichier(s)"
             )
@@ -492,17 +448,15 @@ class HighlighterPage(BasePage):
             # Report failures, if any
             failures = [r for r in data if r and not r.success]
             for failure in failures:
-                self.log_error(
-                    f"Echec sur {Path(failure.input_path).name}: {failure.error or 'erreur inconnue'}"
-                )
+                self.log_error(f"Echec sur {Path(failure.input_path).name}: {failure.error or 'erreur inconnue'}")
         else:
             self.progress_label.configure(text="Termine")
             self.log_success("Surlignage termine")
 
-    def _get_workflow_steps(self) -> List[WorkflowStep]:
+    def _get_workflow_steps(self) -> list[WorkflowStep]:
         """Get workflow steps."""
         return []
 
-    def _get_options(self) -> List[OptionDefinition]:
+    def _get_options(self) -> list[OptionDefinition]:
         """Get options."""
         return []

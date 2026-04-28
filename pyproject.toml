@@ -55,7 +55,25 @@ src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "SIM"]
-ignore = ["E501", "B008", "SIM108"]
+ignore = [
+    "E501",    # line too long -- enforced by `ruff format` only
+    "B008",    # default-arg call in signature -- common Tk/CTk pattern
+    "SIM102",  # nested if -- often clearer than `and`-merged condition
+    "SIM105",  # try/except/pass -- intentional in callback paths,
+               # see e.g. core/logger.py noqa BLE001
+    "SIM108",  # ternary -- stylistic preference, multi-line if/else is fine
+]
+
+# Conditional optional-dependency imports use the side-effect of the
+# import statement to set ``X_AVAILABLE = True``. The actual symbol use
+# happens later in the module under runtime guards.  Ruff cannot see
+# that, so we silence the false positives per file.
+[tool.ruff.lint.per-file-ignores]
+"src/core/pdf_engine.py"     = ["F401", "E402"]
+"src/modules/extractor.py"   = ["F401", "E402"]
+"src/modules/toolkit.py"     = ["F401"]
+"src/modules/renamer.py"     = ["F401"]
+"src/modules/highlighter.py" = ["F401"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

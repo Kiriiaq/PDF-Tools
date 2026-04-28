@@ -6,18 +6,17 @@ Unified PDF manipulation using PyMuPDF (fitz) as primary and PyPDF2 as secondary
 from __future__ import annotations
 
 import os
-import shutil
-import tempfile
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-from typing import Any, BinaryIO, Dict, List, Optional, Tuple, Union
+from typing import Any
 
 # Primary PDF library - PyMuPDF (fitz). When unavailable, ``fitz`` stays
 # bound to ``None`` and runtime guards (``if FITZ_AVAILABLE``) gate every
 # usage. Type annotations elsewhere use ``Any`` to keep mypy honest.
 try:
     import fitz
+
     FITZ_AVAILABLE = True
 except ImportError:
     FITZ_AVAILABLE = False
@@ -31,6 +30,7 @@ PdfWriter: Any
 PdfMerger: Any
 try:
     from PyPDF2 import PdfMerger, PdfReader, PdfWriter
+
     PYPDF2_AVAILABLE = True
 except ImportError:
     PYPDF2_AVAILABLE = False
@@ -40,9 +40,10 @@ except ImportError:
 
 # For PDF generation
 try:
-    from reportlab.pdfgen import canvas
     from reportlab.lib.pagesizes import A4, letter
     from reportlab.lib.units import mm
+    from reportlab.pdfgen import canvas
+
     REPORTLAB_AVAILABLE = True
 except ImportError:
     REPORTLAB_AVAILABLE = False
@@ -52,6 +53,7 @@ from .logger import get_logger
 
 class CompressionLevel(Enum):
     """PDF compression levels."""
+
     LOW = "low"
     MEDIUM = "medium"
     HIGH = "high"
@@ -59,6 +61,7 @@ class CompressionLevel(Enum):
 
 class ImageFormat(Enum):
     """Image export formats."""
+
     PNG = "png"
     JPEG = "jpeg"
     TIFF = "tiff"
@@ -67,6 +70,7 @@ class ImageFormat(Enum):
 @dataclass
 class PDFMetadata:
     """PDF metadata container."""
+
     title: str = ""
     author: str = ""
     subject: str = ""
@@ -79,7 +83,7 @@ class PDFMetadata:
     file_size: int = 0
     encrypted: bool = False
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary."""
         return {
             "title": self.title,
@@ -92,13 +96,14 @@ class PDFMetadata:
             "modification_date": self.modification_date,
             "page_count": self.page_count,
             "file_size": self.file_size,
-            "encrypted": self.encrypted
+            "encrypted": self.encrypted,
         }
 
 
 @dataclass
 class PageInfo:
     """PDF page information."""
+
     number: int
     width: float
     height: float
@@ -110,12 +115,13 @@ class PageInfo:
 @dataclass
 class AnnotationData:
     """PDF annotation data."""
+
     type: str
     page: int
-    rect: Tuple[float, float, float, float]
+    rect: tuple[float, float, float, float]
     content: str = ""
     author: str = ""
-    color: Optional[Tuple[float, float, float]] = None
+    color: tuple[float, float, float] | None = None
     created: str = ""
     modified: str = ""
     subject: str = ""
@@ -132,8 +138,8 @@ class PDFEngine:
         if not FITZ_AVAILABLE and not PYPDF2_AVAILABLE:
             raise RuntimeError("No PDF library available. Install PyMuPDF or PyPDF2.")
 
-        self._current_doc: Optional[Any] = None
-        self._current_path: Optional[str] = None
+        self._current_doc: Any | None = None
+        self._current_path: str | None = None
 
     @property
     def has_fitz(self) -> bool:
@@ -183,9 +189,9 @@ class PDFEngine:
             if FITZ_AVAILABLE and self._current_doc:
                 self._current_doc.save(
                     output_path,
-                    garbage=kwargs.get('garbage', 4),
-                    deflate=kwargs.get('deflate', True),
-                    clean=kwargs.get('clean', True)
+                    garbage=kwargs.get("garbage", 4),
+                    deflate=kwargs.get("deflate", True),
+                    clean=kwargs.get("clean", True),
                 )
             self.logger.success(f"Saved PDF: {output_path}", "PDFEngine")
             return True
@@ -195,7 +201,7 @@ class PDFEngine:
 
     # ==================== Metadata Operations ====================
 
-    def get_metadata(self, path: Optional[str] = None) -> PDFMetadata:
+    def get_metadata(self, path: str | None = None) -> PDFMetadata:
         """Get PDF metadata."""
         close_after = False
 
@@ -209,14 +215,14 @@ class PDFEngine:
             if FITZ_AVAILABLE and self._current_doc:
                 doc = self._current_doc
                 meta = doc.metadata
-                metadata.title = meta.get('title', '') or ''
-                metadata.author = meta.get('author', '') or ''
-                metadata.subject = meta.get('subject', '') or ''
-                metadata.keywords = meta.get('keywords', '') or ''
-                metadata.creator = meta.get('creator', '') or ''
-                metadata.producer = meta.get('producer', '') or ''
-                metadata.creation_date = meta.get('creationDate', '') or ''
-                metadata.modification_date = meta.get('modDate', '') or ''
+                metadata.title = meta.get("title", "") or ""
+                metadata.author = meta.get("author", "") or ""
+                metadata.subject = meta.get("subject", "") or ""
+                metadata.keywords = meta.get("keywords", "") or ""
+                metadata.creator = meta.get("creator", "") or ""
+                metadata.producer = meta.get("producer", "") or ""
+                metadata.creation_date = meta.get("creationDate", "") or ""
+                metadata.modification_date = meta.get("modDate", "") or ""
                 metadata.page_count = doc.page_count
                 metadata.encrypted = doc.is_encrypted
 
@@ -228,12 +234,12 @@ class PDFEngine:
             elif PYPDF2_AVAILABLE and self._current_doc:
                 doc = self._current_doc
                 info = doc.metadata or {}
-                metadata.title = str(info.get('/Title', ''))
-                metadata.author = str(info.get('/Author', ''))
-                metadata.subject = str(info.get('/Subject', ''))
-                metadata.keywords = str(info.get('/Keywords', ''))
-                metadata.creator = str(info.get('/Creator', ''))
-                metadata.producer = str(info.get('/Producer', ''))
+                metadata.title = str(info.get("/Title", ""))
+                metadata.author = str(info.get("/Author", ""))
+                metadata.subject = str(info.get("/Subject", ""))
+                metadata.keywords = str(info.get("/Keywords", ""))
+                metadata.creator = str(info.get("/Creator", ""))
+                metadata.producer = str(info.get("/Producer", ""))
                 metadata.page_count = len(doc.pages)
                 metadata.encrypted = doc.is_encrypted
 
@@ -245,8 +251,7 @@ class PDFEngine:
 
         return metadata
 
-    def set_metadata(self, path: str, metadata: Dict[str, str],
-                     output_path: Optional[str] = None) -> bool:
+    def set_metadata(self, path: str, metadata: dict[str, str], output_path: str | None = None) -> bool:
         """Set PDF metadata."""
         try:
             if FITZ_AVAILABLE:
@@ -263,7 +268,7 @@ class PDFEngine:
 
                 writer.add_metadata(metadata)
 
-                with open(output_path or path, 'wb') as f:
+                with open(output_path or path, "wb") as f:
                     writer.write(f)
 
             self.logger.success(f"Updated metadata for: {path}", "PDFEngine")
@@ -275,7 +280,7 @@ class PDFEngine:
 
     # ==================== Page Operations ====================
 
-    def get_page_count(self, path: Optional[str] = None) -> int:
+    def get_page_count(self, path: str | None = None) -> int:
         """Get number of pages in PDF."""
         if path:
             meta = self.get_metadata(path)
@@ -287,7 +292,7 @@ class PDFEngine:
             return len(self._current_doc.pages)
         return 0
 
-    def get_page_info(self, page_num: int) -> Optional[PageInfo]:
+    def get_page_info(self, page_num: int) -> PageInfo | None:
         """Get information about a specific page."""
         if not self._current_doc:
             return None
@@ -301,14 +306,13 @@ class PDFEngine:
                     height=page.rect.height,
                     rotation=page.rotation,
                     has_text=bool(page.get_text()),
-                    has_images=bool(page.get_images())
+                    has_images=bool(page.get_images()),
                 )
         except Exception as e:
             self.logger.error(f"Failed to get page info: {e}", "PDFEngine")
         return None
 
-    def extract_pages(self, path: str, pages: List[int],
-                      output_path: str) -> bool:
+    def extract_pages(self, path: str, pages: list[int], output_path: str) -> bool:
         """Extract specific pages from PDF."""
         try:
             if FITZ_AVAILABLE:
@@ -330,7 +334,7 @@ class PDFEngine:
                     if 0 <= page_num < len(reader.pages):
                         writer.add_page(reader.pages[page_num])
 
-                with open(output_path, 'wb') as f:
+                with open(output_path, "wb") as f:
                     writer.write(f)
 
             self.logger.success(f"Extracted {len(pages)} pages to: {output_path}", "PDFEngine")
@@ -340,8 +344,7 @@ class PDFEngine:
             self.logger.error(f"Failed to extract pages: {e}", "PDFEngine")
             return False
 
-    def rotate_pages(self, path: str, pages: List[int],
-                     rotation: int, output_path: str) -> bool:
+    def rotate_pages(self, path: str, pages: list[int], rotation: int, output_path: str) -> bool:
         """Rotate specific pages in PDF."""
         try:
             if FITZ_AVAILABLE:
@@ -363,7 +366,7 @@ class PDFEngine:
                         page.rotate(rotation)
                     writer.add_page(page)
 
-                with open(output_path, 'wb') as f:
+                with open(output_path, "wb") as f:
                     writer.write(f)
 
             self.logger.success(f"Rotated pages in: {output_path}", "PDFEngine")
@@ -373,8 +376,7 @@ class PDFEngine:
             self.logger.error(f"Failed to rotate pages: {e}", "PDFEngine")
             return False
 
-    def remove_pages(self, path: str, pages: List[int],
-                     output_path: str) -> bool:
+    def remove_pages(self, path: str, pages: list[int], output_path: str) -> bool:
         """Remove specific pages from PDF."""
         try:
             if FITZ_AVAILABLE:
@@ -396,7 +398,7 @@ class PDFEngine:
                     if i not in pages:
                         writer.add_page(page)
 
-                with open(output_path, 'wb') as f:
+                with open(output_path, "wb") as f:
                     writer.write(f)
 
             self.logger.success(f"Removed {len(pages)} pages from: {path}", "PDFEngine")
@@ -406,14 +408,13 @@ class PDFEngine:
             self.logger.error(f"Failed to remove pages: {e}", "PDFEngine")
             return False
 
-    def reorder_pages(self, path: str, new_order: List[int],
-                      output_path: str) -> bool:
+    def reorder_pages(self, path: str, new_order: list[int], output_path: str) -> bool:
         """Reorder pages in PDF."""
         return self.extract_pages(path, new_order, output_path)
 
     # ==================== Merge & Split ====================
 
-    def merge_pdfs(self, paths: List[str], output_path: str) -> bool:
+    def merge_pdfs(self, paths: list[str], output_path: str) -> bool:
         """Merge multiple PDFs into one."""
         if FITZ_AVAILABLE:
             result = None
@@ -454,8 +455,7 @@ class PDFEngine:
                 if merger:
                     merger.close()
 
-    def split_pdf(self, path: str, output_dir: str,
-                  pages_per_split: int = 1) -> List[str]:
+    def split_pdf(self, path: str, output_dir: str, pages_per_split: int = 1) -> list[str]:
         """Split PDF into multiple files."""
         output_files = []
 
@@ -487,7 +487,7 @@ class PDFEngine:
                         writer.add_page(reader.pages[j])
 
                     output_path = os.path.join(output_dir, f"{base_name}_part{i // pages_per_split + 1}.pdf")
-                    with open(output_path, 'wb') as f:
+                    with open(output_path, "wb") as f:
                         writer.write(f)
                     output_files.append(output_path)
 
@@ -500,9 +500,9 @@ class PDFEngine:
 
     # ==================== Compression ====================
 
-    def compress_pdf(self, path: str, output_path: str,
-                     level: CompressionLevel = CompressionLevel.MEDIUM,
-                     image_quality: int = 85) -> bool:
+    def compress_pdf(
+        self, path: str, output_path: str, level: CompressionLevel = CompressionLevel.MEDIUM, image_quality: int = 85
+    ) -> bool:
         """Compress PDF to reduce file size."""
         try:
             if not FITZ_AVAILABLE:
@@ -541,13 +541,7 @@ class PDFEngine:
                     except Exception:
                         pass
 
-            doc.save(
-                output_path,
-                garbage=garbage,
-                deflate=deflate,
-                clean=True,
-                pretty=False
-            )
+            doc.save(output_path, garbage=garbage, deflate=deflate, clean=True, pretty=False)
             doc.close()
 
             # Report compression results
@@ -557,7 +551,7 @@ class PDFEngine:
 
             self.logger.success(
                 f"Compressed PDF: {reduction:.1f}% reduction ({original_size // 1024}KB → {new_size // 1024}KB)",
-                "PDFEngine"
+                "PDFEngine",
             )
             return True
 
@@ -567,8 +561,7 @@ class PDFEngine:
 
     # ==================== Text Extraction ====================
 
-    def extract_text(self, path: Optional[str] = None,
-                     pages: Optional[List[int]] = None) -> str:
+    def extract_text(self, path: str | None = None, pages: list[int] | None = None) -> str:
         """Extract text from PDF."""
         close_after = False
 
@@ -606,9 +599,9 @@ class PDFEngine:
 
     # ==================== Image Operations ====================
 
-    def extract_images(self, path: str, output_dir: str,
-                       format: ImageFormat = ImageFormat.PNG,
-                       min_size: int = 100) -> List[str]:
+    def extract_images(
+        self, path: str, output_dir: str, format: ImageFormat = ImageFormat.PNG, min_size: int = 100
+    ) -> list[str]:
         """Extract images from PDF."""
         output_files = []
 
@@ -636,10 +629,7 @@ class PDFEngine:
                             pix = fitz.Pixmap(fitz.csRGB, pix)
 
                         ext = format.value
-                        output_path = os.path.join(
-                            output_dir,
-                            f"{base_name}_p{page_num + 1}_img{img_idx + 1}.{ext}"
-                        )
+                        output_path = os.path.join(output_dir, f"{base_name}_p{page_num + 1}_img{img_idx + 1}.{ext}")
 
                         if format == ImageFormat.JPEG:
                             pix.save(output_path, "jpeg")
@@ -658,10 +648,14 @@ class PDFEngine:
 
         return output_files
 
-    def pdf_to_images(self, path: str, output_dir: str,
-                      format: ImageFormat = ImageFormat.PNG,
-                      dpi: int = 150,
-                      pages: Optional[List[int]] = None) -> List[str]:
+    def pdf_to_images(
+        self,
+        path: str,
+        output_dir: str,
+        format: ImageFormat = ImageFormat.PNG,
+        dpi: int = 150,
+        pages: list[int] | None = None,
+    ) -> list[str]:
         """Convert PDF pages to images."""
         output_files = []
 
@@ -684,10 +678,7 @@ class PDFEngine:
                     pix = page.get_pixmap(matrix=mat)
 
                     ext = format.value
-                    output_path = os.path.join(
-                        output_dir,
-                        f"{base_name}_page{page_num + 1}.{ext}"
-                    )
+                    output_path = os.path.join(output_dir, f"{base_name}_page{page_num + 1}.{ext}")
 
                     if format == ImageFormat.JPEG:
                         pix.save(output_path, "jpeg")
@@ -706,10 +697,9 @@ class PDFEngine:
 
     # ==================== Security ====================
 
-    def protect_pdf(self, path: str, output_path: str,
-                    user_password: str = "",
-                    owner_password: str = "",
-                    permissions: int = -1) -> bool:
+    def protect_pdf(
+        self, path: str, output_path: str, user_password: str = "", owner_password: str = "", permissions: int = -1
+    ) -> bool:
         """Add password protection to PDF."""
         try:
             if FITZ_AVAILABLE:
@@ -724,7 +714,7 @@ class PDFEngine:
                     encryption=fitz.PDF_ENCRYPT_AES_256,
                     user_pw=user_password,
                     owner_pw=owner_password or user_password,
-                    permissions=perm
+                    permissions=perm,
                 )
                 doc.close()
             else:
@@ -734,12 +724,9 @@ class PDFEngine:
                 for page in reader.pages:
                     writer.add_page(page)
 
-                writer.encrypt(
-                    user_password=user_password,
-                    owner_password=owner_password or user_password
-                )
+                writer.encrypt(user_password=user_password, owner_password=owner_password or user_password)
 
-                with open(output_path, 'wb') as f:
+                with open(output_path, "wb") as f:
                     writer.write(f)
 
             self.logger.success(f"Protected PDF: {output_path}", "PDFEngine")
@@ -773,7 +760,7 @@ class PDFEngine:
                 for page in reader.pages:
                     writer.add_page(page)
 
-                with open(output_path, 'wb') as f:
+                with open(output_path, "wb") as f:
                     writer.write(f)
 
             self.logger.success(f"Unlocked PDF: {output_path}", "PDFEngine")
@@ -785,7 +772,7 @@ class PDFEngine:
 
     # ==================== Annotations ====================
 
-    def get_annotations(self, path: Optional[str] = None) -> List[AnnotationData]:
+    def get_annotations(self, path: str | None = None) -> list[AnnotationData]:
         """Get all annotations from PDF."""
         close_after = False
 
@@ -812,7 +799,7 @@ class PDFEngine:
                             subject=annot.info.get("subject", ""),
                             created=annot.info.get("creationDate", ""),
                             modified=annot.info.get("modDate", ""),
-                            opacity=annot.opacity
+                            opacity=annot.opacity,
                         )
 
                         if annot.colors:
@@ -828,12 +815,17 @@ class PDFEngine:
 
         return annotations
 
-    def add_text_annotation(self, path: str, page_num: int,
-                            x: float, y: float,
-                            text: str,
-                            output_path: str,
-                            color: Tuple[float, float, float] = (1, 1, 0),
-                            font_size: int = 12) -> bool:
+    def add_text_annotation(
+        self,
+        path: str,
+        page_num: int,
+        x: float,
+        y: float,
+        text: str,
+        output_path: str,
+        color: tuple[float, float, float] = (1, 1, 0),
+        font_size: int = 12,
+    ) -> bool:
         """Add text annotation to PDF."""
         try:
             if not FITZ_AVAILABLE:
@@ -860,10 +852,14 @@ class PDFEngine:
             self.logger.error(f"Failed to add annotation: {e}", "PDFEngine")
             return False
 
-    def add_highlight(self, path: str, page_num: int,
-                      rect: Tuple[float, float, float, float],
-                      output_path: str,
-                      color: Tuple[float, float, float] = (1, 1, 0)) -> bool:
+    def add_highlight(
+        self,
+        path: str,
+        page_num: int,
+        rect: tuple[float, float, float, float],
+        output_path: str,
+        color: tuple[float, float, float] = (1, 1, 0),
+    ) -> bool:
         """Add highlight annotation to PDF."""
         try:
             if not FITZ_AVAILABLE:
@@ -890,12 +886,16 @@ class PDFEngine:
 
     # ==================== Watermark ====================
 
-    def add_watermark(self, path: str, output_path: str,
-                      text: str = "",
-                      image_path: str = "",
-                      opacity: float = 0.3,
-                      rotation: float = 45,
-                      position: str = "center") -> bool:
+    def add_watermark(
+        self,
+        path: str,
+        output_path: str,
+        text: str = "",
+        image_path: str = "",
+        opacity: float = 0.3,
+        rotation: float = 45,
+        position: str = "center",
+    ) -> bool:
         """Add watermark to PDF."""
         try:
             if not FITZ_AVAILABLE:
@@ -919,26 +919,18 @@ class PDFEngine:
                         point = fitz.Point(rect.width / 2, rect.height * 3 / 4)
 
                     page.insert_text(
-                        point,
-                        text,
-                        fontsize=font_size,
-                        rotate=rotation,
-                        color=(0.5, 0.5, 0.5),
-                        opacity=opacity
+                        point, text, fontsize=font_size, rotate=rotation, color=(0.5, 0.5, 0.5), opacity=opacity
                     )
 
                 elif image_path and os.path.exists(image_path):
                     # Image watermark
-                    img_rect = fitz.Rect(
-                        rect.width / 4, rect.height / 4,
-                        rect.width * 3 / 4, rect.height * 3 / 4
-                    )
+                    img_rect = fitz.Rect(rect.width / 4, rect.height / 4, rect.width * 3 / 4, rect.height * 3 / 4)
                     page.insert_image(img_rect, filename=image_path, overlay=True)
 
             doc.save(output_path)
             doc.close()
 
-            self.logger.success(f"Added watermark to PDF", "PDFEngine")
+            self.logger.success("Added watermark to PDF", "PDFEngine")
             return True
 
         except Exception as e:
@@ -958,13 +950,7 @@ class PDFEngine:
             doc = fitz.open(path)
 
             # Save with clean/garbage collection
-            doc.save(
-                output_path,
-                garbage=4,
-                deflate=True,
-                clean=True,
-                pretty=False
-            )
+            doc.save(output_path, garbage=4, deflate=True, clean=True, pretty=False)
             doc.close()
 
             self.logger.success(f"Repaired PDF: {output_path}", "PDFEngine")

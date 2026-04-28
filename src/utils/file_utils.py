@@ -2,28 +2,27 @@
 File utility functions for PDF Tools Pro.
 """
 
-import sys
 import os
 import shutil
+import sys
 import tempfile
-from pathlib import Path
-from typing import List, Optional, Tuple
 from datetime import datetime
+from pathlib import Path
 
 
 def resource_path(relative_path: str) -> str:
     """Get absolute path to resource, works for dev and PyInstaller .exe."""
-    if hasattr(sys, '_MEIPASS'):
+    if hasattr(sys, "_MEIPASS"):
         return os.path.join(sys._MEIPASS, relative_path)
-    return os.path.join(os.path.abspath(os.path.dirname(__file__)), '..', '..', relative_path)
+    return os.path.join(os.path.abspath(os.path.dirname(__file__)), "..", "..", relative_path)
 
 
 class FileUtils:
     """Utility class for file operations."""
 
-    SUPPORTED_PDF_EXTENSIONS = {'.pdf'}
-    SUPPORTED_IMAGE_EXTENSIONS = {'.png', '.jpg', '.jpeg', '.tiff', '.tif', '.bmp', '.gif'}
-    SUPPORTED_OFFICE_EXTENSIONS = {'.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx'}
+    SUPPORTED_PDF_EXTENSIONS = {".pdf"}
+    SUPPORTED_IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".tiff", ".tif", ".bmp", ".gif"}
+    SUPPORTED_OFFICE_EXTENSIONS = {".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx"}
 
     @staticmethod
     def is_pdf(path: str) -> bool:
@@ -41,7 +40,7 @@ class FileUtils:
         return Path(path).suffix.lower() in FileUtils.SUPPORTED_OFFICE_EXTENSIONS
 
     @staticmethod
-    def get_pdf_files(folder: str, recursive: bool = False) -> List[str]:
+    def get_pdf_files(folder: str, recursive: bool = False) -> list[str]:
         """Get all PDF files in a folder."""
         pdf_files = []
 
@@ -59,7 +58,7 @@ class FileUtils:
         return sorted(pdf_files)
 
     @staticmethod
-    def get_image_files(folder: str, recursive: bool = False) -> List[str]:
+    def get_image_files(folder: str, recursive: bool = False) -> list[str]:
         """Get all image files in a folder."""
         image_files = []
 
@@ -154,7 +153,7 @@ class FileUtils:
                 "size_formatted": FileUtils.format_size(stat.st_size),
                 "created": datetime.fromtimestamp(stat.st_ctime),
                 "modified": datetime.fromtimestamp(stat.st_mtime),
-                "extension": Path(path).suffix.lower()
+                "extension": Path(path).suffix.lower(),
             }
         except Exception:
             return {}
@@ -162,7 +161,7 @@ class FileUtils:
     @staticmethod
     def format_size(size: int) -> str:
         """Format file size to human readable."""
-        for unit in ['B', 'KB', 'MB', 'GB']:
+        for unit in ["B", "KB", "MB", "GB"]:
             if size < 1024:
                 return f"{size:.1f} {unit}"
             size /= 1024
@@ -176,20 +175,20 @@ class FileUtils:
             filename = filename.replace(char, replacement)
 
         # Remove leading/trailing spaces and dots
-        filename = filename.strip('. ')
+        filename = filename.strip(". ")
 
         # Limit length
         max_length = 200
         if len(filename) > max_length:
             name, ext = os.path.splitext(filename)
-            filename = name[:max_length - len(ext)] + ext
+            filename = name[: max_length - len(ext)] + ext
 
         return filename or "unnamed"
 
     @staticmethod
-    def get_output_path(input_path: str, suffix: str = "_output",
-                        output_dir: Optional[str] = None,
-                        extension: Optional[str] = None) -> str:
+    def get_output_path(
+        input_path: str, suffix: str = "_output", output_dir: str | None = None, extension: str | None = None
+    ) -> str:
         """Generate output path from input path."""
         path = Path(input_path)
         name = path.stem + suffix
@@ -200,7 +199,7 @@ class FileUtils:
         return str(path.parent / (name + ext))
 
     @staticmethod
-    def backup_file(path: str) -> Optional[str]:
+    def backup_file(path: str) -> str | None:
         """Create backup of file."""
         if not os.path.exists(path):
             return None

@@ -3,22 +3,20 @@ Tooltip component for PDF Tools Pro.
 """
 
 import customtkinter as ctk
-from typing import Optional
 
 
 class ToolTip:
     """Tooltip widget that appears on hover."""
 
-    def __init__(self, widget: ctk.CTkBaseClass, text: str,
-                 delay: int = 500, wrap_length: int = 300):
+    def __init__(self, widget: ctk.CTkBaseClass, text: str, delay: int = 500, wrap_length: int = 300):
         """Initialize tooltip."""
         self.widget = widget
         self.text = text
         self.delay = delay
         self.wrap_length = wrap_length
 
-        self.tooltip_window: Optional[ctk.CTkToplevel] = None
-        self.after_id: Optional[str] = None
+        self.tooltip_window: ctk.CTkToplevel | None = None
+        self.after_id: str | None = None
 
         # Bind events
         self.widget.bind("<Enter>", self._on_enter)
@@ -64,11 +62,7 @@ class ToolTip:
 
         # Create tooltip frame
         frame = ctk.CTkFrame(
-            self.tooltip_window,
-            fg_color="#1E293B",
-            corner_radius=6,
-            border_width=1,
-            border_color="#334155"
+            self.tooltip_window, fg_color="#1E293B", corner_radius=6, border_width=1, border_color="#334155"
         )
         frame.pack(fill="both", expand=True)
 
@@ -81,7 +75,7 @@ class ToolTip:
             wraplength=self.wrap_length,
             justify="left",
             padx=10,
-            pady=6
+            pady=6,
         )
         label.pack()
 

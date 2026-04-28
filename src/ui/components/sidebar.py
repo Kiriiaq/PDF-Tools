@@ -2,16 +2,18 @@
 Sidebar navigation component for PDF Tools Pro.
 """
 
-import customtkinter as ctk
-from typing import List, Callable, Optional
+from collections.abc import Callable
 from dataclasses import dataclass
 
-from ..theme import Theme, Colors
+import customtkinter as ctk
+
+from ..theme import Theme
 
 
 @dataclass
 class SidebarItem:
     """Sidebar menu item."""
+
     id: str
     label: str
     icon: str
@@ -21,23 +23,16 @@ class SidebarItem:
 class Sidebar(ctk.CTkFrame):
     """Modern sidebar navigation."""
 
-    def __init__(self, master, items: List[SidebarItem],
-                 on_select: Optional[Callable[[str], None]] = None,
-                 **kwargs):
+    def __init__(self, master, items: list[SidebarItem], on_select: Callable[[str], None] | None = None, **kwargs):
         """Initialize sidebar."""
         self.theme = Theme()
         self.colors = self.theme.colors
 
-        super().__init__(
-            master,
-            fg_color=self.colors.bg_dark,
-            corner_radius=0,
-            **kwargs
-        )
+        super().__init__(master, fg_color=self.colors.bg_dark, corner_radius=0, **kwargs)
 
         self.items = items
         self.on_select = on_select
-        self.selected_id: Optional[str] = None
+        self.selected_id: str | None = None
         self.buttons: dict = {}
 
         self._create_widgets()
@@ -49,28 +44,18 @@ class Sidebar(ctk.CTkFrame):
         title_frame.pack(fill="x", padx=16, pady=(20, 10))
 
         # App icon
-        icon_label = ctk.CTkLabel(
-            title_frame,
-            text="📄",
-            font=("Segoe UI", 32)
-        )
+        icon_label = ctk.CTkLabel(title_frame, text="📄", font=("Segoe UI", 32))
         icon_label.pack(pady=(0, 5))
 
         # App title
         title_label = ctk.CTkLabel(
-            title_frame,
-            text="PDF Tools Pro",
-            font=("Segoe UI", 16, "bold"),
-            text_color=self.colors.text_primary
+            title_frame, text="PDF Tools Pro", font=("Segoe UI", 16, "bold"), text_color=self.colors.text_primary
         )
         title_label.pack()
 
         # Version
         version_label = ctk.CTkLabel(
-            title_frame,
-            text="v1.0.0",
-            font=("Segoe UI", 10),
-            text_color=self.colors.text_muted
+            title_frame, text="v1.0.0", font=("Segoe UI", 10), text_color=self.colors.text_muted
         )
         version_label.pack()
 
@@ -100,7 +85,7 @@ class Sidebar(ctk.CTkFrame):
             text_color=self.colors.text_secondary,
             anchor="w",
             height=40,
-            command=lambda: self._on_item_click("settings")
+            command=lambda: self._on_item_click("settings"),
         )
         settings_btn.pack(fill="x", pady=2)
 
@@ -114,7 +99,7 @@ class Sidebar(ctk.CTkFrame):
             text_color=self.colors.text_secondary,
             anchor="w",
             height=40,
-            command=lambda: self._on_item_click("help")
+            command=lambda: self._on_item_click("help"),
         )
         help_btn.pack(fill="x", pady=2)
 
@@ -130,13 +115,14 @@ class Sidebar(ctk.CTkFrame):
             anchor="w",
             height=44,
             corner_radius=8,
-            command=lambda i=item.id: self._on_item_click(i)
+            command=lambda i=item.id: self._on_item_click(i),
         )
         btn.pack(fill="x", pady=2)
 
         # Add tooltip
         if item.tooltip:
             from .tooltip import ToolTip
+
             ToolTip(btn, item.tooltip)
 
         return btn
@@ -151,21 +137,15 @@ class Sidebar(ctk.CTkFrame):
         """Select an item."""
         # Deselect previous
         if self.selected_id and self.selected_id in self.buttons:
-            self.buttons[self.selected_id].configure(
-                fg_color="transparent",
-                text_color=self.colors.text_primary
-            )
+            self.buttons[self.selected_id].configure(fg_color="transparent", text_color=self.colors.text_primary)
 
         # Select new
         if item_id in self.buttons:
-            self.buttons[item_id].configure(
-                fg_color=self.colors.primary,
-                text_color=self.colors.text_primary
-            )
+            self.buttons[item_id].configure(fg_color=self.colors.primary, text_color=self.colors.text_primary)
 
         self.selected_id = item_id
 
-    def get_selected(self) -> Optional[str]:
+    def get_selected(self) -> str | None:
         """Get selected item ID."""
         return self.selected_id
 

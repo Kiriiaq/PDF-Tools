@@ -6,10 +6,4 @@ from .highlighter import PDFHighlighter
 from .renamer import PDFRenamer
 from .toolkit import PDFToolkit
 
-__all__ = [
-    "PDFAnnotator",
-    "PDFExtractor",
-    "PDFHighlighter",
-    "PDFRenamer",
-    "PDFToolkit"
-]
+__all__ = ["PDFAnnotator", "PDFExtractor", "PDFHighlighter", "PDFRenamer", "PDFToolkit"]

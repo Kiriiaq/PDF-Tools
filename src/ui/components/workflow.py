@@ -3,16 +3,18 @@ Workflow panel component for PDF Tools Pro.
 Displays processing steps with status indicators.
 """
 
-import customtkinter as ctk
-from typing import List, Optional, Callable
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
+
+import customtkinter as ctk
 
 from ..theme import Theme
 
 
 class StepStatus(Enum):
     """Workflow step status."""
+
     PENDING = "pending"
     RUNNING = "running"
     SUCCESS = "success"
@@ -24,6 +26,7 @@ class StepStatus(Enum):
 @dataclass
 class WorkflowStep:
     """Workflow step definition."""
+
     id: str
     name: str
     description: str = ""
@@ -36,19 +39,12 @@ class WorkflowStep:
 class WorkflowStepWidget(ctk.CTkFrame):
     """Widget for a single workflow step."""
 
-    def __init__(self, master, step: WorkflowStep,
-                 on_toggle: Optional[Callable[[str, bool], None]] = None,
-                 **kwargs):
+    def __init__(self, master, step: WorkflowStep, on_toggle: Callable[[str, bool], None] | None = None, **kwargs):
         """Initialize step widget."""
         self.theme = Theme()
         self.colors = self.theme.colors
 
-        super().__init__(
-            master,
-            fg_color=self.colors.surface,
-            corner_radius=8,
-            **kwargs
-        )
+        super().__init__(master, fg_color=self.colors.surface, corner_radius=8, **kwargs)
 
         self.step = step
         self.on_toggle = on_toggle
@@ -63,10 +59,7 @@ class WorkflowStepWidget(ctk.CTkFrame):
 
         # Left: Status icon
         self.status_label = ctk.CTkLabel(
-            content,
-            text=self.theme.get_status_icon(self.step.status.value),
-            font=("Segoe UI", 16),
-            width=30
+            content, text=self.theme.get_status_icon(self.step.status.value), font=("Segoe UI", 16), width=30
         )
         self.status_label.pack(side="left")
 
@@ -79,7 +72,7 @@ class WorkflowStepWidget(ctk.CTkFrame):
             text=self.step.name,
             font=("Segoe UI", 13, "bold"),
             text_color=self.colors.text_primary,
-            anchor="w"
+            anchor="w",
         )
         self.name_label.pack(fill="x")
 
@@ -89,17 +82,13 @@ class WorkflowStepWidget(ctk.CTkFrame):
                 text=self.step.description,
                 font=("Segoe UI", 11),
                 text_color=self.colors.text_secondary,
-                anchor="w"
+                anchor="w",
             )
             self.desc_label.pack(fill="x")
 
         # Message label (for status updates)
         self.message_label = ctk.CTkLabel(
-            info_frame,
-            text="",
-            font=("Segoe UI", 10),
-            text_color=self.colors.text_muted,
-            anchor="w"
+            info_frame, text="", font=("Segoe UI", 10), text_color=self.colors.text_muted, anchor="w"
         )
         self.message_label.pack(fill="x")
 
@@ -110,7 +99,7 @@ class WorkflowStepWidget(ctk.CTkFrame):
             width=40,
             fg_color=self.colors.bg_light,
             progress_color=self.colors.primary,
-            command=self._on_switch_toggle
+            command=self._on_switch_toggle,
         )
         self.switch.pack(side="right")
 
@@ -123,10 +112,7 @@ class WorkflowStepWidget(ctk.CTkFrame):
         self.progress_frame = ctk.CTkFrame(self, fg_color="transparent")
 
         self.progress_bar = ctk.CTkProgressBar(
-            self.progress_frame,
-            fg_color=self.colors.bg_light,
-            progress_color=self.colors.primary,
-            height=4
+            self.progress_frame, fg_color=self.colors.bg_light, progress_color=self.colors.primary, height=4
         )
         self.progress_bar.pack(fill="x", padx=12, pady=(0, 8))
         self.progress_bar.set(0)
@@ -145,9 +131,7 @@ class WorkflowStepWidget(ctk.CTkFrame):
         self.step.message = message
 
         # Update icon
-        self.status_label.configure(
-            text=self.theme.get_status_icon(status.value)
-        )
+        self.status_label.configure(text=self.theme.get_status_icon(status.value))
 
         # Update message
         self.message_label.configure(text=message)
@@ -186,19 +170,18 @@ class WorkflowStepWidget(ctk.CTkFrame):
 class WorkflowPanel(ctk.CTkScrollableFrame):
     """Panel displaying workflow steps."""
 
-    def __init__(self, master, steps: Optional[List[WorkflowStep]] = None,
-                 on_step_toggle: Optional[Callable[[str, bool], None]] = None,
-                 **kwargs):
+    def __init__(
+        self,
+        master,
+        steps: list[WorkflowStep] | None = None,
+        on_step_toggle: Callable[[str, bool], None] | None = None,
+        **kwargs,
+    ):
         """Initialize workflow panel."""
         self.theme = Theme()
         self.colors = self.theme.colors
 
-        super().__init__(
-            master,
-            fg_color=self.colors.bg_medium,
-            corner_radius=12,
-            **kwargs
-        )
+        super().__init__(master, fg_color=self.colors.bg_medium, corner_radius=12, **kwargs)
 
         self.steps = steps or []
         self.on_step_toggle = on_step_toggle
@@ -213,19 +196,13 @@ class WorkflowPanel(ctk.CTkScrollableFrame):
         header.pack(fill="x", padx=8, pady=(8, 12))
 
         title = ctk.CTkLabel(
-            header,
-            text="🔄 Étapes du workflow",
-            font=("Segoe UI", 14, "bold"),
-            text_color=self.colors.text_primary
+            header, text="🔄 Étapes du workflow", font=("Segoe UI", 14, "bold"), text_color=self.colors.text_primary
         )
         title.pack(side="left")
 
         # Step count
         self.count_label = ctk.CTkLabel(
-            header,
-            text=f"{len(self.steps)} étapes",
-            font=("Segoe UI", 11),
-            text_color=self.colors.text_muted
+            header, text=f"{len(self.steps)} étapes", font=("Segoe UI", 11), text_color=self.colors.text_muted
         )
         self.count_label.pack(side="right")
 
@@ -235,11 +212,7 @@ class WorkflowPanel(ctk.CTkScrollableFrame):
 
     def _add_step_widget(self, step: WorkflowStep):
         """Add step widget."""
-        widget = WorkflowStepWidget(
-            self,
-            step,
-            on_toggle=self._on_step_toggle
-        )
+        widget = WorkflowStepWidget(self, step, on_toggle=self._on_step_toggle)
         widget.pack(fill="x", padx=8, pady=4)
         self.step_widgets[step.id] = widget
 
@@ -248,7 +221,7 @@ class WorkflowPanel(ctk.CTkScrollableFrame):
         if self.on_step_toggle:
             self.on_step_toggle(step_id, enabled)
 
-    def set_steps(self, steps: List[WorkflowStep]):
+    def set_steps(self, steps: list[WorkflowStep]):
         """Set workflow steps."""
         # Clear existing
         for widget in self.step_widgets.values():
@@ -277,9 +250,6 @@ class WorkflowPanel(ctk.CTkScrollableFrame):
         for widget in self.step_widgets.values():
             widget.update_status(StepStatus.PENDING, "")
 
-    def get_enabled_steps(self) -> List[str]:
+    def get_enabled_steps(self) -> list[str]:
         """Get list of enabled step IDs."""
-        return [
-            step_id for step_id, widget in self.step_widgets.items()
-            if widget.step.enabled
-        ]
+        return [step_id for step_id, widget in self.step_widgets.items() if widget.step.enabled]

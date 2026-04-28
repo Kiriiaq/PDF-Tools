@@ -4,23 +4,20 @@ Modern CustomTkinter application with sidebar navigation.
 """
 
 import customtkinter as ctk
-from typing import Optional, Dict, Any
-import os
-
-from .theme import Theme
-from .components.sidebar import Sidebar, SidebarItem, DEFAULT_SIDEBAR_ITEMS
-from .components.log_panel import LogPanel
-from .pages.base_page import BasePage
-from .pages.annotator_page import AnnotatorPage
-from .pages.extractor_page import ExtractorPage
-from .pages.highlighter_page import HighlighterPage
-from .pages.renamer_page import RenamerPage
-from .pages.toolkit_page import ToolkitPage
-from .pages.settings_page import SettingsPage
-from .pages.help_page import HelpPage
 
 from ..core.config import Config
-from ..core.logger import get_logger, LogLevel
+from ..core.logger import LogLevel, get_logger
+from .components.log_panel import LogPanel
+from .components.sidebar import DEFAULT_SIDEBAR_ITEMS, Sidebar
+from .pages.annotator_page import AnnotatorPage
+from .pages.base_page import BasePage
+from .pages.extractor_page import ExtractorPage
+from .pages.help_page import HelpPage
+from .pages.highlighter_page import HighlighterPage
+from .pages.renamer_page import RenamerPage
+from .pages.settings_page import SettingsPage
+from .pages.toolkit_page import ToolkitPage
+from .theme import Theme
 
 
 class MainWindow(ctk.CTk):
@@ -39,8 +36,8 @@ class MainWindow(ctk.CTk):
         self._configure_window()
 
         # Pages container
-        self.pages: Dict[str, BasePage] = {}
-        self.current_page: Optional[BasePage] = None
+        self.pages: dict[str, BasePage] = {}
+        self.current_page: BasePage | None = None
 
         # Create UI
         self._create_widgets()
@@ -111,19 +108,19 @@ class MainWindow(ctk.CTk):
 
     def _cancel_current_operation(self):
         """Cancel current operation if any."""
-        if self.current_page and hasattr(self.current_page, 'cancel_processing'):
+        if self.current_page and hasattr(self.current_page, "cancel_processing"):
             self.current_page.cancel_processing()
             self.logger.info("Operation annulee", "Main")
 
     def _open_files(self):
         """Open file dialog for current page."""
         from tkinter import filedialog
+
         files = filedialog.askopenfilenames(
-            title="Ouvrir des fichiers PDF",
-            filetypes=[("Fichiers PDF", "*.pdf"), ("Tous les fichiers", "*.*")]
+            title="Ouvrir des fichiers PDF", filetypes=[("Fichiers PDF", "*.pdf"), ("Tous les fichiers", "*.*")]
         )
         if files and self.current_page:
-            if hasattr(self.current_page, 'file_panel'):
+            if hasattr(self.current_page, "file_panel"):
                 for f in files:
                     self.current_page.file_panel.add_file(f)
             self.logger.info(f"{len(files)} fichier(s) ouvert(s)", "Main")
@@ -136,61 +133,35 @@ class MainWindow(ctk.CTk):
 
         # Sidebar
         self.sidebar = Sidebar(
-            self.main_container,
-            items=DEFAULT_SIDEBAR_ITEMS,
-            on_select=self._on_page_select,
-            width=220
+            self.main_container, items=DEFAULT_SIDEBAR_ITEMS, on_select=self._on_page_select, width=220
         )
         self.sidebar.pack(side="left", fill="y")
 
         # Content area
-        self.content_area = ctk.CTkFrame(
-            self.main_container,
-            fg_color=self.colors.bg_medium,
-            corner_radius=0
-        )
+        self.content_area = ctk.CTkFrame(self.main_container, fg_color=self.colors.bg_medium, corner_radius=0)
         self.content_area.pack(side="left", fill="both", expand=True)
 
         # Content header
-        self.header = ctk.CTkFrame(
-            self.content_area,
-            fg_color="transparent",
-            height=60
-        )
+        self.header = ctk.CTkFrame(self.content_area, fg_color="transparent", height=60)
         self.header.pack(fill="x", padx=20, pady=(15, 0))
         self.header.pack_propagate(False)
 
         # Page title
         self.page_title = ctk.CTkLabel(
-            self.header,
-            text="",
-            font=("Segoe UI", 24, "bold"),
-            text_color=self.colors.text_primary
+            self.header, text="", font=("Segoe UI", 24, "bold"), text_color=self.colors.text_primary
         )
         self.page_title.pack(side="left")
 
         # Page description
-        self.page_desc = ctk.CTkLabel(
-            self.header,
-            text="",
-            font=("Segoe UI", 12),
-            text_color=self.colors.text_muted
-        )
+        self.page_desc = ctk.CTkLabel(self.header, text="", font=("Segoe UI", 12), text_color=self.colors.text_muted)
         self.page_desc.pack(side="left", padx=20)
 
         # Page container
-        self.page_container = ctk.CTkFrame(
-            self.content_area,
-            fg_color="transparent"
-        )
+        self.page_container = ctk.CTkFrame(self.content_area, fg_color="transparent")
         self.page_container.pack(fill="both", expand=True, padx=20, pady=15)
 
         # Bottom panel with logs
-        self.bottom_panel = ctk.CTkFrame(
-            self.content_area,
-            fg_color="transparent",
-            height=200
-        )
+        self.bottom_panel = ctk.CTkFrame(self.content_area, fg_color="transparent", height=200)
         self.bottom_panel.pack(fill="x", padx=20, pady=(0, 15))
         self.bottom_panel.pack_propagate(False)
 
@@ -207,46 +178,35 @@ class MainWindow(ctk.CTk):
             "annotator": {
                 "class": AnnotatorPage,
                 "title": "Annotateur PDF",
-                "desc": "Ajouter des annotations et commentaires aux documents PDF"
+                "desc": "Ajouter des annotations et commentaires aux documents PDF",
             },
             "extractor": {
                 "class": ExtractorPage,
                 "title": "Extracteur d'annotations",
-                "desc": "Extraire toutes les annotations vers Excel avec captures d'écran"
+                "desc": "Extraire toutes les annotations vers Excel avec captures d'écran",
             },
             "highlighter": {
                 "class": HighlighterPage,
                 "title": "Surlignage PDF",
-                "desc": "Surligner automatiquement des mots et expressions"
+                "desc": "Surligner automatiquement des mots et expressions",
             },
             "renamer": {
                 "class": RenamerPage,
                 "title": "Renommeur intelligent",
-                "desc": "Renommer les PDFs académiques selon leurs métadonnées"
+                "desc": "Renommer les PDFs académiques selon leurs métadonnées",
             },
             "toolkit": {
                 "class": ToolkitPage,
                 "title": "Boîte à outils PDF",
-                "desc": "Compression, fusion, extraction, conversion et plus"
+                "desc": "Compression, fusion, extraction, conversion et plus",
             },
-            "settings": {
-                "class": SettingsPage,
-                "title": "Parametres",
-                "desc": "Configuration de l'application"
-            },
-            "help": {
-                "class": HelpPage,
-                "title": "Aide",
-                "desc": "Documentation et support"
-            }
+            "settings": {"class": SettingsPage, "title": "Parametres", "desc": "Configuration de l'application"},
+            "help": {"class": HelpPage, "title": "Aide", "desc": "Documentation et support"},
         }
 
         for page_id, config in page_configs.items():
             try:
-                page = config["class"](
-                    self.page_container,
-                    log_callback=self._on_page_log
-                )
+                page = config["class"](self.page_container, log_callback=self._on_page_log)
                 page.title = config["title"]
                 page.description = config["desc"]
                 self.pages[page_id] = page
@@ -319,4 +279,5 @@ class MainWindow(ctk.CTk):
     def ask_confirmation(self, title: str, message: str) -> bool:
         """Show confirmation dialog."""
         from tkinter import messagebox
+
         return messagebox.askyesno(title, message)

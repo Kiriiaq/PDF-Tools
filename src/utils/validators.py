@@ -24,14 +24,15 @@ the tuple shape.
 import os
 import re
 import shutil
-from typing import Optional, Tuple, List, Dict, Any
-from pathlib import Path
-from enum import Enum
 from dataclasses import dataclass
+from enum import Enum
+from pathlib import Path
+from typing import Any, Optional
 
 
 class ValidationErrorCode(Enum):
     """Standardized validation error codes."""
+
     FILE_NOT_FOUND = "FILE_NOT_FOUND"
     PERMISSION_DENIED_READ = "PERMISSION_DENIED_READ"
     PERMISSION_DENIED_WRITE = "PERMISSION_DENIED_WRITE"
@@ -49,11 +50,12 @@ class ValidationErrorCode(Enum):
 @dataclass
 class ValidationResult:
     """Structured validation result."""
+
     is_valid: bool
-    error_code: Optional[ValidationErrorCode] = None
-    error_message: Optional[str] = None
-    warnings: List[str] = None
-    file_info: Dict[str, Any] = None
+    error_code: ValidationErrorCode | None = None
+    error_message: str | None = None
+    warnings: list[str] = None
+    file_info: dict[str, Any] = None
 
     def __post_init__(self):
         if self.warnings is None:
@@ -61,7 +63,7 @@ class ValidationResult:
         if self.file_info is None:
             self.file_info = {}
 
-    def to_tuple(self) -> Tuple[bool, str]:
+    def to_tuple(self) -> tuple[bool, str]:
         """Convert to legacy tuple format."""
         return self.is_valid, self.error_message or ""
 
@@ -70,7 +72,7 @@ class Validators:
     """Input validation utilities."""
 
     @staticmethod
-    def validate_file_exists(path: str) -> Tuple[bool, str]:
+    def validate_file_exists(path: str) -> tuple[bool, str]:
         """Validate that file exists."""
         if not path:
             return False, "Chemin de fichier vide"
@@ -81,20 +83,20 @@ class Validators:
         return True, ""
 
     @staticmethod
-    def validate_pdf_file(path: str) -> Tuple[bool, str]:
+    def validate_pdf_file(path: str) -> tuple[bool, str]:
         """Validate that file is a valid PDF."""
         valid, msg = Validators.validate_file_exists(path)
         if not valid:
             return valid, msg
 
-        if not path.lower().endswith('.pdf'):
+        if not path.lower().endswith(".pdf"):
             return False, "Le fichier n'est pas un PDF"
 
         # Check PDF signature
         try:
-            with open(path, 'rb') as f:
+            with open(path, "rb") as f:
                 header = f.read(8)
-                if not header.startswith(b'%PDF'):
+                if not header.startswith(b"%PDF"):
                     return False, "Fichier PDF invalide (signature manquante)"
         except Exception as e:
             return False, f"Impossible de lire le fichier: {e}"
@@ -102,7 +104,7 @@ class Validators:
         return True, ""
 
     @staticmethod
-    def validate_directory(path: str, create: bool = False) -> Tuple[bool, str]:
+    def validate_directory(path: str, create: bool = False) -> tuple[bool, str]:
         """Validate that directory exists."""
         if not path:
             return False, "Chemin de dossier vide"
@@ -122,7 +124,7 @@ class Validators:
         return True, ""
 
     @staticmethod
-    def validate_writable(path: str) -> Tuple[bool, str]:
+    def validate_writable(path: str) -> tuple[bool, str]:
         """Validate that path is writable."""
         parent = os.path.dirname(path) or "."
 
@@ -135,18 +137,18 @@ class Validators:
         return True, ""
 
     @staticmethod
-    def validate_page_range(page_range: str, max_pages: int) -> Tuple[bool, str, List[int]]:
+    def validate_page_range(page_range: str, max_pages: int) -> tuple[bool, str, list[int]]:
         """Validate and parse page range string."""
         if not page_range:
             return False, "Plage de pages vide", []
 
         pages = []
         try:
-            parts = page_range.replace(' ', '').split(',')
+            parts = page_range.replace(" ", "").split(",")
 
             for part in parts:
-                if '-' in part:
-                    start, end = part.split('-')
+                if "-" in part:
+                    start, end = part.split("-")
                     start = int(start)
                     end = int(end)
 
@@ -169,29 +171,29 @@ class Validators:
             return False, "Format de plage invalide", []
 
     @staticmethod
-    def validate_color(color: str) -> Tuple[bool, str]:
+    def validate_color(color: str) -> tuple[bool, str]:
         """Validate hex color code."""
         if not color:
             return False, "Couleur vide"
 
         # Remove # if present
-        color = color.lstrip('#')
+        color = color.lstrip("#")
 
         # Check format
-        if not re.match(r'^[0-9A-Fa-f]{6}$', color):
+        if not re.match(r"^[0-9A-Fa-f]{6}$", color):
             return False, "Format de couleur invalide (attendu: #RRGGBB)"
 
         return True, ""
 
     @staticmethod
-    def validate_password(password: str, min_length: int = 1) -> Tuple[bool, str]:
+    def validate_password(password: str, min_length: int = 1) -> tuple[bool, str]:
         """Validate password."""
         if len(password) < min_length:
             return False, f"Mot de passe trop court (minimum {min_length} caractères)"
         return True, ""
 
     @staticmethod
-    def validate_filename(filename: str) -> Tuple[bool, str]:
+    def validate_filename(filename: str) -> tuple[bool, str]:
         """Validate filename."""
         if not filename:
             return False, "Nom de fichier vide"
@@ -207,8 +209,7 @@ class Validators:
         return True, ""
 
     @staticmethod
-    def validate_integer(value: str, min_val: Optional[int] = None,
-                         max_val: Optional[int] = None) -> Tuple[bool, str, int]:
+    def validate_integer(value: str, min_val: int | None = None, max_val: int | None = None) -> tuple[bool, str, int]:
         """Validate integer value."""
         try:
             num = int(value)
@@ -225,8 +226,9 @@ class Validators:
             return False, "Valeur entière invalide", 0
 
     @staticmethod
-    def validate_float(value: str, min_val: Optional[float] = None,
-                       max_val: Optional[float] = None) -> Tuple[bool, str, float]:
+    def validate_float(
+        value: str, min_val: float | None = None, max_val: float | None = None
+    ) -> tuple[bool, str, float]:
         """Validate float value."""
         try:
             num = float(value)
@@ -243,31 +245,31 @@ class Validators:
             return False, "Valeur décimale invalide", 0.0
 
     @staticmethod
-    def validate_email(email: str) -> Tuple[bool, str]:
+    def validate_email(email: str) -> tuple[bool, str]:
         """Validate email address."""
         if not email:
             return False, "Email vide"
 
-        pattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'
+        pattern = r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$"
         if not re.match(pattern, email):
             return False, "Format d'email invalide"
 
         return True, ""
 
     @staticmethod
-    def validate_url(url: str) -> Tuple[bool, str]:
+    def validate_url(url: str) -> tuple[bool, str]:
         """Validate URL."""
         if not url:
             return False, "URL vide"
 
-        pattern = r'^https?://[^\s/$.?#].[^\s]*$'
+        pattern = r"^https?://[^\s/$.?#].[^\s]*$"
         if not re.match(pattern, url, re.IGNORECASE):
             return False, "Format d'URL invalide"
 
         return True, ""
 
     @staticmethod
-    def hex_to_rgb(hex_color: str) -> Tuple[float, float, float]:
+    def hex_to_rgb(hex_color: str) -> tuple[float, float, float]:
         """Convert hex color to RGB tuple in the **0-1 normalized range**.
 
         Args:
@@ -282,8 +284,8 @@ class Validators:
             ValueError: when ``hex_color`` is not a valid 6-digit hex
                 color (after the optional leading ``#``).
         """
-        hex_color = hex_color.lstrip('#')
-        if len(hex_color) != 6 or not all(c in '0123456789abcdefABCDEF' for c in hex_color):
+        hex_color = hex_color.lstrip("#")
+        if len(hex_color) != 6 or not all(c in "0123456789abcdefABCDEF" for c in hex_color):
             raise ValueError(f"Invalid hex color: '{hex_color}'. Expected '#RRGGBB'.")
         r = int(hex_color[0:2], 16) / 255
         g = int(hex_color[2:4], 16) / 255
@@ -312,20 +314,15 @@ class Validators:
         for name, v in (("r", r), ("g", g), ("b", b)):
             if not (0.0 <= v <= 1.0):
                 raise ValueError(
-                    f"rgb_to_hex expects components in [0.0, 1.0]; "
-                    f"got {name}={v}. For 0-255 ints, divide by 255 first."
+                    f"rgb_to_hex expects components in [0.0, 1.0]; got {name}={v}. For 0-255 ints, divide by 255 first."
                 )
-        return '#{:02x}{:02x}{:02x}'.format(
-            int(round(r * 255)),
-            int(round(g * 255)),
-            int(round(b * 255)),
-        )
+        return f"#{int(round(r * 255)):02x}{int(round(g * 255)):02x}{int(round(b * 255)):02x}"
 
     @staticmethod
     def to_validation_result(
-        result: Tuple[bool, str],
-        error_code: Optional['ValidationErrorCode'] = None,
-    ) -> 'ValidationResult':
+        result: tuple[bool, str],
+        error_code: Optional["ValidationErrorCode"] = None,
+    ) -> "ValidationResult":
         """Lift a legacy ``(bool, str)`` tuple into a :class:`ValidationResult`.
 
         Useful when a caller using the structured form interacts with one
@@ -350,10 +347,8 @@ class Validators:
 
 # Global utility functions
 
-def validate_disk_space(
-    path: str,
-    required_mb: float = 100.0
-) -> ValidationResult:
+
+def validate_disk_space(path: str, required_mb: float = 100.0) -> ValidationResult:
     """
     Check if there's enough disk space.
 
@@ -378,30 +373,27 @@ def validate_disk_space(
                 is_valid=False,
                 error_code=ValidationErrorCode.INSUFFICIENT_SPACE,
                 error_message=f"Espace insuffisant: {free_mb:.1f} MB disponible, {required_mb:.1f} MB requis",
-                file_info={'free_mb': free_mb, 'required_mb': required_mb}
+                file_info={"free_mb": free_mb, "required_mb": required_mb},
             )
 
         return ValidationResult(
             is_valid=True,
             file_info={
-                'free_mb': free_mb,
-                'total_mb': usage.total / (1024 * 1024),
-                'used_mb': usage.used / (1024 * 1024)
-            }
+                "free_mb": free_mb,
+                "total_mb": usage.total / (1024 * 1024),
+                "used_mb": usage.used / (1024 * 1024),
+            },
         )
 
     except Exception as e:
         return ValidationResult(
             is_valid=False,
             error_code=ValidationErrorCode.PERMISSION_DENIED_READ,
-            error_message=f"Impossible de vérifier l'espace: {e}"
+            error_message=f"Impossible de vérifier l'espace: {e}",
         )
 
 
-def read_file_with_encoding_fallback(
-    file_path: str,
-    encodings: List[str] = None
-) -> Tuple[Optional[str], str, Optional[str]]:
+def read_file_with_encoding_fallback(file_path: str, encodings: list[str] = None) -> tuple[str | None, str, str | None]:
     """
     Read a text file with automatic encoding detection.
 
@@ -413,30 +405,27 @@ def read_file_with_encoding_fallback(
         Tuple of (content, detected_encoding, error_message)
     """
     if encodings is None:
-        encodings = ['utf-8', 'utf-8-sig', 'latin-1', 'cp1252']
+        encodings = ["utf-8", "utf-8-sig", "latin-1", "cp1252"]
 
     path = Path(file_path)
 
     if not path.exists():
-        return None, '', f"Fichier non trouvé: {file_path}"
+        return None, "", f"Fichier non trouvé: {file_path}"
 
     for encoding in encodings:
         try:
-            with open(path, 'r', encoding=encoding) as f:
+            with open(path, encoding=encoding) as f:
                 content = f.read()
             return content, encoding, None
         except UnicodeDecodeError:
             continue
         except Exception as e:
-            return None, '', f"Erreur de lecture: {e}"
+            return None, "", f"Erreur de lecture: {e}"
 
-    return None, '', f"Impossible de décoder avec: {encodings}"
+    return None, "", f"Impossible de décoder avec: {encodings}"
 
 
-def validate_output_path(
-    file_path: str,
-    required_space_mb: float = 50.0
-) -> ValidationResult:
+def validate_output_path(file_path: str, required_space_mb: float = 50.0) -> ValidationResult:
     """
     Validate output path is usable.
 
@@ -458,13 +447,13 @@ def validate_output_path(
             return ValidationResult(
                 is_valid=False,
                 error_code=ValidationErrorCode.PERMISSION_DENIED_WRITE,
-                error_message=f"Impossible de créer le dossier: {parent}"
+                error_message=f"Impossible de créer le dossier: {parent}",
             )
         except Exception as e:
             return ValidationResult(
                 is_valid=False,
                 error_code=ValidationErrorCode.DIRECTORY_NOT_FOUND,
-                error_message=f"Erreur création dossier: {e}"
+                error_message=f"Erreur création dossier: {e}",
             )
 
     # Check write permission
@@ -472,7 +461,7 @@ def validate_output_path(
         return ValidationResult(
             is_valid=False,
             error_code=ValidationErrorCode.PERMISSION_DENIED_WRITE,
-            error_message=f"Permission refusée: {parent}"
+            error_message=f"Permission refusée: {parent}",
         )
 
     # Check disk space
@@ -485,10 +474,7 @@ def validate_output_path(
         return ValidationResult(
             is_valid=False,
             error_code=ValidationErrorCode.PERMISSION_DENIED_WRITE,
-            error_message=f"Impossible d'écraser: {path}"
+            error_message=f"Impossible d'écraser: {path}",
         )
 
-    return ValidationResult(
-        is_valid=True,
-        file_info={'path': str(path), 'parent': str(parent)}
-    )
+    return ValidationResult(is_valid=True, file_info={"path": str(path), "parent": str(parent)})

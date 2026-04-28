@@ -3,43 +3,38 @@ Base page class for PDF Tools Pro.
 All module pages inherit from this.
 """
 
-import customtkinter as ctk
-from typing import Optional, Callable, List, Dict, Any
 from abc import ABC, abstractmethod
+from collections.abc import Callable
+from typing import Any
 
-from ..theme import Theme
-from ..components.file_list import FileListPanel
-from ..components.workflow import WorkflowPanel, WorkflowStep, StepStatus
-from ..components.options_panel import OptionsPanel, OptionDefinition
-from ..components.log_panel import LogPanel
-from ...core.logger import LogLevel
+import customtkinter as ctk
+
 from ...core.config import Config
-from ...utils.threading_utils import WorkerThread, TaskResult
+from ...core.logger import LogLevel
+from ...utils.threading_utils import TaskResult, WorkerThread
+from ..components.file_list import FileListPanel
+from ..components.options_panel import OptionDefinition, OptionsPanel
+from ..components.workflow import WorkflowPanel, WorkflowStep
+from ..theme import Theme
 
 
 class BasePage(ctk.CTkFrame, ABC):
     """Base class for all module pages."""
 
-    def __init__(self, master,
-                 log_callback: Optional[Callable[[LogLevel, str, str], None]] = None,
-                 **kwargs):
+    def __init__(self, master, log_callback: Callable[[LogLevel, str, str], None] | None = None, **kwargs):
         """Initialize base page."""
         self.theme = Theme()
         self.colors = self.theme.colors
         self.config = Config()
 
-        super().__init__(
-            master,
-            fg_color="transparent",
-            **kwargs
-        )
+        super().__init__(master, fg_color="transparent", **kwargs)
 
         self.log_callback = log_callback
         self.title = ""
         self.description = ""
         self.module_name = "Base"
 
-        self._worker: Optional[WorkerThread] = None
+        self._worker: WorkerThread | None = None
         self._is_processing = False
 
         self._create_layout()
@@ -62,12 +57,12 @@ class BasePage(ctk.CTkFrame, ABC):
         pass
 
     @abstractmethod
-    def _get_workflow_steps(self) -> List[WorkflowStep]:
+    def _get_workflow_steps(self) -> list[WorkflowStep]:
         """Get workflow steps for this page. Override in subclass."""
         return []
 
     @abstractmethod
-    def _get_options(self) -> List[OptionDefinition]:
+    def _get_options(self) -> list[OptionDefinition]:
         """Get options for this page. Override in subclass."""
         return []
 
@@ -126,7 +121,7 @@ class BasePage(ctk.CTkFrame, ABC):
             kwargs=kwargs,
             on_progress=self._on_progress,
             on_complete=self._on_complete,
-            on_error=self._on_error
+            on_error=self._on_error,
         )
         self._worker.start()
 
@@ -167,44 +162,34 @@ class BasePage(ctk.CTkFrame, ABC):
 
     def create_file_list_panel(self, parent) -> FileListPanel:
         """Create a file list panel."""
-        return FileListPanel(
-            parent,
-            on_files_changed=self._on_files_changed
-        )
+        return FileListPanel(parent, on_files_changed=self._on_files_changed)
 
-    def _on_files_changed(self, files: List[str]):
+    def _on_files_changed(self, files: list[str]):
         """Handle files changed."""
         # Override in subclass
         pass
 
-    def create_workflow_panel(self, parent, steps: List[WorkflowStep]) -> WorkflowPanel:
+    def create_workflow_panel(self, parent, steps: list[WorkflowStep]) -> WorkflowPanel:
         """Create a workflow panel."""
-        return WorkflowPanel(
-            parent,
-            steps=steps,
-            on_step_toggle=self._on_step_toggle
-        )
+        return WorkflowPanel(parent, steps=steps, on_step_toggle=self._on_step_toggle)
 
     def _on_step_toggle(self, step_id: str, enabled: bool):
         """Handle step toggle."""
         # Override in subclass
         pass
 
-    def create_options_panel(self, parent, options: List[OptionDefinition]) -> OptionsPanel:
+    def create_options_panel(self, parent, options: list[OptionDefinition]) -> OptionsPanel:
         """Create an options panel."""
-        return OptionsPanel(
-            parent,
-            options=options,
-            on_change=self._on_option_change
-        )
+        return OptionsPanel(parent, options=options, on_change=self._on_option_change)
 
     def _on_option_change(self, option_id: str, value: Any):
         """Handle option change."""
         # Override in subclass
         pass
 
-    def create_action_button(self, parent, text: str, command: Callable,
-                              style: str = "primary", **kwargs) -> ctk.CTkButton:
+    def create_action_button(
+        self, parent, text: str, command: Callable, style: str = "primary", **kwargs
+    ) -> ctk.CTkButton:
         """Create a styled action button."""
         btn_styles = self.theme.get_widget_styles()
         style_config = btn_styles.get(f"button_{style}", btn_styles["button_primary"])
@@ -217,6 +202,6 @@ class BasePage(ctk.CTkFrame, ABC):
             corner_radius=8,
             font=("Segoe UI", 13, "bold"),
             **style_config,
-            **kwargs
+            **kwargs,
         )
         return btn
