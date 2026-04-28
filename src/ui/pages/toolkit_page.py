@@ -238,10 +238,11 @@ class ToolkitPage(BasePage):
 
         self.run_btn = ctk.CTkButton(
             action_frame,
-            text="Executer",
+            text="Exécuter",
             height=48,
             fg_color=self.colors.primary,
             hover_color=self.colors.primary_hover,
+            text_color=self.colors.text_on_accent,
             font=("Segoe UI", 14, "bold"),
             state="disabled",
             command=self._run_operation,
@@ -1264,6 +1265,7 @@ class ToolkitPage(BasePage):
             height=32,
             fg_color=self.colors.primary,
             hover_color=self.colors.primary_hover,
+            text_color=self.colors.text_on_accent,
             font=("Segoe UI", 11),
             command=self._add_images,
         ).pack(side="left", padx=(0, 6))

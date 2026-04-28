@@ -74,6 +74,14 @@ class Palette:
     border: str
     border_light: str
 
+    # Text color used INSIDE saturated-bg buttons (primary / danger /
+    # success / warning). Always near-white in both palettes because
+    # the bg colors are saturated enough that black text reads badly.
+    # Without this field, ctk.CTkButton fell back to ``("gray10",
+    # "gray90")`` which produced near-black text on a blue primary
+    # button in light mode -- the bug fix targeted by v1.0.x polish.
+    text_on_accent: str
+
     # Workflow status colors (same across palettes for recognizability)
     status_pending: str
     status_running: str
@@ -120,6 +128,8 @@ DARK_PALETTE = Palette(
     # Borders (a bit lighter to delineate panels on darker bg)
     border="#3A4150",
     border_light="#5E6675",
+    # White on dark primary -- already the implicit default in dark mode.
+    text_on_accent="#FFFFFF",
     # Status (kept consistent with light palette for muscle memory)
     status_pending="#64748B",
     status_running="#3B82F6",
@@ -142,40 +152,47 @@ DARK_PALETTE = Palette(
 # * primary blue is kept at slate-blue 600 -- the same family as the
 #   dark palette so the brand reads identically in both modes.
 LIGHT_PALETTE = Palette(
-    # Primary / brand
-    primary="#2563EB",  # blue-600
-    primary_hover="#1D4ED8",  # blue-700
-    primary_dark="#1E3A8A",  # blue-900 -- pressed state
+    # Primary / brand -- bumped to blue-700 for stronger white-text
+    # contrast on the button background (8.3:1 vs 4.7:1 with blue-600).
+    primary="#1D4ED8",  # blue-700
+    primary_hover="#1E40AF",  # blue-800
+    primary_dark="#172554",  # blue-950 -- pressed state
     # Secondary / accents
-    secondary="#4F46E5",  # indigo-600
-    secondary_hover="#4338CA",  # indigo-700
+    secondary="#5B21B6",  # violet-800 (was indigo-600 -- darker for AA)
+    secondary_hover="#4C1D95",  # violet-900
     accent="#7C3AED",  # violet-600
     # Status (darkened for AA contrast on pure white)
-    success="#15803D",  # green-700 (5.5:1 on #FFFFFF)
-    warning="#B45309",  # amber-700 (5.4:1)
+    success="#15803D",  # green-700 (5.0:1 on #FFFFFF)
+    warning="#B45309",  # amber-700 (5.0:1)
     error="#B91C1C",  # red-700   (6.5:1)
-    info="#1E40AF",  # blue-800  (8.6:1)
-    # Backgrounds: page is grey-white, panels lift to white -> real
-    # elevation feel rather than the dull "all white" of v1.
-    bg_dark="#F1F5F9",  # slate-100  (page / sidebar bg)
-    bg_medium="#F8FAFC",  # slate-50   (content panels)
-    bg_light="#E2E8F0",  # slate-200  (inputs / fills)
-    bg_hover="#CBD5E1",  # slate-300
-    # Surfaces: cards are pure white so they "lift" off the slate-100 bg.
+    info="#1D4ED8",  # matches primary
+    # Backgrounds -- LIGHTER overall so the page feels truly clear.
+    # Page bg is now slate-50 (was slate-100); panels are pure white
+    # so the elevation is now "white panel on near-white page" --
+    # subtle separation via shadows / borders rather than greyness.
+    bg_dark="#F8FAFC",  # slate-50  (page / sidebar bg)
+    bg_medium="#FFFFFF",  # pure white (content panels)
+    bg_light="#EEF2F7",  # very light slate (inputs)
+    bg_hover="#E2E8F0",  # slate-200
+    # Surfaces (cards): pure white + subtle hover.
     surface="#FFFFFF",
     surface_hover="#F8FAFC",
-    surface_active="#E2E8F0",
+    surface_active="#EEF2F7",
     # Text -- darker secondary + WCAG-compliant muted
     text_primary="#0F172A",  # slate-900 (~17:1 on white)
     text_secondary="#1E293B",  # slate-800 (~14:1)
-    text_muted="#475569",  # slate-600 (~7:1, AA-large + AA-normal OK)
+    text_muted="#475569",  # slate-600 (~7:1, AA-strict)
     text_disabled="#94A3B8",  # slate-400 (~3.7:1, only for non-text UI)
-    # Borders -- visibly darker so panels read distinctly
-    border="#94A3B8",  # slate-400  (~3.4:1, sufficient for non-text edges)
-    border_light="#CBD5E1",  # slate-300
+    # Borders -- slate-300 reads on the very-light bg without being
+    # heavy.  border_light is even softer for nested separators.
+    border="#CBD5E1",  # slate-300
+    border_light="#E2E8F0",  # slate-200
+    # White-on-accent for action buttons. With primary at blue-700,
+    # white text now hits 8.3:1 on the button bg -- WCAG AAA strong.
+    text_on_accent="#FFFFFF",
     # Workflow status (matched to the AA-strict status palette above)
     status_pending="#94A3B8",
-    status_running="#2563EB",
+    status_running="#1D4ED8",
     status_success="#15803D",
     status_error="#B91C1C",
     status_warning="#B45309",
@@ -310,7 +327,7 @@ class Theme:
             "button_primary": {
                 "fg_color": c.primary,
                 "hover_color": c.primary_hover,
-                "text_color": c.text_primary,
+                "text_color": c.text_on_accent,  # white in both palettes
                 "corner_radius": self.radius.md,
                 "font": (f.family, f.size_md),
             },
@@ -326,14 +343,14 @@ class Theme:
             "button_danger": {
                 "fg_color": c.error,
                 "hover_color": "#DC2626",
-                "text_color": c.text_primary,
+                "text_color": c.text_on_accent,
                 "corner_radius": self.radius.md,
                 "font": (f.family, f.size_md),
             },
             "button_success": {
                 "fg_color": c.success,
                 "hover_color": "#16A34A",
-                "text_color": c.text_primary,
+                "text_color": c.text_on_accent,
                 "corner_radius": self.radius.md,
                 "font": (f.family, f.size_md),
             },

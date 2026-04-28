@@ -262,6 +262,7 @@ class RenamerPage(BasePage):
             height=48,
             fg_color=self.colors.primary,
             hover_color=self.colors.primary_hover,
+            text_color=self.colors.text_on_accent,
             font=("Segoe UI", 14, "bold"),
             state="disabled",
             command=self._run_renaming,

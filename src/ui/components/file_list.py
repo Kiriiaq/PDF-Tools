@@ -61,6 +61,7 @@ class FileListPanel(ctk.CTkFrame):
             height=32,
             fg_color=self.colors.primary,
             hover_color=self.colors.primary_hover,
+            text_color=self.colors.text_on_accent,
             font=("Segoe UI", 12),
             command=self._add_files,
         )
