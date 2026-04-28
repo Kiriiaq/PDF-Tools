@@ -3,21 +3,57 @@ Toolkit page for PDF Tools Pro.
 Comprehensive PDF operations interface.
 """
 
-import customtkinter as ctk
-from typing import Optional, List, Callable
-import os
-from pathlib import Path
+from __future__ import annotations
 
-from .base_page import BasePage
-from ..theme import Theme
-from ..components.file_list import FileListPanel
-from ..components.workflow import WorkflowStep, StepStatus
-from ..components.options_panel import OptionDefinition
-from ..components.tooltip import ToolTip
-from ..components.page_reorder import PageReorderPanel
+import os
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable, List, Optional
+
+import customtkinter as ctk
+
 from ...core.logger import LogLevel
-from ...modules.toolkit import PDFToolkit, OperationType
 from ...core.pdf_engine import CompressionLevel, ImageFormat
+from ...modules.toolkit import OperationResult, OperationType, PDFToolkit
+from ..components.file_list import FileListPanel
+from ..components.options_panel import OptionDefinition
+from ..components.page_reorder import PageReorderPanel
+from ..components.tooltip import ToolTip
+from ..components.workflow import StepStatus, WorkflowStep
+from ..theme import Theme
+from .base_page import BasePage
+
+
+# ---------------------------------------------------------------------------
+# Dispatch context
+# ---------------------------------------------------------------------------
+@dataclass(frozen=True)
+class _OpContext:
+    """State passed to a per-operation handler.
+
+    The worker thread builds one ``_OpContext`` per file (per-file ops) or
+    once for the whole batch (batch ops).  Tk variables MUST already be
+    snapshotted on the UI thread by ``_run_operation`` -- handlers may not
+    touch the Tk world.
+    """
+
+    file_path: str
+    base_name: str
+    output_dir: str
+    file_index: int
+    reorder_snapshot: Optional[List[int]] = None
+
+
+# Operations that consume the entire batch as a single call (no per-file loop).
+_BATCH_OPS = frozenset({
+    OperationType.MERGE,
+    OperationType.WEB_TO_PDF,
+    OperationType.IMAGES_TO_PDF,
+})
+
+# REORDER applies to the FIRST file only because the reorder widget is loaded
+# from that file.  Subsequent files in the batch are skipped with a warning.
+_FIRST_FILE_ONLY_OPS = frozenset({OperationType.REORDER})
 
 
 class ToolkitPage(BasePage):
@@ -38,8 +74,8 @@ class ToolkitPage(BasePage):
 
         super().__init__(master, **kwargs)
         self.module_name = "Toolkit"
-        self.title = "Boite a outils PDF"
-        self.description = "Operations PDF avancees"
+        self.title = "Boîte à outils PDF"
+        self.description = "Opérations PDF avancées"
 
     def _create_widgets(self):
         """Create toolkit page widgets."""
@@ -71,7 +107,7 @@ class ToolkitPage(BasePage):
 
         title = ctk.CTkLabel(
             header,
-            text="Operations",
+            text="Opérations",
             font=("Segoe UI", 14, "bold"),
             text_color=self.colors.text_primary
         )
@@ -82,13 +118,13 @@ class ToolkitPage(BasePage):
             "Organiser": [
                 ("merge", "Fusionner", "Combiner plusieurs PDFs en un seul"),
                 ("split", "Diviser", "Separer un PDF en plusieurs fichiers"),
-                ("reorder", "Reorganiser", "Modifier l'ordre des pages"),
+                ("reorder", "Réorganiser", "Modifier l'ordre des pages"),
                 ("extract_pages", "Extraire pages", "Extraire des pages specifiques"),
                 ("remove_pages", "Supprimer pages", "Retirer des pages"),
                 ("rotate", "Rotation", "Pivoter des pages"),
             ],
             "Optimiser": [
-                ("compress", "Compresser", "Reduire la taille du fichier"),
+                ("compress", "Compresser", "Réduire la taille du fichier"),
                 ("repair", "Reparer", "Tenter de reparer un PDF corrompu"),
                 ("pdf_info", "Info PDF", "Analyser le contenu du PDF"),
             ],
@@ -109,7 +145,7 @@ class ToolkitPage(BasePage):
                 ("protect", "Proteger", "Ajouter un mot de passe"),
                 ("unlock", "Deverrouiller", "Retirer la protection"),
                 ("watermark", "Filigrane", "Ajouter un filigrane"),
-                ("metadata", "Metadonnees", "Modifier les informations"),
+                ("metadata", "Métadonnées", "Modifier les informations"),
             ]
         }
 
@@ -169,7 +205,7 @@ class ToolkitPage(BasePage):
 
         self.op_title = ctk.CTkLabel(
             self.op_info_frame,
-            text="Selectionnez une operation",
+            text="Sélectionne une opération",
             font=("Segoe UI", 16, "bold"),
             text_color=self.colors.text_primary
         )
@@ -177,7 +213,7 @@ class ToolkitPage(BasePage):
 
         self.op_desc = ctk.CTkLabel(
             self.op_info_frame,
-            text="Choisissez une operation dans la grille",
+            text="Choisis une opération dans la grille",
             font=("Segoe UI", 11),
             text_color=self.colors.text_muted,
             wraplength=350
@@ -275,7 +311,7 @@ class ToolkitPage(BasePage):
             border_color=self.colors.border,
             text_color=self.colors.text_primary,
             font=("Segoe UI", 11),
-            placeholder_text="Selectionnez ou saisissez un chemin..."
+            placeholder_text="Sélectionne ou saisis un chemin..."
         )
         self.output_entry.pack(side="left", fill="x", expand=True, padx=(0, 8))
 
@@ -363,26 +399,26 @@ class ToolkitPage(BasePage):
         else:
             self.run_btn.configure(state="disabled")
 
-        self.log_info(f"Operation selectionnee: {op_info['title']}")
+        self.log_info(f"Opération sélectionnée : {op_info['title']}")
 
     def _get_operation_info(self, op_id: str) -> dict:
         """Get operation info."""
         info = {
             "merge": {"title": "Fusionner PDFs", "desc": "Combinez plusieurs fichiers PDF en un seul document. L'ordre est preserve."},
             "split": {"title": "Diviser PDF", "desc": "Separez un PDF en plusieurs fichiers selon le nombre de pages."},
-            "compress": {"title": "Compresser PDF", "desc": "Reduisez la taille du fichier en optimisant les images et la structure."},
+            "compress": {"title": "Compresser PDF", "desc": "Réduis la taille du fichier en optimisant les images et la structure."},
             "extract_pages": {"title": "Extraire pages", "desc": "Extrayez des pages specifiques pour creer un nouveau document."},
             "extract_images": {"title": "Extraire images", "desc": "Sauvegardez toutes les images contenues dans le PDF."},
             "extract_text": {"title": "Extraire texte", "desc": "Extrayez tout le contenu textuel vers un fichier."},
             "rotate": {"title": "Rotation pages", "desc": "Pivotez les pages de 90, 180 ou 270 degres."},
             "protect": {"title": "Proteger PDF", "desc": "Ajoutez un mot de passe pour securiser le document."},
-            "unlock": {"title": "Deverrouiller PDF", "desc": "Retirez la protection par mot de passe (si vous connaissez le mot de passe)."},
+            "unlock": {"title": "Déverrouiller PDF", "desc": "Retire la protection par mot de passe (si tu connais le mot de passe)."},
             "watermark": {"title": "Filigrane", "desc": "Ajoutez un texte ou une image en filigrane sur toutes les pages."},
-            "metadata": {"title": "Metadonnees", "desc": "Modifiez le titre, l'auteur, le sujet et les mots-cles."},
+            "metadata": {"title": "Métadonnées", "desc": "Modifie le titre, l'auteur, le sujet et les mots-clés."},
             "repair": {"title": "Reparer PDF", "desc": "Tentez de reparer un fichier PDF corrompu."},
             "pdf_to_images": {"title": "PDF vers images", "desc": "Convertissez chaque page en image PNG ou JPEG."},
             "images_to_pdf": {"title": "Images vers PDF", "desc": "Creez un PDF a partir d'une collection d'images."},
-            "reorder": {"title": "Reorganiser", "desc": "Modifiez l'ordre des pages dans le document."},
+            "reorder": {"title": "Réorganiser", "desc": "Modifie l'ordre des pages dans le document."},
             "remove_pages": {"title": "Supprimer pages", "desc": "Retirez des pages specifiques du document."},
             "pdf_to_word": {"title": "PDF vers Word", "desc": "Convertissez le PDF en document Word editable."},
             "pdf_to_pptx": {"title": "PDF vers PowerPoint", "desc": "Convertissez chaque page en diapositive PowerPoint."},
@@ -772,11 +808,11 @@ class ToolkitPage(BasePage):
             try:
                 count = self.reorder_widget.load_pdf(files[0])
                 if count:
-                    self.log_info(f"Reorganisation: {count} page(s) chargee(s) depuis {Path(files[0]).name}")
+                    self.log_info(f"Réorganisation : {count} page(s) chargée(s) depuis {Path(files[0]).name}")
             except Exception as exc:
                 self.log_error(f"Impossible de charger les pages: {exc}")
 
-        self.log_info(f"{len(files)} fichier(s) selectionne(s)")
+        self.log_info(f"{len(files)} fichier(s) sélectionné(s)")
 
     def _run_operation(self):
         """Run the selected operation."""
@@ -786,7 +822,7 @@ class ToolkitPage(BasePage):
         # Per-operation input check
         if self.current_operation == OperationType.IMAGES_TO_PDF:
             if not self.image_files:
-                self.log_warning("Aucune image selectionnee")
+                self.log_warning("Aucune image sélectionnée")
                 return
         elif not self.files:
             return
@@ -814,214 +850,286 @@ class ToolkitPage(BasePage):
 
     def _execute_operation(self, output_dir: str,
                            reorder_snapshot: Optional[List[int]] = None,
-                           progress_callback=None,
-                           is_cancelled=None):
-        """Execute the operation in background thread.
+                           progress_callback: Optional[Callable[[float, str], None]] = None,
+                           is_cancelled: Optional[Callable[[], bool]] = None
+                           ) -> List[OperationResult]:
+        """Execute the selected operation in a worker thread.
+
+        Top-level orchestrator: dispatches to a batch handler (single call
+        for the whole batch) or iterates the per-file handlers from
+        :attr:`_PER_FILE_HANDLERS`.
 
         Args:
             output_dir: destination directory for generated files.
             reorder_snapshot: for REORDER, the user-chosen page order captured
                 on the UI thread before this worker started. ``None`` for every
                 other operation.
+            progress_callback: receives ``(percent, message)`` updates.
+            is_cancelled: called regularly to support user cancellation.
         """
-        from pathlib import Path
-        import os
-
         os.makedirs(output_dir, exist_ok=True)
-        results = []
+        op = self.current_operation
+        if op is None:
+            return []
 
-        # IMAGES_TO_PDF is a single operation whose input is ``self.image_files``.
-        # Handle it up-front so we don't iterate over ``self.files`` (which may
-        # legitimately be empty for this op).
-        if self.current_operation == OperationType.IMAGES_TO_PDF:
-            if progress_callback:
-                progress_callback(10.0, "Creation du PDF a partir des images...")
-            output_path = os.path.join(output_dir, "images.pdf")
-            try:
+        if op in _BATCH_OPS:
+            return self._execute_batch_op(op, output_dir, progress_callback)
+
+        return self._execute_per_file_loop(
+            op, output_dir, reorder_snapshot, progress_callback, is_cancelled,
+        )
+
+    # -- Batch entry -----------------------------------------------------
+    def _execute_batch_op(self, op: OperationType, output_dir: str,
+                           progress_callback: Optional[Callable[[float, str], None]],
+                           ) -> List[OperationResult]:
+        """Single-call ops: IMAGES_TO_PDF, MERGE, WEB_TO_PDF."""
+        if progress_callback:
+            progress_callback(10.0, "Demarrage...")
+        try:
+            if op is OperationType.IMAGES_TO_PDF:
+                output_path = os.path.join(output_dir, "images.pdf")
                 result = self.toolkit.images_to_pdf(list(self.image_files), output_path)
-                results.append(result)
-            except Exception as exc:
-                self.log_error(f"Erreur images->PDF: {exc}")
-            if progress_callback:
-                progress_callback(100.0, "Termine")
-            return results
+            elif op is OperationType.MERGE:
+                output_path = os.path.join(output_dir, "merged.pdf")
+                result = self.toolkit.merge_pdfs(self.files, output_path)
+            elif op is OperationType.WEB_TO_PDF:
+                url = self.web_url.get() if hasattr(self, "web_url") else ""
+                output_path = os.path.join(output_dir, "webpage.pdf")
+                result = self.toolkit.web_to_pdf(url, output_path)
+            else:
+                return []
+        except Exception as exc:
+            self.log_error(f"Erreur lors de l'opération: {exc}")
+            return []
 
+        if progress_callback:
+            progress_callback(100.0, "Terminé")
+        return [result]
+
+    # -- Per-file loop ---------------------------------------------------
+    def _execute_per_file_loop(
+        self, op: OperationType, output_dir: str,
+        reorder_snapshot: Optional[List[int]],
+        progress_callback: Optional[Callable[[float, str], None]],
+        is_cancelled: Optional[Callable[[], bool]],
+    ) -> List[OperationResult]:
+        """Iterate files, dispatching each one to the registered handler."""
+        handler = self._per_file_handlers().get(op)
+        if handler is None:
+            return []
+
+        results: List[OperationResult] = []
         total = len(self.files)
-
         for i, file_path in enumerate(self.files):
             if is_cancelled and is_cancelled():
                 break
-
             if progress_callback:
-                progress_callback(
-                    (i + 1) / total * 100,
-                    f"Traitement de {Path(file_path).name}"
-                )
+                progress_callback((i + 1) / total * 100,
+                                   f"Traitement de {Path(file_path).name}")
 
-            base_name = Path(file_path).stem
-
+            ctx = _OpContext(
+                file_path=file_path,
+                base_name=Path(file_path).stem,
+                output_dir=output_dir,
+                file_index=i,
+                reorder_snapshot=reorder_snapshot,
+            )
             try:
-                if self.current_operation == OperationType.COMPRESS:
-                    level_map = {"Faible": CompressionLevel.LOW,
-                                 "Moyen": CompressionLevel.MEDIUM,
-                                 "Fort": CompressionLevel.HIGH}
-                    level = level_map.get(self.compress_level.get(), CompressionLevel.MEDIUM)
-                    output_path = os.path.join(output_dir, f"{base_name}_compressed.pdf")
-                    result = self.toolkit.compress_pdf(
-                        file_path, output_path,
-                        level=level,
-                        image_quality=self.image_quality.get()
-                    )
+                result = handler(ctx)
+            except Exception as exc:
+                self.log_error(f"Erreur sur {ctx.base_name}: {exc}")
+                continue
 
-                elif self.current_operation == OperationType.MERGE:
-                    output_path = os.path.join(output_dir, "merged.pdf")
-                    result = self.toolkit.merge_pdfs(self.files, output_path)
-                    results.append(result)
-                    break  # Merge is a single operation
-
-                elif self.current_operation == OperationType.SPLIT:
-                    result = self.toolkit.split_pdf(
-                        file_path, output_dir,
-                        pages_per_file=self.pages_per_file.get()
-                    )
-
-                elif self.current_operation == OperationType.PDF_TO_IMAGES:
-                    fmt = ImageFormat.PNG if self.image_format.get() == "PNG" else ImageFormat.JPEG
-                    result = self.toolkit.pdf_to_images(
-                        file_path, output_dir,
-                        format=fmt,
-                        dpi=self.dpi.get()
-                    )
-
-                elif self.current_operation == OperationType.EXTRACT_TEXT:
-                    output_path = os.path.join(output_dir, f"{base_name}.txt")
-                    result = self.toolkit.extract_text(file_path, output_path)
-
-                elif self.current_operation == OperationType.EXTRACT_IMAGES:
-                    result = self.toolkit.extract_images(file_path, output_dir)
-
-                elif self.current_operation == OperationType.REPAIR:
-                    output_path = os.path.join(output_dir, f"{base_name}_repaired.pdf")
-                    result = self.toolkit.repair_pdf(file_path, output_path)
-
-                elif self.current_operation == OperationType.PROTECT:
-                    output_path = os.path.join(output_dir, f"{base_name}_protected.pdf")
-                    result = self.toolkit.protect_pdf(
-                        file_path, output_path,
-                        user_password=self.user_password.get(),
-                        owner_password=self.owner_password.get()
-                    )
-
-                elif self.current_operation == OperationType.UNLOCK:
-                    output_path = os.path.join(output_dir, f"{base_name}_unlocked.pdf")
-                    result = self.toolkit.unlock_pdf(
-                        file_path, output_path,
-                        password=self.current_password.get()
-                    )
-
-                elif self.current_operation == OperationType.WATERMARK:
-                    output_path = os.path.join(output_dir, f"{base_name}_watermarked.pdf")
-                    result = self.toolkit.add_watermark(
-                        file_path, output_path,
-                        text=self.watermark_text.get(),
-                        opacity=self.watermark_opacity.get()
-                    )
-
-                elif self.current_operation == OperationType.ROTATE:
-                    pages = self._parse_pages(self.rotate_pages.get())
-                    output_path = os.path.join(output_dir, f"{base_name}_rotated.pdf")
-                    result = self.toolkit.rotate_pages(
-                        file_path, output_path,
-                        pages=pages,
-                        rotation=int(self.rotation.get())
-                    )
-
-                elif self.current_operation == OperationType.PDF_TO_WORD:
-                    output_path = os.path.join(output_dir, f"{base_name}.docx")
-                    result = self.toolkit.pdf_to_word(file_path, output_path)
-
-                elif self.current_operation == OperationType.PDF_TO_PPTX:
-                    output_path = os.path.join(output_dir, f"{base_name}.pptx")
-                    result = self.toolkit.pdf_to_pptx(file_path, output_path)
-
-                elif self.current_operation == OperationType.EXCEL_TO_PDF:
-                    output_path = os.path.join(output_dir, f"{base_name}.pdf")
-                    result = self.toolkit.excel_to_pdf(file_path, output_path)
-
-                elif self.current_operation == OperationType.WEB_TO_PDF:
-                    url = self.web_url.get() if hasattr(self, 'web_url') else file_path
-                    output_path = os.path.join(output_dir, "webpage.pdf")
-                    result = self.toolkit.web_to_pdf(url, output_path)
-                    results.append(result)
-                    break  # Single URL operation
-
-                elif self.current_operation == OperationType.EXTRACT_FORM_FIELDS:
-                    fmt = self.form_export_format.get() if hasattr(self, 'form_export_format') else "json"
-                    output_path = os.path.join(output_dir, f"{base_name}_forms.{fmt}")
-                    result = self.toolkit.extract_form_fields(file_path, output_path, fmt)
-
-                elif self.current_operation == OperationType.PDF_INFO:
-                    fmt = self.info_export_format.get() if hasattr(self, 'info_export_format') else "json"
-                    output_path = os.path.join(output_dir, f"{base_name}_info.{fmt}")
-                    result = self.toolkit.export_pdf_info(file_path, output_path, fmt)
-
-                elif self.current_operation == OperationType.EXTRACT_PAGES:
-                    pages = self._parse_pages(self.selected_pages.get())
-                    if not pages:
-                        self.log_warning(f"Aucune page valide pour {base_name}")
-                        continue
-                    output_path = os.path.join(output_dir, f"{base_name}_extracted.pdf")
-                    result = self.toolkit.extract_pages(file_path, output_path, pages)
-
-                elif self.current_operation == OperationType.REMOVE_PAGES:
-                    pages = self._parse_pages(self.selected_pages.get())
-                    if not pages:
-                        self.log_warning(f"Aucune page valide pour {base_name}")
-                        continue
-                    output_path = os.path.join(output_dir, f"{base_name}_cleaned.pdf")
-                    result = self.toolkit.remove_pages(file_path, output_path, pages)
-
-                elif self.current_operation == OperationType.METADATA:
-                    metadata = {
-                        key: var.get()
-                        for key, var in (getattr(self, "metadata_vars", {}) or {}).items()
-                        if var.get().strip()
-                    }
-                    if not metadata:
-                        self.log_warning("Aucune metadonnee a modifier")
-                        continue
-                    output_path = os.path.join(output_dir, f"{base_name}_metadata.pdf")
-                    result = self.toolkit.set_metadata(file_path, output_path, metadata)
-
-                elif self.current_operation == OperationType.REORDER:
-                    # The reorder widget's order was snapshot-captured on the
-                    # UI thread and passed in via ``reorder_snapshot``. It
-                    # applies to the FIRST file only (the widget is loaded
-                    # from that file). Subsequent files are skipped with a
-                    # warning because the widget wasn't synced to them.
-                    if i > 0:
-                        self.log_warning(
-                            f"Reorganisation ignoree pour {base_name}: "
-                            "le widget est charge avec le premier fichier uniquement."
-                        )
-                        continue
-                    if not reorder_snapshot:
-                        self.log_error("Aucun ordre de pages defini")
-                        continue
-                    output_path = os.path.join(output_dir, f"{base_name}_reordered.pdf")
-                    result = self.toolkit.reorder_pages(
-                        file_path, output_path, list(reorder_snapshot)
-                    )
-
-                else:
-                    continue
-
+            if result is not None:
                 results.append(result)
-
-            except Exception as e:
-                self.log_error(f"Erreur sur {base_name}: {str(e)}")
+            if op in _FIRST_FILE_ONLY_OPS:
+                break
 
         return results
+
+    # -- Dispatch table --------------------------------------------------
+    def _per_file_handlers(self) -> dict[OperationType, Callable[[_OpContext], Optional[OperationResult]]]:
+        """Map of per-file operations to their handler methods.
+
+        Built lazily once per page instance (cheap dict literal).
+        """
+        return {
+            OperationType.COMPRESS:            self._handle_compress,
+            OperationType.SPLIT:               self._handle_split,
+            OperationType.PDF_TO_IMAGES:       self._handle_pdf_to_images,
+            OperationType.EXTRACT_TEXT:        self._handle_extract_text,
+            OperationType.EXTRACT_IMAGES:      self._handle_extract_images,
+            OperationType.REPAIR:              self._handle_repair,
+            OperationType.PROTECT:             self._handle_protect,
+            OperationType.UNLOCK:              self._handle_unlock,
+            OperationType.WATERMARK:           self._handle_watermark,
+            OperationType.ROTATE:              self._handle_rotate,
+            OperationType.PDF_TO_WORD:         self._handle_pdf_to_word,
+            OperationType.PDF_TO_PPTX:         self._handle_pdf_to_pptx,
+            OperationType.EXCEL_TO_PDF:        self._handle_excel_to_pdf,
+            OperationType.EXTRACT_FORM_FIELDS: self._handle_extract_form_fields,
+            OperationType.PDF_INFO:            self._handle_pdf_info,
+            OperationType.EXTRACT_PAGES:       self._handle_extract_pages,
+            OperationType.REMOVE_PAGES:        self._handle_remove_pages,
+            OperationType.METADATA:            self._handle_metadata,
+            OperationType.REORDER:             self._handle_reorder,
+        }
+
+    # -- Per-file handlers (one each) -----------------------------------
+    def _handle_compress(self, ctx: _OpContext) -> OperationResult:
+        level_map = {"Faible": CompressionLevel.LOW,
+                     "Moyen": CompressionLevel.MEDIUM,
+                     "Fort": CompressionLevel.HIGH}
+        level = level_map.get(self.compress_level.get(), CompressionLevel.MEDIUM)
+        output_path = os.path.join(ctx.output_dir, f"{ctx.base_name}_compressed.pdf")
+        return self.toolkit.compress_pdf(
+            ctx.file_path, output_path,
+            level=level, image_quality=self.image_quality.get(),
+        )
+
+    def _handle_split(self, ctx: _OpContext) -> OperationResult:
+        return self.toolkit.split_pdf(
+            ctx.file_path, ctx.output_dir,
+            pages_per_file=self.pages_per_file.get(),
+        )
+
+    def _handle_pdf_to_images(self, ctx: _OpContext) -> OperationResult:
+        fmt = ImageFormat.PNG if self.image_format.get() == "PNG" else ImageFormat.JPEG
+        return self.toolkit.pdf_to_images(
+            ctx.file_path, ctx.output_dir,
+            format=fmt, dpi=self.dpi.get(),
+        )
+
+    def _handle_extract_text(self, ctx: _OpContext) -> OperationResult:
+        return self.toolkit.extract_text(
+            ctx.file_path, os.path.join(ctx.output_dir, f"{ctx.base_name}.txt"),
+        )
+
+    def _handle_extract_images(self, ctx: _OpContext) -> OperationResult:
+        return self.toolkit.extract_images(ctx.file_path, ctx.output_dir)
+
+    def _handle_repair(self, ctx: _OpContext) -> OperationResult:
+        return self.toolkit.repair_pdf(
+            ctx.file_path, os.path.join(ctx.output_dir, f"{ctx.base_name}_repaired.pdf"),
+        )
+
+    def _handle_protect(self, ctx: _OpContext) -> OperationResult:
+        return self.toolkit.protect_pdf(
+            ctx.file_path,
+            os.path.join(ctx.output_dir, f"{ctx.base_name}_protected.pdf"),
+            user_password=self.user_password.get(),
+            owner_password=self.owner_password.get(),
+        )
+
+    def _handle_unlock(self, ctx: _OpContext) -> OperationResult:
+        return self.toolkit.unlock_pdf(
+            ctx.file_path,
+            os.path.join(ctx.output_dir, f"{ctx.base_name}_unlocked.pdf"),
+            password=self.current_password.get(),
+        )
+
+    def _handle_watermark(self, ctx: _OpContext) -> OperationResult:
+        return self.toolkit.add_watermark(
+            ctx.file_path,
+            os.path.join(ctx.output_dir, f"{ctx.base_name}_watermarked.pdf"),
+            text=self.watermark_text.get(),
+            opacity=self.watermark_opacity.get(),
+        )
+
+    def _handle_rotate(self, ctx: _OpContext) -> OperationResult:
+        pages = self._parse_pages(self.rotate_pages.get())
+        return self.toolkit.rotate_pages(
+            ctx.file_path,
+            os.path.join(ctx.output_dir, f"{ctx.base_name}_rotated.pdf"),
+            pages=pages, rotation=int(self.rotation.get()),
+        )
+
+    def _handle_pdf_to_word(self, ctx: _OpContext) -> OperationResult:
+        return self.toolkit.pdf_to_word(
+            ctx.file_path, os.path.join(ctx.output_dir, f"{ctx.base_name}.docx"),
+        )
+
+    def _handle_pdf_to_pptx(self, ctx: _OpContext) -> OperationResult:
+        return self.toolkit.pdf_to_pptx(
+            ctx.file_path, os.path.join(ctx.output_dir, f"{ctx.base_name}.pptx"),
+        )
+
+    def _handle_excel_to_pdf(self, ctx: _OpContext) -> OperationResult:
+        return self.toolkit.excel_to_pdf(
+            ctx.file_path, os.path.join(ctx.output_dir, f"{ctx.base_name}.pdf"),
+        )
+
+    def _handle_extract_form_fields(self, ctx: _OpContext) -> OperationResult:
+        fmt = self.form_export_format.get() if hasattr(self, "form_export_format") else "json"
+        return self.toolkit.extract_form_fields(
+            ctx.file_path,
+            os.path.join(ctx.output_dir, f"{ctx.base_name}_forms.{fmt}"),
+            fmt,
+        )
+
+    def _handle_pdf_info(self, ctx: _OpContext) -> OperationResult:
+        fmt = self.info_export_format.get() if hasattr(self, "info_export_format") else "json"
+        return self.toolkit.export_pdf_info(
+            ctx.file_path,
+            os.path.join(ctx.output_dir, f"{ctx.base_name}_info.{fmt}"),
+            fmt,
+        )
+
+    def _handle_extract_pages(self, ctx: _OpContext) -> Optional[OperationResult]:
+        pages = self._parse_pages(self.selected_pages.get())
+        if not pages:
+            self.log_warning(f"Aucune page valide pour {ctx.base_name}")
+            return None
+        return self.toolkit.extract_pages(
+            ctx.file_path,
+            os.path.join(ctx.output_dir, f"{ctx.base_name}_extracted.pdf"),
+            pages,
+        )
+
+    def _handle_remove_pages(self, ctx: _OpContext) -> Optional[OperationResult]:
+        pages = self._parse_pages(self.selected_pages.get())
+        if not pages:
+            self.log_warning(f"Aucune page valide pour {ctx.base_name}")
+            return None
+        return self.toolkit.remove_pages(
+            ctx.file_path,
+            os.path.join(ctx.output_dir, f"{ctx.base_name}_cleaned.pdf"),
+            pages,
+        )
+
+    def _handle_metadata(self, ctx: _OpContext) -> Optional[OperationResult]:
+        metadata = {
+            key: var.get()
+            for key, var in (getattr(self, "metadata_vars", {}) or {}).items()
+            if var.get().strip()
+        }
+        if not metadata:
+            self.log_warning("Aucune métadonnée à modifier")
+            return None
+        return self.toolkit.set_metadata(
+            ctx.file_path,
+            os.path.join(ctx.output_dir, f"{ctx.base_name}_metadata.pdf"),
+            metadata,
+        )
+
+    def _handle_reorder(self, ctx: _OpContext) -> Optional[OperationResult]:
+        # The reorder widget is loaded from the FIRST file only.  Skip
+        # subsequent files in the batch with a warning.
+        if ctx.file_index > 0:
+            self.log_warning(
+                f"Réorganisation ignorée pour {ctx.base_name}: le widget est "
+                "chargé avec le premier fichier uniquement."
+            )
+            return None
+        if not ctx.reorder_snapshot:
+            self.log_error("Aucun ordre de pages défini")
+            return None
+        return self.toolkit.reorder_pages(
+            ctx.file_path,
+            os.path.join(ctx.output_dir, f"{ctx.base_name}_reordered.pdf"),
+            list(ctx.reorder_snapshot),
+        )
 
     def _parse_pages(self, pages_str: str) -> List[int]:
         """Parse page string to list of page numbers."""
@@ -1053,11 +1161,11 @@ class ToolkitPage(BasePage):
 
         if result.result:
             success_count = sum(1 for r in result.result if r and r.success)
-            self.progress_label.configure(text=f"Termine - {success_count} fichier(s) traite(s)")
-            self.log_success(f"Operation terminee: {success_count} fichier(s)")
+            self.progress_label.configure(text=f"Terminé — {success_count} fichier(s) traité(s)")
+            self.log_success(f"Opération terminée : {success_count} fichier(s)")
         else:
-            self.progress_label.configure(text="Termine")
-            self.log_success("Operation terminee")
+            self.progress_label.configure(text="Terminé")
+            self.log_success("Opération terminée")
 
 
     def _create_web_to_pdf_options(self):
@@ -1198,7 +1306,7 @@ class ToolkitPage(BasePage):
         """Open file dialog to add image files."""
         from tkinter import filedialog
         files = filedialog.askopenfilenames(
-            title="Selectionner des images",
+            title="Sélectionner des images",
             filetypes=[
                 ("Images", "*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp"),
                 ("PNG", "*.png"),
@@ -1237,7 +1345,7 @@ class ToolkitPage(BasePage):
         if not self.image_files:
             ctk.CTkLabel(
                 self.images_list_frame,
-                text="Aucune image selectionnee",
+                text="Aucune image sélectionnée",
                 font=("Segoe UI", 11),
                 text_color=self.colors.text_muted,
             ).pack(pady=20)
@@ -1278,7 +1386,7 @@ class ToolkitPage(BasePage):
 
         ctk.CTkLabel(
             container,
-            text="Reorganisation des pages",
+            text="Réorganisation des pages",
             font=("Segoe UI", 12, "bold"),
             text_color=self.colors.text_primary,
         ).pack(anchor="w", pady=(0, 4))
@@ -1288,7 +1396,7 @@ class ToolkitPage(BasePage):
 
         ctk.CTkLabel(
             container,
-            text="Glissez chaque page ou utilisez les boutons < / > pour reordonner.",
+            text="Glisse chaque page ou utilise les boutons < / > pour réordonner.",
             font=("Segoe UI", 10),
             text_color=self.colors.text_muted,
             wraplength=380,
@@ -1297,7 +1405,7 @@ class ToolkitPage(BasePage):
 
         hint = ctk.CTkLabel(
             container,
-            text="L'ordre affiche sera applique au premier fichier selectionne.",
+            text="L'ordre affiché sera appliqué au premier fichier sélectionné.",
             font=("Segoe UI", 9),
             text_color=self.colors.text_muted,
             wraplength=380,
@@ -1308,7 +1416,7 @@ class ToolkitPage(BasePage):
         # If a file is already selected, load it immediately
         if self.files:
             count = self.reorder_widget.load_pdf(self.files[0])
-            self.log_info(f"Reorganisation: {count} page(s) chargee(s) depuis {Path(self.files[0]).name}")
+            self.log_info(f"Réorganisation : {count} page(s) chargée(s) depuis {Path(self.files[0]).name}")
 
     def _get_workflow_steps(self) -> List[WorkflowStep]:
         """Get workflow steps."""
