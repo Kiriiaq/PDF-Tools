@@ -1,0 +1,32 @@
+{
+  "all_have_page": true,
+  "annotation_count": 6,
+  "first_annot_keys": [
+    "author",
+    "border_style",
+    "border_width",
+    "color",
+    "content",
+    "created",
+    "flags",
+    "icon",
+    "irt_name",
+    "line_ends",
+    "modified",
+    "name",
+    "opacity",
+    "page",
+    "popup_text",
+    "quadpoints",
+    "rect",
+    "reply_to",
+    "rich_text",
+    "state",
+    "state_model",
+    "subject",
+    "type",
+    "type_code",
+    "vertices"
+  ],
+  "success": true
+}

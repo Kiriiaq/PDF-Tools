@@ -1,0 +1,35 @@
+{
+  "hex_to_rgb_yellow": [
+    1.0,
+    1.0,
+    0.0
+  ],
+  "rgb_to_hex_yellow_norm": "#ffff00",
+  "validate_color_garbage": {
+    "valid": false
+  },
+  "validate_color_hex_yellow": {
+    "valid": true
+  },
+  "validate_email_ko": {
+    "valid": false
+  },
+  "validate_email_ok": {
+    "valid": true
+  },
+  "validate_page_range_ok": {
+    "valid": true
+  },
+  "validate_page_range_oob": {
+    "valid": false
+  },
+  "validate_pdf_file_corrupted": {
+    "valid": true
+  },
+  "validate_pdf_file_missing": {
+    "valid": false
+  },
+  "validate_pdf_file_nominal": {
+    "valid": true
+  }
+}

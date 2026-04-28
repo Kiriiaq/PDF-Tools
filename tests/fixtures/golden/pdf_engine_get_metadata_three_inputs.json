@@ -1,0 +1,23 @@
+{
+  "input_annotations.pdf": {
+    "author": "",
+    "encrypted": false,
+    "page_count": 2,
+    "subject": "",
+    "title": ""
+  },
+  "input_nominal.pdf": {
+    "author": "Jean Dupont",
+    "encrypted": false,
+    "page_count": 3,
+    "subject": "Test de qualification",
+    "title": "Document de Test PDF Tools Pro"
+  },
+  "input_vide.pdf": {
+    "author": "anonymous",
+    "encrypted": false,
+    "page_count": 1,
+    "subject": "unspecified",
+    "title": "untitled"
+  }
+}

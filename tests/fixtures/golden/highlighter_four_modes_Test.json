@@ -1,0 +1,22 @@
+{
+  "case=False_whole=False": {
+    "pages_modified": 3,
+    "success": true,
+    "total_highlights": 24
+  },
+  "case=False_whole=True": {
+    "pages_modified": 3,
+    "success": true,
+    "total_highlights": 12
+  },
+  "case=True_whole=False": {
+    "pages_modified": 3,
+    "success": true,
+    "total_highlights": 6
+  },
+  "case=True_whole=True": {
+    "pages_modified": 3,
+    "success": true,
+    "total_highlights": 6
+  }
+}
