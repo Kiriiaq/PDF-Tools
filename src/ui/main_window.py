@@ -57,13 +57,11 @@ class MainWindow(ctk.CTk):
         """Configure main window properties."""
         self.title("PDF Tools Pro")
 
-        # Window size from config
-        width = self.config.get("window_width", 1400)
-        height = self.config.get("window_height", 900)
-
-        # Center window
+        # 90% of screen size
         screen_width = self.winfo_screenwidth()
         screen_height = self.winfo_screenheight()
+        width = int(screen_width * 0.9)
+        height = int(screen_height * 0.9)
         x = (screen_width - width) // 2
         y = (screen_height - height) // 2
 

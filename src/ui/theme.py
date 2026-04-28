@@ -44,8 +44,8 @@ class Colors:
     text_disabled: str = "#64748B"  # Slate 500
 
     # Border colors
-    border: str = "#334155"
-    border_light: str = "#475569"
+    border: str = "#475569"
+    border_light: str = "#64748B"
 
     # Status colors for workflow
     status_pending: str = "#64748B"  # Gray

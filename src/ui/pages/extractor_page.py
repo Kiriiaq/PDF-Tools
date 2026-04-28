@@ -84,7 +84,9 @@ class ExtractorPage(BasePage):
         options_frame = ctk.CTkFrame(
             self.right_panel,
             fg_color=self.colors.bg_medium,
-            corner_radius=12
+            corner_radius=12,
+            border_width=1,
+            border_color=self.colors.border
         )
         options_frame.pack(fill="x", pady=(0, 15))
 
@@ -197,7 +199,9 @@ class ExtractorPage(BasePage):
             textvariable=self.output_dir,
             fg_color=self.colors.bg_light,
             border_color=self.colors.border,
-            font=("Segoe UI", 11)
+            text_color=self.colors.text_primary,
+            font=("Segoe UI", 11),
+            placeholder_text="Selectionnez ou saisissez un chemin..."
         )
         self.output_entry.pack(side="left", fill="x", expand=True, padx=(0, 8))
 
@@ -328,9 +332,10 @@ class ExtractorPage(BasePage):
                     f"Extraction de {base_name}"
                 )
 
-            # Update workflow steps
-            self.after(0, lambda: self.workflow_panel.update_step_status(
-                "extract", StepStatus.RUNNING, f"Traitement de {base_name}"
+            # Update workflow steps (capture base_name via default arg to avoid
+            # late-binding closures seeing the final loop value).
+            self.after(0, lambda name=base_name: self.workflow_panel.update_step_status(
+                "extract", StepStatus.RUNNING, f"Traitement de {name}"
             ))
 
             # Extract annotations
@@ -385,10 +390,19 @@ class ExtractorPage(BasePage):
 
         self.progress_bar.set(1)
 
-        if result.result:
-            total_annotations = sum(r.annotation_count for r in result.result if r)
+        data = getattr(result, "result", None)
+        if data:
+            total_annotations = sum(
+                getattr(r, "annotation_count", 0) for r in data if r and getattr(r, "success", False)
+            )
             self.progress_label.configure(text=f"Termine - {total_annotations} annotation(s) extraite(s)")
             self.log_success(f"Extraction terminee: {total_annotations} annotations")
+
+            failures = [r for r in data if r and not getattr(r, "success", True)]
+            for failure in failures:
+                self.log_error(
+                    f"Echec sur {Path(failure.input_path).name}: {failure.error or 'erreur inconnue'}"
+                )
         else:
             self.progress_label.configure(text="Termine")
             self.log_success("Extraction terminee")

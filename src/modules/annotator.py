@@ -315,6 +315,128 @@ class PDFAnnotator:
 
         return result
 
+    def add_annotation_to_pages(self, input_path: str, output_path: str,
+                                 text: str,
+                                 x: float, y: float,
+                                 pages: Optional[List[int]] = None,
+                                 annotation_type: AnnotationType = AnnotationType.TEXT,
+                                 style: Optional[AnnotationStyle] = None,
+                                 progress_callback: Optional[Callable[[float, str], None]] = None,
+                                 is_cancelled: Optional[Callable[[], bool]] = None) -> AnnotationResult:
+        """Add the same annotation to one or more pages (or all pages if ``pages`` is None).
+
+        This avoids the "open the PDF twice" anti-pattern (once in the UI to
+        count pages, once in the backend to apply annotations) by resolving
+        ``pages=None`` to the full page range *inside* this method, using the
+        single ``fitz.Document`` instance that will also perform the write.
+
+        Args:
+            input_path: source PDF path.
+            output_path: destination PDF path.
+            text: annotation text content.
+            x: horizontal position (PDF points).
+            y: vertical position (PDF points).
+            pages: 0-indexed page list. ``None`` (or empty list) means "all pages".
+            annotation_type: which AnnotationType to create on each page.
+            style: annotation style; defaults to :class:`AnnotationStyle`.
+            progress_callback: optional per-page progress reporter.
+            is_cancelled: optional cancel check.
+
+        Returns:
+            An :class:`AnnotationResult` with ``annotations_added`` populated.
+        """
+        if not FITZ_AVAILABLE:
+            return AnnotationResult(
+                success=False,
+                input_path=input_path,
+                error="PyMuPDF required"
+            )
+
+        result = AnnotationResult(
+            success=False,
+            input_path=input_path,
+            output_path=output_path,
+        )
+        style = style or AnnotationStyle()
+
+        try:
+            doc = fitz.open(input_path)
+
+            # Resolve "all pages" inside this same document handle; no second open.
+            if not pages:
+                target_pages = list(range(doc.page_count))
+            else:
+                target_pages = [p for p in pages if 0 <= p < doc.page_count]
+
+            annotations = [
+                Annotation(
+                    type=annotation_type,
+                    page=p,
+                    x=x,
+                    y=y,
+                    text=text,
+                    style=style,
+                )
+                for p in target_pages
+            ]
+            total = len(annotations)
+            added = 0
+
+            for i, annot in enumerate(annotations):
+                if is_cancelled and is_cancelled():
+                    break
+
+                if progress_callback:
+                    progress_callback(
+                        (i + 1) / total * 100 if total else 100.0,
+                        f"Annotation {i + 1}/{total}"
+                    )
+
+                pdf_page = doc[annot.page]
+                color = self.hex_to_rgb(annot.style.color)
+
+                try:
+                    if annot.type == AnnotationType.TEXT:
+                        point = fitz.Point(annot.x, annot.y)
+                        pdf_annot = pdf_page.add_text_annot(point, annot.text)
+                        pdf_annot.set_colors(stroke=color)
+                    elif annot.type == AnnotationType.FREETEXT:
+                        rect = fitz.Rect(
+                            annot.x, annot.y,
+                            annot.x + max(annot.width, 200),
+                            annot.y + max(annot.height, 50),
+                        )
+                        pdf_annot = pdf_page.add_freetext_annot(
+                            rect, annot.text,
+                            fontsize=annot.style.font_size,
+                            text_color=color,
+                        )
+                    else:
+                        # Unsupported for this helper (callers should use
+                        # add_multiple_annotations for rect-based types).
+                        continue
+
+                    pdf_annot.set_opacity(annot.style.opacity)
+                    pdf_annot.update()
+                    added += 1
+                except Exception as e:
+                    self.logger.warning(f"Skipped annotation: {e}", "Annotator")
+
+            doc.save(output_path)
+            doc.close()
+
+            result.success = True
+            result.annotations_added = added
+            self.logger.success(
+                f"Added {added} annotations on {len(target_pages)} page(s)",
+                "Annotator",
+            )
+        except Exception as e:
+            result.error = str(e)
+            self.logger.error(f"Failed to add annotations: {e}", "Annotator")
+
+        return result
+
     def annotate_batch(self, input_files: List[str],
                         output_dir: str,
                         annotations_per_file: Dict[str, List[Annotation]],

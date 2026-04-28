@@ -1,0 +1,108 @@
+{
+  "source_file": "D:\\#Bureau\\PDF Tools\\test\\inputs\\input_annotations.pdf",
+  "annotation_count": 6,
+  "annotations": [
+    {
+      "page": 1,
+      "type": "Highlight",
+      "content": "Surlignage de test",
+      "author": "Testeur QA",
+      "subject": "",
+      "created": "",
+      "modified": "",
+      "color": "#ffff00",
+      "opacity": -1,
+      "rect": [
+        68.46434783935547,
+        139.0625,
+        403.53564453125,
+        155.9375
+      ]
+    },
+    {
+      "page": 1,
+      "type": "Text",
+      "content": "Ceci est un commentaire de test",
+      "author": "Testeur QA",
+      "subject": "",
+      "created": "",
+      "modified": "",
+      "color": "#ffff00",
+      "opacity": -1,
+      "rect": [
+        450.0,
+        120.0,
+        466.0,
+        136.0
+      ]
+    },
+    {
+      "page": 1,
+      "type": "Underline",
+      "content": "",
+      "author": "",
+      "subject": "",
+      "created": "",
+      "modified": "",
+      "color": "#00ff00",
+      "opacity": -1,
+      "rect": [
+        71.0625,
+        159.0625,
+        350.9375,
+        175.9375
+      ]
+    },
+    {
+      "page": 2,
+      "type": "Highlight",
+      "content": "Surlignage de test",
+      "author": "Testeur QA",
+      "subject": "",
+      "created": "",
+      "modified": "",
+      "color": "#ffff00",
+      "opacity": -1,
+      "rect": [
+        68.46434783935547,
+        139.0625,
+        403.53564453125,
+        155.9375
+      ]
+    },
+    {
+      "page": 2,
+      "type": "Text",
+      "content": "Ceci est un commentaire de test",
+      "author": "Testeur QA",
+      "subject": "",
+      "created": "",
+      "modified": "",
+      "color": "#ffff00",
+      "opacity": -1,
+      "rect": [
+        450.0,
+        120.0,
+        466.0,
+        136.0
+      ]
+    },
+    {
+      "page": 2,
+      "type": "Underline",
+      "content": "",
+      "author": "",
+      "subject": "",
+      "created": "",
+      "modified": "",
+      "color": "#00ff00",
+      "opacity": -1,
+      "rect": [
+        71.0625,
+        159.0625,
+        350.9375,
+        175.9375
+      ]
+    }
+  ]
+}

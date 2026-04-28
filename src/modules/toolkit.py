@@ -1161,3 +1161,68 @@ class PDFToolkit:
                 return f"{size_bytes:.1f} {unit}"
             size_bytes /= 1024
         return f"{size_bytes:.1f} TB"
+
+    def export_pdf_info(self, input_path: str, output_path: str,
+                         export_format: str = "json",
+                         progress_callback: Optional[Callable[[float, str], None]] = None) -> OperationResult:
+        """Analyze PDF and export info to a file (json | html | txt)."""
+        # Run the analysis first; reuse get_pdf_info so we stay DRY.
+        info_result = self.get_pdf_info(input_path, progress_callback)
+        if not info_result.success:
+            return info_result
+
+        info = info_result.details or {}
+        fmt = (export_format or "json").lower()
+
+        try:
+            if fmt == "json":
+                import json
+                with open(output_path, "w", encoding="utf-8") as f:
+                    json.dump(info, f, indent=2, ensure_ascii=False, default=str)
+
+            elif fmt == "html":
+                with open(output_path, "w", encoding="utf-8") as f:
+                    f.write("<!DOCTYPE html>\n<html><head><meta charset='utf-8'>")
+                    f.write(f"<title>PDF Info - {info.get('file_name', '')}</title></head><body>")
+                    f.write(f"<h1>{info.get('file_name', 'PDF')}</h1>")
+                    f.write("<h2>General</h2><ul>")
+                    for key in ("file_size_human", "page_count", "pdf_version",
+                                "is_encrypted", "image_count", "font_count",
+                                "annotation_count", "form_field_count"):
+                        f.write(f"<li><b>{key}:</b> {info.get(key, '')}</li>")
+                    f.write("</ul>")
+                    meta = info.get("metadata") or {}
+                    if meta:
+                        f.write("<h2>Metadata</h2><ul>")
+                        for key, value in meta.items():
+                            f.write(f"<li><b>{key}:</b> {value}</li>")
+                        f.write("</ul>")
+                    f.write("</body></html>")
+
+            else:  # txt / fallback
+                with open(output_path, "w", encoding="utf-8") as f:
+                    f.write(f"File: {info.get('file_name', '')}\n")
+                    f.write(f"Path: {info.get('file_path', '')}\n")
+                    f.write(f"Size: {info.get('file_size_human', '')}\n")
+                    f.write(f"Pages: {info.get('page_count', '')}\n")
+                    f.write(f"PDF version: {info.get('pdf_version', '')}\n")
+                    f.write(f"Encrypted: {info.get('is_encrypted', '')}\n")
+                    f.write(f"Images: {info.get('image_count', 0)}\n")
+                    f.write(f"Fonts: {info.get('font_count', 0)}\n")
+                    f.write(f"Annotations: {info.get('annotation_count', 0)}\n")
+                    f.write(f"Form fields: {info.get('form_field_count', 0)}\n")
+                    meta = info.get("metadata") or {}
+                    if meta:
+                        f.write("\n[Metadata]\n")
+                        for key, value in meta.items():
+                            f.write(f"{key}: {value}\n")
+
+            info_result.output_files = [output_path]
+            info_result.message = f"PDF info exporte ({fmt})"
+            return info_result
+
+        except Exception as e:
+            info_result.success = False
+            info_result.error = str(e)
+            self.logger.error(f"Export PDF info failed: {e}", "Toolkit")
+            return info_result

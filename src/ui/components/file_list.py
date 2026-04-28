@@ -123,6 +123,22 @@ class FileListPanel(ctk.CTkFrame):
         )
         remove_btn.pack(side="right", padx=8)
 
+        # Select all button
+        self._all_selected = False
+        self.select_all_btn = ctk.CTkButton(
+            btn_frame,
+            text="☑ Tout",
+            width=80,
+            height=32,
+            fg_color=self.colors.surface,
+            hover_color=self.colors.surface_hover,
+            border_width=1,
+            border_color=self.colors.border,
+            font=("Segoe UI", 12),
+            command=self._toggle_select_all
+        )
+        self.select_all_btn.pack(side="right", padx=8)
+
         # File list
         self.file_listbox_frame = ctk.CTkFrame(self, fg_color=self.colors.bg_dark, corner_radius=8)
         self.file_listbox_frame.pack(fill="both", expand=True, padx=12, pady=(0, 12))
@@ -211,7 +227,7 @@ class FileListPanel(ctk.CTkFrame):
         item.pack_propagate(False)
 
         # Checkbox for selection
-        var = ctk.BooleanVar(value=False)
+        var = ctk.BooleanVar(master=item, value=False)
         checkbox = ctk.CTkCheckBox(
             item,
             text="",
@@ -315,14 +331,25 @@ class FileListPanel(ctk.CTkFrame):
         """Get list of files."""
         return self.files.copy()
 
+    def _toggle_select_all(self):
+        """Toggle between select all and deselect all."""
+        if self._all_selected:
+            self.deselect_all()
+        else:
+            self.select_all()
+
     def select_all(self):
         """Select all files."""
         for file_path, item in self.file_items.items():
             item["var"].set(True)
             self.selected_files.add(file_path)
+        self._all_selected = True
+        self.select_all_btn.configure(text="☐ Aucun")
 
     def deselect_all(self):
         """Deselect all files."""
         for item in self.file_items.values():
             item["var"].set(False)
         self.selected_files.clear()
+        self._all_selected = False
+        self.select_all_btn.configure(text="☑ Tout")

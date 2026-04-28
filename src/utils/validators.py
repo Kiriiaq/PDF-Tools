@@ -4,8 +4,47 @@ Input validation utilities for PDF Tools Pro.
 
 import os
 import re
-from typing import Optional, Tuple, List
+import shutil
+from typing import Optional, Tuple, List, Dict, Any
 from pathlib import Path
+from enum import Enum
+from dataclasses import dataclass
+
+
+class ValidationErrorCode(Enum):
+    """Standardized validation error codes."""
+    FILE_NOT_FOUND = "FILE_NOT_FOUND"
+    PERMISSION_DENIED_READ = "PERMISSION_DENIED_READ"
+    PERMISSION_DENIED_WRITE = "PERMISSION_DENIED_WRITE"
+    FILE_EMPTY = "FILE_EMPTY"
+    FILE_CORRUPTED = "FILE_CORRUPTED"
+    INVALID_FORMAT = "INVALID_FORMAT"
+    FILE_TOO_LARGE = "FILE_TOO_LARGE"
+    PASSWORD_PROTECTED = "PASSWORD_PROTECTED"
+    INSUFFICIENT_SPACE = "INSUFFICIENT_SPACE"
+    DIRECTORY_NOT_FOUND = "DIRECTORY_NOT_FOUND"
+    ENCODING_ERROR = "ENCODING_ERROR"
+    INVALID_PAGE_RANGE = "INVALID_PAGE_RANGE"
+
+
+@dataclass
+class ValidationResult:
+    """Structured validation result."""
+    is_valid: bool
+    error_code: Optional[ValidationErrorCode] = None
+    error_message: Optional[str] = None
+    warnings: List[str] = None
+    file_info: Dict[str, Any] = None
+
+    def __post_init__(self):
+        if self.warnings is None:
+            self.warnings = []
+        if self.file_info is None:
+            self.file_info = {}
+
+    def to_tuple(self) -> Tuple[bool, str]:
+        """Convert to legacy tuple format."""
+        return self.is_valid, self.error_message or ""
 
 
 class Validators:
@@ -225,3 +264,149 @@ class Validators:
             int(g * 255),
             int(b * 255)
         )
+
+
+# Global utility functions
+
+def validate_disk_space(
+    path: str,
+    required_mb: float = 100.0
+) -> ValidationResult:
+    """
+    Check if there's enough disk space.
+
+    Args:
+        path: Path to check
+        required_mb: Required space in MB
+
+    Returns:
+        ValidationResult with space info
+    """
+    try:
+        path_obj = Path(path)
+        check_path = path_obj if path_obj.exists() else path_obj.parent
+        while not check_path.exists() and check_path.parent != check_path:
+            check_path = check_path.parent
+
+        usage = shutil.disk_usage(str(check_path))
+        free_mb = usage.free / (1024 * 1024)
+
+        if free_mb < required_mb:
+            return ValidationResult(
+                is_valid=False,
+                error_code=ValidationErrorCode.INSUFFICIENT_SPACE,
+                error_message=f"Espace insuffisant: {free_mb:.1f} MB disponible, {required_mb:.1f} MB requis",
+                file_info={'free_mb': free_mb, 'required_mb': required_mb}
+            )
+
+        return ValidationResult(
+            is_valid=True,
+            file_info={
+                'free_mb': free_mb,
+                'total_mb': usage.total / (1024 * 1024),
+                'used_mb': usage.used / (1024 * 1024)
+            }
+        )
+
+    except Exception as e:
+        return ValidationResult(
+            is_valid=False,
+            error_code=ValidationErrorCode.PERMISSION_DENIED_READ,
+            error_message=f"Impossible de vérifier l'espace: {e}"
+        )
+
+
+def read_file_with_encoding_fallback(
+    file_path: str,
+    encodings: List[str] = None
+) -> Tuple[Optional[str], str, Optional[str]]:
+    """
+    Read a text file with automatic encoding detection.
+
+    Args:
+        file_path: Path to text file
+        encodings: List of encodings to try
+
+    Returns:
+        Tuple of (content, detected_encoding, error_message)
+    """
+    if encodings is None:
+        encodings = ['utf-8', 'utf-8-sig', 'latin-1', 'cp1252']
+
+    path = Path(file_path)
+
+    if not path.exists():
+        return None, '', f"Fichier non trouvé: {file_path}"
+
+    for encoding in encodings:
+        try:
+            with open(path, 'r', encoding=encoding) as f:
+                content = f.read()
+            return content, encoding, None
+        except UnicodeDecodeError:
+            continue
+        except Exception as e:
+            return None, '', f"Erreur de lecture: {e}"
+
+    return None, '', f"Impossible de décoder avec: {encodings}"
+
+
+def validate_output_path(
+    file_path: str,
+    required_space_mb: float = 50.0
+) -> ValidationResult:
+    """
+    Validate output path is usable.
+
+    Args:
+        file_path: Output file path
+        required_space_mb: Required space in MB
+
+    Returns:
+        ValidationResult
+    """
+    path = Path(file_path)
+    parent = path.parent
+
+    # Check/create parent directory
+    if not parent.exists():
+        try:
+            parent.mkdir(parents=True, exist_ok=True)
+        except PermissionError:
+            return ValidationResult(
+                is_valid=False,
+                error_code=ValidationErrorCode.PERMISSION_DENIED_WRITE,
+                error_message=f"Impossible de créer le dossier: {parent}"
+            )
+        except Exception as e:
+            return ValidationResult(
+                is_valid=False,
+                error_code=ValidationErrorCode.DIRECTORY_NOT_FOUND,
+                error_message=f"Erreur création dossier: {e}"
+            )
+
+    # Check write permission
+    if not os.access(parent, os.W_OK):
+        return ValidationResult(
+            is_valid=False,
+            error_code=ValidationErrorCode.PERMISSION_DENIED_WRITE,
+            error_message=f"Permission refusée: {parent}"
+        )
+
+    # Check disk space
+    space_result = validate_disk_space(str(parent), required_space_mb)
+    if not space_result.is_valid:
+        return space_result
+
+    # Check if file exists and is writable
+    if path.exists() and not os.access(path, os.W_OK):
+        return ValidationResult(
+            is_valid=False,
+            error_code=ValidationErrorCode.PERMISSION_DENIED_WRITE,
+            error_message=f"Impossible d'écraser: {path}"
+        )
+
+    return ValidationResult(
+        is_valid=True,
+        file_info={'path': str(path), 'parent': str(parent)}
+    )

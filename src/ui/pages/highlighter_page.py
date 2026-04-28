@@ -14,7 +14,7 @@ from ..components.workflow import WorkflowStep, StepStatus
 from ..components.options_panel import OptionDefinition
 from ..components.tooltip import ToolTip
 from ...core.logger import LogLevel
-from ...modules.highlighter import PDFHighlighter
+from ...modules.highlighter import PDFHighlighter, HighlightWord
 
 
 # Color palette
@@ -51,7 +51,7 @@ class WordHighlightRow(ctk.CTkFrame):
         self.word_entry = ctk.CTkEntry(
             self,
             textvariable=self.word_var,
-            placeholder_text="Mot ou expression...",
+            placeholder_text="ex: resultat, conclusion, p<0.05",
             width=200,
             height=36,
             font=("Segoe UI", 11)
@@ -144,7 +144,9 @@ class HighlighterPage(BasePage):
         words_frame = ctk.CTkFrame(
             self.left_panel,
             fg_color=self.colors.bg_medium,
-            corner_radius=12
+            corner_radius=12,
+            border_width=1,
+            border_color=self.colors.border
         )
         words_frame.pack(fill="x")
 
@@ -203,7 +205,9 @@ class HighlighterPage(BasePage):
         options_frame = ctk.CTkFrame(
             self.right_panel,
             fg_color=self.colors.bg_medium,
-            corner_radius=12
+            corner_radius=12,
+            border_width=1,
+            border_color=self.colors.border
         )
         options_frame.pack(fill="x", pady=(0, 15))
 
@@ -256,8 +260,17 @@ class HighlighterPage(BasePage):
             textvariable=self.output_suffix,
             fg_color=self.colors.bg_light,
             border_color=self.colors.border,
+            text_color=self.colors.text_primary,
             font=("Segoe UI", 11),
-            width=150
+            width=150,
+            placeholder_text="ex: _highlighted, _surlig"
+        ).pack(anchor="w", pady=(0, 2))
+
+        ctk.CTkLabel(
+            content,
+            text="Suffixe ajoute au nom : document.pdf -> document_highlighted.pdf",
+            font=("Segoe UI", 10),
+            text_color=self.colors.text_muted
         ).pack(anchor="w", pady=(0, 12))
 
         # Output directory
@@ -277,6 +290,7 @@ class HighlighterPage(BasePage):
             textvariable=self.output_dir,
             fg_color=self.colors.bg_light,
             border_color=self.colors.border,
+            text_color=self.colors.text_primary,
             font=("Segoe UI", 11),
             placeholder_text="Meme dossier que l'original"
         )
@@ -398,8 +412,29 @@ class HighlighterPage(BasePage):
         """Execute highlighting in background."""
         results = []
         total = len(self.files)
-        output_dir = self.output_dir.get()
-        suffix = self.output_suffix.get()
+        output_dir = self.output_dir.get().strip()
+        suffix = self.output_suffix.get() or "_highlighted"
+
+        case_sensitive = self.case_sensitive.get()
+        whole_word = self.whole_word.get()
+
+        # Convert UI tuples to HighlightWord instances. The backend performs
+        # TRUE word-boundary matching when whole_word=True (via PyMuPDF's
+        # get_text("words") layout + punctuation stripping) — no string
+        # approximation at the UI layer.
+        highlight_words: List[HighlightWord] = [
+            HighlightWord(
+                word=word,
+                color=color,
+                case_sensitive=case_sensitive,
+                whole_word=whole_word,
+            )
+            for word, color in words_colors
+            if word
+        ]
+
+        if not highlight_words:
+            return results
 
         for i, file_path in enumerate(self.files):
             if is_cancelled and is_cancelled():
@@ -420,13 +455,12 @@ class HighlighterPage(BasePage):
                 parent_dir = Path(file_path).parent
                 output_path = os.path.join(parent_dir, f"{base_name}{suffix}.pdf")
 
-            # Process file
+            # Process file (backend signature: highlight_words(input, output, words, progress_cb, is_cancelled))
             result = self.highlighter.highlight_words(
                 file_path,
                 output_path,
-                words_colors,
-                case_sensitive=self.case_sensitive.get(),
-                whole_word=self.whole_word.get()
+                highlight_words,
+                is_cancelled=is_cancelled,
             )
             results.append(result)
 
@@ -443,13 +477,24 @@ class HighlighterPage(BasePage):
         self.cancel_btn.configure(state="disabled")
         self.progress_bar.set(1)
 
-        if result.result:
-            success_count = sum(1 for r in result.result if r and r.success)
-            total_highlights = sum(r.highlight_count for r in result.result if r and r.success)
+        data = getattr(result, "result", None)
+        if data:
+            success_count = sum(1 for r in data if r and r.success)
+            # HighlightResult exposes the counter as `total_highlights`, not `highlight_count`
+            total_highlights = sum(
+                getattr(r, "total_highlights", 0) for r in data if r and r.success
+            )
             self.progress_label.configure(
                 text=f"Termine - {total_highlights} occurrence(s) surlignee(s) dans {success_count} fichier(s)"
             )
             self.log_success(f"Surlignage termine: {total_highlights} occurrences")
+
+            # Report failures, if any
+            failures = [r for r in data if r and not r.success]
+            for failure in failures:
+                self.log_error(
+                    f"Echec sur {Path(failure.input_path).name}: {failure.error or 'erreur inconnue'}"
+                )
         else:
             self.progress_label.configure(text="Termine")
             self.log_success("Surlignage termine")

@@ -20,7 +20,16 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'src'))
 # Application info
 APP_NAME = "PDF Tools Pro"
 APP_VERSION = "1.0.0"
-APP_ICON = os.path.join(os.path.dirname(__file__), 'assets', 'icons', 'icone.ico')
+
+
+def _get_icon_path():
+    """Get icon path, compatible with PyInstaller .exe and dev mode."""
+    if hasattr(sys, '_MEIPASS'):
+        return os.path.join(sys._MEIPASS, 'assets', 'icons', 'icone.ico')
+    return os.path.join(os.path.dirname(__file__), 'assets', 'icons', 'icone.ico')
+
+
+APP_ICON = _get_icon_path()
 
 
 def check_dependencies():
@@ -71,7 +80,10 @@ def setup_windows_taskbar_icon():
 
 
 def main():
-    """Main entry point."""
+    """Main entry point with splash screen."""
+    import time
+    from src.utils.splash_screen import SplashScreen
+
     # Debug mode via environment variable
     if os.environ.get("PDFTOOLS_DEBUG", "0") == "1":
         import logging
@@ -80,49 +92,62 @@ def main():
     # Setup Windows taskbar icon
     setup_windows_taskbar_icon()
 
-    # Check dependencies
-    if not check_dependencies():
-        sys.exit(1)
-
-    # Import after dependency check
-    from src.ui.main_window import MainWindow
-    from src.core.logger import get_logger
-    from src.core.config import Config
-
-    # Initialize config
-    config = Config()
-
-    # Initialize logger
-    logger = get_logger()
-
-    # Enable file logging if configured
-    if config.get("save_logs", True):
-        log_dir = config.get("log_dir")
-        if log_dir:
-            logger.set_log_file(os.path.join(log_dir, "pdftoolspro.log"))
-
-    # Log startup
-    logger.info("=" * 40)
-    logger.info(f"{APP_NAME} v{APP_VERSION}")
-    logger.info("=" * 40)
+    # Splash screen with progress (all in main thread)
+    splash = SplashScreen("PDF Tools Pro", APP_VERSION, width=450, height=220)
+    splash.show()
 
     try:
-        # Create and run application
-        app = MainWindow()
+        splash.update_progress(10, "Checking dependencies...")
+        if not check_dependencies():
+            splash.close()
+            sys.exit(1)
 
-        # Set window icon
+        splash.update_progress(20, "Loading configuration...")
+        from src.core.logger import get_logger
+        from src.core.config import Config
+
+        splash.update_progress(40, "Initializing logger...")
+        config = Config()
+        logger = get_logger()
+
+        if config.get("save_logs", True):
+            log_dir = config.get("log_dir")
+            if log_dir:
+                logger.set_log_file(os.path.join(log_dir, "pdftoolspro.log"))
+
+        splash.update_progress(60, "Creating interface...")
+        from src.ui.main_window import MainWindow
+        app = MainWindow()
+        time.sleep(0.1)
+
+        splash.update_progress(80, "Setting up icons...")
         if os.path.exists(APP_ICON):
             app.iconbitmap(APP_ICON)
+        time.sleep(0.1)
+
+        splash.update_progress(100, "Starting application...")
+        logger.info("=" * 40)
+        logger.info(f"{APP_NAME} v{APP_VERSION}")
+        logger.info("=" * 40)
+        time.sleep(0.2)
+
+        splash.close()
+
+        # The splash screen created its own tk.Tk() root which became
+        # tkinter._default_root. Destroying it clears _default_root,
+        # so CTk widgets can't create fonts/variables afterwards.
+        # Restore it to the main CTk window.
+        import tkinter as tk
+        tk._default_root = app
 
         app.mainloop()
+        logger.info("Application fermee")
 
     except Exception as e:
-        logger.error(f"Erreur fatale: {e}")
+        splash.close()
         import traceback
         traceback.print_exc()
         sys.exit(1)
-
-    logger.info("Application fermee")
 
 
 if __name__ == "__main__":

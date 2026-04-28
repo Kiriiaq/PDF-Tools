@@ -334,7 +334,27 @@ class PDFRenamer:
                      template: str = "{YYYY} - {A3etal} - {T}",
                      output_dir: Optional[str] = None,
                      dry_run: bool = False) -> RenameResult:
-        """Rename a PDF file based on metadata."""
+        """Rename a PDF file based on metadata.
+
+        Conflict handling contract:
+            This method always routes the candidate output path through
+            ``FileUtils.get_unique_path``, which silently auto-numbers a target
+            that already exists (``foo.pdf`` -> ``foo (2).pdf``). Callers that
+            need a different conflict policy (e.g. "fail on collision" or
+            "overwrite") must use ``dry_run=True`` to obtain the canonical name,
+            then perform the filesystem move themselves. See
+            ``RenamerPage._execute_renaming`` for a reference implementation.
+
+        Args:
+            input_path: absolute path to the PDF to rename.
+            template: naming template using TEMPLATE_TAGS tokens.
+            output_dir: optional target directory (defaults to source directory).
+            dry_run: when True, only compute the new name without touching disk.
+
+        Returns:
+            A ``RenameResult`` with ``success``, ``new_name`` and
+            ``output_path`` populated. On failure, ``error`` holds the reason.
+        """
         result = RenameResult(
             success=False,
             input_path=input_path,

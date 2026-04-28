@@ -1,0 +1,7 @@
+Page,Type,Content,Author,Subject,Created,Modified,Color,Opacity
+1,Highlight,Surlignage de test,Testeur QA,,,,#ffff00,-1
+1,Text,Ceci est un commentaire de test,Testeur QA,,,,#ffff00,-1
+1,Underline,,,,,,#00ff00,-1
+2,Highlight,Surlignage de test,Testeur QA,,,,#ffff00,-1
+2,Text,Ceci est un commentaire de test,Testeur QA,,,,#ffff00,-1
+2,Underline,,,,,,#00ff00,-1

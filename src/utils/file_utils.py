@@ -2,12 +2,20 @@
 File utility functions for PDF Tools Pro.
 """
 
+import sys
 import os
 import shutil
 import tempfile
 from pathlib import Path
 from typing import List, Optional, Tuple
 from datetime import datetime
+
+
+def resource_path(relative_path: str) -> str:
+    """Get absolute path to resource, works for dev and PyInstaller .exe."""
+    if hasattr(sys, '_MEIPASS'):
+        return os.path.join(sys._MEIPASS, relative_path)
+    return os.path.join(os.path.abspath(os.path.dirname(__file__)), '..', '..', relative_path)
 
 
 class FileUtils:

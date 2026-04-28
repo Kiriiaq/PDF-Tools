@@ -174,7 +174,7 @@ class Sidebar(ctk.CTkFrame):
 DEFAULT_SIDEBAR_ITEMS = [
     SidebarItem("annotator", "Annotateur", "📝", "Ajouter des annotations aux PDFs"),
     SidebarItem("extractor", "Extracteur", "📤", "Extraire les annotations des PDFs"),
-    SidebarItem("highlighter", "Surlignage", "🖍️", "Surligner des mots dans les PDFs"),
-    SidebarItem("renamer", "Renommeur", "🏷️", "Renommer intelligemment les PDFs"),
+    SidebarItem("highlighter", "Surlignage", "🖍", "Surligner des mots dans les PDFs"),
+    SidebarItem("renamer", "Renommeur", "🏷", "Renommer intelligemment les PDFs"),
     SidebarItem("toolkit", "Boîte à outils", "🧰", "Opérations PDF avancées"),
 ]

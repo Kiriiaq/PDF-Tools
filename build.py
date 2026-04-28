@@ -1,122 +1,207 @@
 #!/usr/bin/env python3
-"""
-Build script for PDF Tools Pro
-Creates production and debug executables using PyInstaller
+"""Build PDFTools executable with PyInstaller.
+
+Usage:
+    python build.py                # Production build (windowed, stripped)
+    python build.py --debug        # Debug build (console visible)
+    python build.py --light        # Light build (no heavy libs embedded)
+    python build.py --spec         # Use .spec files from build_packaging/
 """
 
 import subprocess
 import sys
 import os
 import shutil
+import argparse
 from pathlib import Path
 
+# Prevent recursion errors during PyInstaller analysis (pandas/numpy deep graphs)
+sys.setrecursionlimit(10000)
 
-def clean_build_artifacts():
-    """Remove build artifacts from previous builds."""
-    project_root = Path(__file__).parent
+APP_NAME = "PDFToolsPro"
+VERSION = "1.0.0"
+ICON = "assets/icons/icone.ico"
 
-    dirs_to_remove = ['build', 'dist', '__pycache__']
+HIDDEN_IMPORTS = [
+    # UI
+    "customtkinter", "darkdetect",
+    # PDF primary
+    "fitz", "pymupdf", "fitz.fitz",
+    # PDF secondary
+    "PyPDF2", "PyPDF2.generic",
+    # PDF generation
+    "reportlab", "reportlab.lib.colors", "reportlab.lib.pagesizes",
+    "reportlab.lib.units", "reportlab.pdfgen.canvas",
+    "reportlab.platypus", "reportlab.platypus.paragraph",
+    "reportlab.platypus.tables",
+    # Data/Excel
+    "pandas", "pandas.io.formats.excel",
+    "openpyxl", "openpyxl.styles", "openpyxl.utils",
+    # Image
+    "PIL", "PIL.Image", "PIL.ImageDraw", "PIL.ImageFont",
+    # Unicode
+    "unidecode",
+    # Tkinter internals
+    "tkinter", "tkinter.filedialog", "tkinter.messagebox", "_tkinter",
+    # Packaging (customtkinter dependency)
+    "packaging", "packaging.version", "packaging.requirements",
+]
 
-    for dir_name in dirs_to_remove:
-        dir_path = project_root / dir_name
-        if dir_path.exists():
-            print(f"Removing {dir_path}...")
-            shutil.rmtree(dir_path)
+EXCLUDE_MODULES = [
+    # Unused scientific/ML libs
+    "scipy", "cv2", "dlib", "moviepy", "whisper",
+    "matplotlib", "seaborn", "sklearn", "tensorflow", "torch",
+    # Unused office/COM
+    "oletools", "win32com", "pythoncom", "pywintypes",
+    # Networking (not needed)
+    "flask", "aiohttp", "openai", "requests",
+    # Unused misc (causes hook errors or bloat)
+    "rich", "IPython", "notebook", "jupyter",
+    # Heavy deps pulled by pandas but not used by the app
+    "pyarrow", "numba", "llvmlite", "sqlalchemy",
+    "pydantic", "fsspec", "lxml", "pygments",
+]
 
-    # Remove .pyc files recursively
-    for pyc_file in project_root.rglob('*.pyc'):
-        pyc_file.unlink()
+GLOBAL_EXCLUDES = [
+    # Test/dev tools
+    "unittest", "test", "tests", "pytest", "pydoc", "doctest",
+    "lib2to3", "ensurepip", "venv", "distutils",
+    "setuptools", "pkg_resources", "pip",
+    "tkinter.test", "idlelib",
+    # Test suites of bundled libs
+    "matplotlib.tests", "numpy.tests", "pandas.tests", "scipy.tests",
+]
 
-    # Remove __pycache__ directories recursively
-    for pycache_dir in project_root.rglob('__pycache__'):
-        shutil.rmtree(pycache_dir)
-
-    print("Build artifacts cleaned.")
-
-
-def build_executable(spec_file: str, name: str):
-    """Build executable from spec file."""
-    print(f"\n{'='*60}")
-    print(f"Building {name}...")
-    print(f"{'='*60}\n")
-
-    try:
-        result = subprocess.run(
-            [sys.executable, '-m', 'PyInstaller', spec_file, '--clean'],
-            check=True,
-            cwd=Path(__file__).parent
-        )
-        print(f"\n{name} build completed successfully!")
-        return True
-    except subprocess.CalledProcessError as e:
-        print(f"\nError building {name}: {e}")
-        return False
-    except FileNotFoundError:
-        print("\nPyInstaller not found. Install it with: pip install pyinstaller")
-        return False
+# All heavy libs to strip in --light mode
+ALL_HEAVY_LIBS = [
+    "numpy", "pandas", "scipy", "cv2", "matplotlib", "seaborn",
+    "pymupdf", "fitz", "reportlab", "shapely", "dlib",
+    "moviepy", "whisper", "PIL", "Pillow",
+    "docx", "pptx", "openpyxl", "xlrd", "xlsxwriter",
+    "PyPDF2", "oletools", "win32com", "pythoncom", "pywintypes",
+    "customtkinter", "darkdetect", "requests", "pydantic",
+    "ollama", "rawpy", "imageio", "pillow_heif",
+    "tqdm", "exifread", "piexif", "tinydb", "edge_tts",
+    "flask", "aiohttp", "openai", "gtts", "praw", "bs4",
+    "CTkMessagebox", "CTkToolTip", "easygui",
+    "chardet", "unidecode", "send2trash", "yaml",
+    "tomli", "tomli_w", "pdfplumber",
+]
 
 
-def main():
-    """Main build function."""
-    print("PDF Tools Pro - Build Script")
-    print("="*60)
+def build(light=False, debug=False, use_spec=False):
+    project_dir = Path(__file__).parent
+    dist_dir = project_dir / "dist"
+    build_dir = project_dir / "build"
 
-    # Check for PyInstaller
-    try:
-        import PyInstaller
-        print(f"PyInstaller version: {PyInstaller.__version__}")
-    except ImportError:
-        print("PyInstaller not installed. Installing...")
-        subprocess.run([sys.executable, '-m', 'pip', 'install', 'pyinstaller'])
+    # If using .spec files from build_packaging/
+    if use_spec:
+        spec_dir = project_dir / "build_packaging"
+        spec_name = "build_PDFToolsPro_debug.spec" if debug else "build_PDFToolsPro.spec"
+        spec_path = spec_dir / spec_name
+        if not spec_path.exists():
+            print(f"ERROR: {spec_path} not found")
+            sys.exit(1)
+        print(f"Building with {spec_name}...")
+        result = subprocess.run([
+            sys.executable, "-m", "PyInstaller",
+            str(spec_path),
+            "--distpath", str(dist_dir),
+            "--workpath", str(build_dir),
+            "--clean", "--noconfirm",
+        ], cwd=str(project_dir))
+        _post_build(result, dist_dir, build_dir, project_dir, debug)
+        return
 
-    # Parse arguments
-    build_debug = '--debug' in sys.argv or '-d' in sys.argv
-    build_prod = '--production' in sys.argv or '-p' in sys.argv
-    clean_only = '--clean' in sys.argv or '-c' in sys.argv
-    build_all = not (build_debug or build_prod) or '--all' in sys.argv
+    suffix = "-light" if light else ("-debug" if debug else "")
+    output_name = f"{APP_NAME}{suffix}"
 
     # Clean build artifacts
-    if clean_only or '--clean' in sys.argv:
-        clean_build_artifacts()
-        if clean_only:
-            return
+    if build_dir.exists():
+        shutil.rmtree(build_dir)
+    for spec in project_dir.glob("*.spec"):
+        spec.unlink()
+    dist_dir.mkdir(exist_ok=True)
 
-    project_root = Path(__file__).parent
-    success = True
+    # Base command
+    window_mode = "--console" if debug else "--noconsole"
+    cmd = [
+        sys.executable, "-m", "PyInstaller",
+        "--onefile", window_mode,
+        "--name", output_name,
+        "--distpath", str(dist_dir),
+        "--workpath", str(build_dir),
+        "--specpath", str(project_dir),
+        "--noconfirm",
+    ]
 
-    # Build debug version
-    if build_debug or build_all:
-        spec_file = project_root / 'build_debug.spec'
-        if spec_file.exists():
-            if not build_executable(str(spec_file), "Debug"):
-                success = False
-        else:
-            print(f"Spec file not found: {spec_file}")
-            success = False
+    # Strip and UPX only for production
+    if not debug:
+        cmd.append("--strip")
 
-    # Build production version
-    if build_prod or build_all:
-        spec_file = project_root / 'build_production.spec'
-        if spec_file.exists():
-            if not build_executable(str(spec_file), "Production"):
-                success = False
-        else:
-            print(f"Spec file not found: {spec_file}")
-            success = False
+    icon_path = project_dir / ICON
+    if icon_path.exists():
+        cmd.extend(["--icon", str(icon_path)])
 
-    # Summary
-    print("\n" + "="*60)
-    if success:
-        print("Build completed successfully!")
-        print("\nExecutables location:")
-        dist_dir = project_root / 'dist'
-        if dist_dir.exists():
-            for exe in dist_dir.glob('*.exe'):
-                print(f"  - {exe}")
+    if light:
+        keep = set(HIDDEN_IMPORTS)
+        for mod in ALL_HEAVY_LIBS:
+            if mod not in keep:
+                cmd.extend(["--exclude-module", mod])
+        for hi in HIDDEN_IMPORTS:
+            cmd.extend(["--hidden-import", hi])
+        for mod in GLOBAL_EXCLUDES:
+            cmd.extend(["--exclude-module", mod])
     else:
-        print("Build completed with errors.")
-    print("="*60)
+        for hi in HIDDEN_IMPORTS:
+            cmd.extend(["--hidden-import", hi])
+        for mod in EXCLUDE_MODULES + GLOBAL_EXCLUDES:
+            cmd.extend(["--exclude-module", mod])
+
+    # Bundle assets and src
+    for data_dir in ["assets", "src"]:
+        src_path = project_dir / data_dir
+        if src_path.exists():
+            cmd.extend(["--add-data", f"{src_path}{os.pathsep}{data_dir}"])
+
+    cmd.append(str(project_dir / "main.py"))
+
+    mode = "debug" if debug else ("light" if light else "production")
+    print(f"Building {output_name}.exe ({mode})...")
+    result = subprocess.run(cmd, cwd=str(project_dir))
+    _post_build(result, dist_dir, build_dir, project_dir, debug, output_name)
 
 
-if __name__ == '__main__':
-    main()
+def _post_build(result, dist_dir, build_dir, project_dir, debug, output_name=None):
+    """Post-build cleanup and verification."""
+    if build_dir.exists():
+        shutil.rmtree(build_dir)
+    for spec in project_dir.glob("*.spec"):
+        spec.unlink()
+
+    if output_name is None:
+        output_name = "PDFToolsPro_DEBUG" if debug else "PDFToolsPro"
+
+    exe = dist_dir / f"{output_name}.exe"
+    if result.returncode == 0 and exe.exists():
+        size = exe.stat().st_size / (1024 * 1024)
+        print(f"OK: {exe.name} ({size:.1f} MB)")
+        if size > 100:
+            print(f"WARNING: Size exceeds 100 MB - review excludes")
+    else:
+        print("BUILD FAILED")
+        if not debug:
+            print("TIP: Run with --debug to diagnose the issue")
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=f"Build {APP_NAME}")
+    parser.add_argument("--light", action="store_true",
+                        help="Light build without heavy libraries")
+    parser.add_argument("--debug", action="store_true",
+                        help="Debug build with console visible")
+    parser.add_argument("--spec", action="store_true",
+                        help="Use .spec files from build_packaging/")
+    args = parser.parse_args()
+    build(light=args.light, debug=args.debug, use_spec=args.spec)

@@ -49,7 +49,9 @@ class RenamerPage(BasePage):
         preview_frame = ctk.CTkFrame(
             self.left_panel,
             fg_color=self.colors.bg_medium,
-            corner_radius=12
+            corner_radius=12,
+            border_width=1,
+            border_color=self.colors.border
         )
         preview_frame.pack(fill="x")
 
@@ -97,7 +99,9 @@ class RenamerPage(BasePage):
         template_frame = ctk.CTkFrame(
             self.right_panel,
             fg_color=self.colors.bg_medium,
-            corner_radius=12
+            corner_radius=12,
+            border_width=1,
+            border_color=self.colors.border
         )
         template_frame.pack(fill="x", pady=(0, 15))
 
@@ -122,15 +126,24 @@ class RenamerPage(BasePage):
             textvariable=self.template,
             fg_color=self.colors.bg_light,
             border_color=self.colors.border,
+            text_color=self.colors.text_primary,
             font=("Consolas", 12),
-            height=40
+            height=40,
+            placeholder_text="ex: {YYYY} - {A1} - {T}"
         )
-        template_entry.pack(fill="x", pady=(0, 8))
+        template_entry.pack(fill="x", pady=(0, 4))
+
+        ctk.CTkLabel(
+            content,
+            text="Exemple resultat : 2024 - Dupont et al. - Titre de l'article",
+            font=("Segoe UI", 10),
+            text_color=self.colors.text_muted
+        ).pack(anchor="w", pady=(0, 4))
 
         # Tags help
-        tags_label = ctk.CTkLabel(
+        ctk.CTkLabel(
             content,
-            text="Tags disponibles:",
+            text="Tags disponibles :",
             font=("Segoe UI", 11),
             text_color=self.colors.text_secondary
         ).pack(anchor="w")
@@ -178,7 +191,9 @@ class RenamerPage(BasePage):
         options_frame = ctk.CTkFrame(
             self.right_panel,
             fg_color=self.colors.bg_medium,
-            corner_radius=12
+            corner_radius=12,
+            border_width=1,
+            border_color=self.colors.border
         )
         options_frame.pack(fill="x", pady=(0, 15))
 
@@ -352,14 +367,19 @@ class RenamerPage(BasePage):
             self._clear_preview()
             return
 
+        template = self.template.get()
+
         # Show preview for first few files
         for file_path in self.files[:5]:
             old_name = Path(file_path).name
-            # Get preview (would need actual metadata extraction)
-            new_name = self.renamer.preview_rename(
-                file_path,
-                self.template.get()
-            )
+
+            # preview_rename returns a RenameResult dataclass; extract new_name.
+            try:
+                preview_result = self.renamer.preview_rename(file_path, template)
+                raw_new_name = getattr(preview_result, "new_name", "") or old_name
+                new_name = self._apply_name_transforms(raw_new_name)
+            except Exception as exc:
+                new_name = f"[erreur: {exc}]"
 
             row = ctk.CTkFrame(self.preview_list, fg_color="transparent")
             row.pack(fill="x", pady=2)
@@ -388,6 +408,27 @@ class RenamerPage(BasePage):
                 text_color=self.colors.text_muted
             ).pack(pady=4)
 
+    def _apply_name_transforms(self, name: str) -> str:
+        """Apply UI-level transformations (lowercase, spaces, max length) to a filename."""
+        if not name:
+            return name
+
+        stem = name[:-4] if name.lower().endswith(".pdf") else name
+        ext = name[-4:] if name.lower().endswith(".pdf") else ""
+
+        if self.lowercase.get():
+            stem = stem.lower()
+        if self.replace_spaces.get():
+            stem = stem.replace(" ", "_")
+
+        max_len = self.max_length.get()
+        # Keep room for extension
+        allowed_stem = max(1, max_len - len(ext))
+        if len(stem) > allowed_stem:
+            stem = stem[:allowed_stem]
+
+        return stem + ext
+
     def _run_renaming(self):
         """Run renaming operation."""
         if not self.files:
@@ -400,10 +441,42 @@ class RenamerPage(BasePage):
         self.start_processing(self._execute_renaming)
 
     def _execute_renaming(self, progress_callback=None, is_cancelled=None):
-        """Execute renaming in background."""
+        """Execute renaming in background.
+
+        Design note — why we bypass ``PDFRenamer.rename_file`` for the filesystem step
+        ---------------------------------------------------------------------------
+        The backend ``rename_file`` method has two characteristics that conflict with
+        the UI options exposed on this page:
+
+        1. It applies ``FileUtils.get_unique_path`` unconditionally, which auto-numbers
+           any collision (``foo.pdf`` -> ``foo (2).pdf``). The UI checkbox
+           ``handle_duplicates`` must be able to DISABLE this behaviour so the user
+           can detect conflicts explicitly instead of silently producing duplicates.
+        2. It does not expose the UI-level cosmetic options (``lowercase``,
+           ``replace_spaces``, ``max_length``). Adding them to the backend would mix
+           concerns and force every backend consumer to learn about presentation.
+
+        We therefore use the backend exclusively for:
+          * ``dry_run=True`` -> compute the canonical new name from the template
+            + extracted metadata, without touching the filesystem.
+
+        The UI layer is then responsible for:
+          * applying cosmetic transforms (``_apply_name_transforms`` mirrors these
+            for the preview panel, so preview == execution).
+          * deciding the conflict policy (``handle_duplicates``).
+          * performing the actual ``os.rename`` and reporting success/failure
+            on a ``RenameResult`` object to keep the downstream handler uniform.
+        """
         results = []
         total = len(self.files)
         template = self.template.get()
+
+        # Snapshot UI options on worker start (accessing Tk vars from background
+        # thread is only safe at read-time and must not be repeated per iteration).
+        lowercase = self.lowercase.get()
+        replace_spaces = self.replace_spaces.get()
+        max_length = self.max_length.get()
+        handle_duplicates = self.handle_duplicates.get()
 
         for i, file_path in enumerate(self.files):
             if is_cancelled and is_cancelled():
@@ -417,15 +490,60 @@ class RenamerPage(BasePage):
                     f"Renommage de {base_name}"
                 )
 
-            result = self.renamer.rename_file(
-                file_path,
-                template,
-                handle_duplicates=self.handle_duplicates.get(),
-                lowercase=self.lowercase.get(),
-                replace_spaces=self.replace_spaces.get(),
-                max_length=self.max_length.get()
-            )
-            results.append(result)
+            # 1) Compute proposed new name via dry-run (does not touch filesystem)
+            preview = self.renamer.rename_file(file_path, template, dry_run=True)
+
+            if not preview.success:
+                results.append(preview)
+                continue
+
+            # 2) Apply UI-level transformations
+            new_name = preview.new_name or Path(file_path).name
+
+            stem = new_name[:-4] if new_name.lower().endswith(".pdf") else new_name
+            ext = new_name[-4:] if new_name.lower().endswith(".pdf") else ".pdf"
+
+            if lowercase:
+                stem = stem.lower()
+            if replace_spaces:
+                stem = stem.replace(" ", "_")
+
+            allowed_stem = max(1, max_length - len(ext))
+            if len(stem) > allowed_stem:
+                stem = stem[:allowed_stem]
+
+            final_name = stem + ext
+            dest_dir = Path(file_path).parent
+            dest_path = dest_dir / final_name
+
+            # 3) Handle conflicts explicitly
+            try:
+                if dest_path.exists() and dest_path != Path(file_path):
+                    if handle_duplicates:
+                        # Auto-number: foo.pdf -> foo (2).pdf, foo (3).pdf ...
+                        counter = 2
+                        while dest_path.exists():
+                            numbered = f"{stem} ({counter}){ext}"
+                            dest_path = dest_dir / numbered
+                            counter += 1
+                        final_name = dest_path.name
+                    else:
+                        preview.success = False
+                        preview.error = f"Cible existante: {final_name}"
+                        results.append(preview)
+                        continue
+
+                if Path(file_path) != dest_path:
+                    os.rename(file_path, dest_path)
+
+                preview.success = True
+                preview.output_path = str(dest_path)
+                preview.new_name = final_name
+            except Exception as exc:
+                preview.success = False
+                preview.error = str(exc)
+
+            results.append(preview)
 
         return results
 
@@ -440,10 +558,17 @@ class RenamerPage(BasePage):
         self.cancel_btn.configure(state="disabled")
         self.progress_bar.set(1)
 
-        if result.result:
-            success_count = sum(1 for r in result.result if r and r.success)
+        data = getattr(result, "result", None)
+        if data:
+            success_count = sum(1 for r in data if r and r.success)
             self.progress_label.configure(text=f"Termine - {success_count} fichier(s) renomme(s)")
-            self.log_success(f"Renommage termine: {success_count} fichiers")
+            self.log_success(f"Renommage termine: {success_count} fichier(s)")
+
+            failures = [r for r in data if r and not r.success]
+            for failure in failures:
+                self.log_error(
+                    f"Echec sur {Path(failure.input_path).name}: {failure.error or 'erreur inconnue'}"
+                )
         else:
             self.progress_label.configure(text="Termine")
             self.log_success("Renommage termine")

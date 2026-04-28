@@ -48,6 +48,9 @@ class SettingsPage(BasePage):
         # Actions in right panel
         self._create_actions()
 
+        # Auto-save on any setting change
+        self._setup_auto_save()
+
     def _create_section(self, parent, title: str, icon: str = "") -> ctk.CTkFrame:
         """Create a settings section."""
         frame = ctk.CTkFrame(
@@ -84,13 +87,18 @@ class SettingsPage(BasePage):
             text_color=self.colors.text_primary
         ).pack(anchor="w", pady=(0, 4))
 
-        self.theme_var = ctk.StringVar(value=self.config.get("theme", "dark"))
+        # Map internal config value ("dark") -> display value ("Sombre")
+        theme_display_map = {"dark": "Sombre", "light": "Clair", "system": "Systeme"}
+        self.theme_var = ctk.StringVar(
+            value=theme_display_map.get(self.config.get("theme", "dark"), "Sombre")
+        )
         theme_menu = ctk.CTkSegmentedButton(
             content,
             values=["Sombre", "Clair", "Systeme"],
             variable=self.theme_var,
             fg_color=self.colors.bg_light,
-            selected_color=self.colors.primary
+            selected_color=self.colors.primary,
+            selected_hover_color=self.colors.primary_hover
         )
         theme_menu.pack(fill="x", pady=(0, 12))
 
@@ -102,7 +110,11 @@ class SettingsPage(BasePage):
             text_color=self.colors.text_primary
         ).pack(anchor="w", pady=(0, 4))
 
-        self.language_var = ctk.StringVar(value=self.config.get("language", "fr"))
+        # Map internal ("fr") -> display ("Francais")
+        lang_display_map = {"fr": "Francais", "en": "English"}
+        self.language_var = ctk.StringVar(
+            value=lang_display_map.get(self.config.get("language", "fr"), "Francais")
+        )
         lang_menu = ctk.CTkOptionMenu(
             content,
             values=["Francais", "English"],
@@ -214,7 +226,9 @@ class SettingsPage(BasePage):
             textvariable=self.log_dir,
             fg_color=self.colors.bg_light,
             border_color=self.colors.border,
-            font=("Segoe UI", 11)
+            text_color=self.colors.text_primary,
+            font=("Segoe UI", 11),
+            placeholder_text="ex: C:\\Users\\...\\logs"
         )
         log_entry.pack(side="left", fill="x", expand=True, padx=(0, 8))
 
@@ -242,15 +256,20 @@ class SettingsPage(BasePage):
 
         toolkit_settings = self.config.get_module_settings("toolkit")
 
+        # Map internal ("medium") -> display ("Moyen")
+        level_display_map = {"low": "Faible", "medium": "Moyen", "high": "Fort"}
         self.compression_level = ctk.StringVar(
-            value=toolkit_settings.get("compression_level", "medium")
+            value=level_display_map.get(
+                toolkit_settings.get("compression_level", "medium"), "Moyen"
+            )
         )
         ctk.CTkSegmentedButton(
             content,
             values=["Faible", "Moyen", "Fort"],
             variable=self.compression_level,
             fg_color=self.colors.bg_light,
-            selected_color=self.colors.primary
+            selected_color=self.colors.primary,
+            selected_hover_color=self.colors.primary_hover
         ).pack(fill="x", pady=(0, 12))
 
         # Image quality
@@ -366,6 +385,47 @@ class SettingsPage(BasePage):
         )
         open_folder_btn.pack(fill="x")
 
+    def _setup_auto_save(self):
+        """Setup auto-save traces on all settings variables."""
+        self._save_job = None
+        for var in (self.theme_var, self.language_var, self.continue_on_error,
+                    self.max_workers, self.log_level, self.save_logs,
+                    self.log_dir, self.compression_level, self.image_quality):
+            var.trace_add("write", self._on_setting_changed)
+
+    def _on_setting_changed(self, *_args):
+        """Apply theme live and debounce config save."""
+        theme_map = {"Sombre": "dark", "Clair": "light", "Systeme": "system"}
+        ctk.set_appearance_mode(theme_map.get(self.theme_var.get(), "dark"))
+
+        if self._save_job:
+            self.after_cancel(self._save_job)
+        self._save_job = self.after(300, self._do_save)
+
+    def _do_save(self):
+        """Persist all settings to config file."""
+        theme_map = {"Sombre": "dark", "Clair": "light", "Systeme": "system"}
+        self.config.set("theme", theme_map.get(self.theme_var.get(), "dark"))
+
+        lang_map = {"Francais": "fr", "English": "en"}
+        self.config.set("language", lang_map.get(self.language_var.get(), "fr"))
+
+        self.config.set("continue_on_error", self.continue_on_error.get())
+        self.config.set("max_workers", int(self.max_workers.get()))
+
+        self.config.set("log_level", self.log_level.get())
+        self.config.set("save_logs", self.save_logs.get())
+        self.config.set("log_dir", self.log_dir.get())
+
+        level_map = {"Faible": "low", "Moyen": "medium", "Fort": "high"}
+        self.config.update_module_settings("toolkit", {
+            "compression_level": level_map.get(self.compression_level.get(), "medium"),
+            "image_quality": self.image_quality.get()
+        })
+
+        self.config.save()
+        self._save_job = None
+
     def _browse_log_dir(self):
         """Browse for log directory."""
         from tkinter import filedialog
@@ -374,31 +434,8 @@ class SettingsPage(BasePage):
             self.log_dir.set(path)
 
     def _save_settings(self):
-        """Save all settings."""
-        # General
-        theme_map = {"Sombre": "dark", "Clair": "light", "Systeme": "system"}
-        self.config.set("theme", theme_map.get(self.theme_var.get(), "dark"))
-
-        lang_map = {"Francais": "fr", "English": "en"}
-        self.config.set("language", lang_map.get(self.language_var.get(), "fr"))
-
-        # Processing
-        self.config.set("continue_on_error", self.continue_on_error.get())
-        self.config.set("max_workers", int(self.max_workers.get()))
-
-        # Logging
-        self.config.set("log_level", self.log_level.get())
-        self.config.set("save_logs", self.save_logs.get())
-        self.config.set("log_dir", self.log_dir.get())
-
-        # Module settings
-        level_map = {"Faible": "low", "Moyen": "medium", "Fort": "high"}
-        self.config.update_module_settings("toolkit", {
-            "compression_level": level_map.get(self.compression_level.get(), "medium"),
-            "image_quality": self.image_quality.get()
-        })
-
-        self.config.save()
+        """Save all settings (manual button)."""
+        self._do_save()
         self.log_success("Parametres sauvegardes")
 
     def _reset_settings(self):
@@ -416,12 +453,15 @@ class SettingsPage(BasePage):
     def _open_config_folder(self):
         """Open configuration folder."""
         import subprocess
+        import sys
         config_dir = str(self.config.CONFIG_DIR)
 
-        if os.name == 'nt':  # Windows
+        if sys.platform == 'win32':  # Windows
             os.startfile(config_dir)
-        elif os.name == 'posix':  # macOS/Linux
-            subprocess.run(['open' if os.uname().sysname == 'Darwin' else 'xdg-open', config_dir])
+        elif sys.platform == 'darwin':  # macOS
+            subprocess.run(['open', config_dir])
+        else:  # Linux and other POSIX
+            subprocess.run(['xdg-open', config_dir])
 
     def _get_workflow_steps(self) -> List[WorkflowStep]:
         """Get workflow steps."""

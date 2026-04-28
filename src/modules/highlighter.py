@@ -45,10 +45,21 @@ COLOR_PALETTES = {
 
 @dataclass
 class HighlightWord:
-    """Word to highlight with its color."""
+    """Word to highlight with its color.
+
+    Attributes:
+        word: the literal string to match (no regex).
+        color: highlight color (hex or palette name).
+        case_sensitive: when True, match only exact casing.
+        whole_word: when True, match only complete words. Matching uses
+            ``page.get_text('words')`` to enumerate individual word
+            rectangles — leading/trailing punctuation is stripped so
+            ``"Test."`` still matches ``"Test"``.
+    """
     word: str
     color: str = "#FFFF00"
     case_sensitive: bool = False
+    whole_word: bool = False
 
 
 @dataclass
@@ -107,6 +118,7 @@ class PDFHighlighter:
             return result
 
         try:
+            import re
             doc = fitz.open(input_path)
             total_pages = doc.page_count
             words_found = {w.word: 0 for w in words}
@@ -126,15 +138,45 @@ class PDFHighlighter:
                 page = doc[page_num]
                 page_modified = False
 
-                for highlight_word in words:
-                    # Search for word
-                    flags = 0 if highlight_word.case_sensitive else fitz.TEXT_PRESERVE_WHITESPACE
+                # Enumerate word rectangles once per page (only needed for
+                # whole-word mode, but the call is cheap enough to amortize).
+                page_words_cache = None
 
-                    # Find all instances of the word
-                    text_instances = page.search_for(
-                        highlight_word.word,
-                        quads=True
-                    )
+                for highlight_word in words:
+                    text_instances: List = []
+
+                    if highlight_word.whole_word:
+                        # TRUE word-boundary matching: enumerate every word
+                        # rectangle via PyMuPDF's word layout and compare after
+                        # stripping leading/trailing punctuation, so "Test." on
+                        # the page still matches the query "Test".
+                        if page_words_cache is None:
+                            page_words_cache = page.get_text("words")
+                        target = highlight_word.word
+                        target_cmp = target if highlight_word.case_sensitive else target.lower()
+                        for word_tuple in page_words_cache:
+                            # Tuple shape: (x0, y0, x1, y1, text, block, line, word)
+                            x0, y0, x1, y1, word_text, *_ = word_tuple
+                            stripped = re.sub(r"^\W+|\W+$", "", word_text, flags=re.UNICODE)
+                            cmp_val = stripped if highlight_word.case_sensitive else stripped.lower()
+                            if cmp_val == target_cmp:
+                                text_instances.append(fitz.Rect(x0, y0, x1, y1))
+                    else:
+                        # Substring search (matches "running" inside "runnings")
+                        # PyMuPDF's search_for is case-insensitive by default.
+                        quads = page.search_for(highlight_word.word, quads=True)
+                        if highlight_word.case_sensitive:
+                            # Post-filter: re-extract the text under each quad
+                            # and drop rectangles whose text casing differs.
+                            filtered = []
+                            for q in quads:
+                                rect = q.rect if hasattr(q, "rect") else q
+                                actual = page.get_textbox(rect) or ""
+                                if highlight_word.word in actual:
+                                    filtered.append(q)
+                            text_instances = filtered
+                        else:
+                            text_instances = list(quads)
 
                     if not text_instances:
                         continue
