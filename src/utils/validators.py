@@ -1,5 +1,24 @@
 """
 Input validation utilities for PDF Tools Pro.
+
+Two coexistent conventions
+--------------------------
+This module exposes two return shapes for historical reasons:
+
+1. ``Validators.<name>(...) -> Tuple[bool, str]`` -- legacy ergonomic shape
+   used by every static method on the :class:`Validators` class. Returned
+   ``(is_valid, error_message)``. Use ``Validators.to_validation_result(...)``
+   to lift such a tuple into a :class:`ValidationResult` when a structured
+   form is needed.
+
+2. Module-level functions (``validate_disk_space``,
+   ``validate_output_path``, ``read_file_with_encoding_fallback``) return
+   :class:`ValidationResult` directly. They were added later to convey
+   richer information (error code, warnings, file_info).
+
+Both shapes are intentional. New code SHOULD prefer the dataclass form
+when the caller needs structured handling; quick yes/no checks may keep
+the tuple shape.
 """
 
 import os
@@ -249,8 +268,23 @@ class Validators:
 
     @staticmethod
     def hex_to_rgb(hex_color: str) -> Tuple[float, float, float]:
-        """Convert hex color to RGB tuple (0-1 range)."""
+        """Convert hex color to RGB tuple in the **0-1 normalized range**.
+
+        Args:
+            hex_color: ``"#RRGGBB"`` or ``"RRGGBB"`` string.
+
+        Returns:
+            ``(r, g, b)`` with each component in ``[0.0, 1.0]``. This is
+            the format expected by :meth:`rgb_to_hex` and PyMuPDF's
+            ``set_colors`` helpers.
+
+        Raises:
+            ValueError: when ``hex_color`` is not a valid 6-digit hex
+                color (after the optional leading ``#``).
+        """
         hex_color = hex_color.lstrip('#')
+        if len(hex_color) != 6 or not all(c in '0123456789abcdefABCDEF' for c in hex_color):
+            raise ValueError(f"Invalid hex color: '{hex_color}'. Expected '#RRGGBB'.")
         r = int(hex_color[0:2], 16) / 255
         g = int(hex_color[2:4], 16) / 255
         b = int(hex_color[4:6], 16) / 255
@@ -258,11 +292,59 @@ class Validators:
 
     @staticmethod
     def rgb_to_hex(r: float, g: float, b: float) -> str:
-        """Convert RGB (0-1 range) to hex color."""
+        """Convert RGB (**0-1 normalized range**) to hex color.
+
+        The function deliberately rejects out-of-range values rather than
+        wrapping around silently: passing ``(255, 255, 0)`` would have
+        produced bogus output (``"#fe01fe0100"``) on the previous version.
+
+        Args:
+            r, g, b: each component in ``[0.0, 1.0]``. Use
+                :meth:`hex_to_rgb` to convert from a hex string, or
+                normalize 0-255 ints with ``v / 255`` before calling.
+
+        Returns:
+            Lower-case hex color of the form ``"#rrggbb"``.
+
+        Raises:
+            ValueError: when any component is outside ``[0.0, 1.0]``.
+        """
+        for name, v in (("r", r), ("g", g), ("b", b)):
+            if not (0.0 <= v <= 1.0):
+                raise ValueError(
+                    f"rgb_to_hex expects components in [0.0, 1.0]; "
+                    f"got {name}={v}. For 0-255 ints, divide by 255 first."
+                )
         return '#{:02x}{:02x}{:02x}'.format(
-            int(r * 255),
-            int(g * 255),
-            int(b * 255)
+            int(round(r * 255)),
+            int(round(g * 255)),
+            int(round(b * 255)),
+        )
+
+    @staticmethod
+    def to_validation_result(
+        result: Tuple[bool, str],
+        error_code: Optional['ValidationErrorCode'] = None,
+    ) -> 'ValidationResult':
+        """Lift a legacy ``(bool, str)`` tuple into a :class:`ValidationResult`.
+
+        Useful when a caller using the structured form interacts with one
+        of the static :class:`Validators` methods.
+
+        Example::
+
+            tup = Validators.validate_pdf_file(path)
+            vr = Validators.to_validation_result(
+                tup, error_code=ValidationErrorCode.INVALID_FORMAT,
+            )
+            if not vr.is_valid:
+                logger.error(vr.error_message)
+        """
+        is_valid, msg = result
+        return ValidationResult(
+            is_valid=is_valid,
+            error_code=None if is_valid else error_code,
+            error_message=msg or None,
         )
 
 
