@@ -52,7 +52,9 @@ class MainWindow(ctk.CTk):
 
     def _configure_window(self):
         """Configure main window properties."""
-        self.title("PDF Tools Pro")
+        # Title format follows the audit checklist (Phase G.4):
+        # ``{PROJECT_NAME} v{VERSION} - {TAGLINE}``
+        self.title("PDF Tools Pro v1.0.0 - Professional PDF Processing Suite")
 
         # 90% of screen size
         screen_width = self.winfo_screenwidth()

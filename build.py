@@ -1,26 +1,51 @@
 #!/usr/bin/env python3
-"""Build PDFTools executable with PyInstaller.
+"""Build PDF Tools Pro executable with PyInstaller.
 
-Usage:
-    python build.py                # Production build (windowed, stripped)
-    python build.py --debug        # Debug build (console visible)
-    python build.py --light        # Light build (no heavy libs embedded)
-    python build.py --spec         # Use .spec files from build_packaging/
+Unified CLI per the audit prompt (Phase G.2):
+
+    python build.py debug      # Debug build: console, --debug=imports, --noupx
+    python build.py release    # Release-light: --windowed, optimized excludes
+    python build.py all        # Both profiles
+    python build.py clean      # Purge build/, dist/, *.spec
+
+Profiles:
+    debug   -> dist/PDFToolsPro-debug.exe   (console visible, larger, fast feedback)
+    release -> dist/PDFToolsPro.exe         (windowed, no console, target <80 MB)
+
+Common flags applied to both profiles:
+    --onefile, --icon=assets/icons/icone.ico
+    --add-data assets;assets
+    --hidden-imports for fitz/PyPDF2/customtkinter/openpyxl/pandas/reportlab/PIL
+
+Release-only:
+    --windowed, --noupx (UPX triggers AV false positives)
+
+Debug-only:
+    --console, --debug=imports, --noupx
 """
 
-import subprocess
-import sys
+from __future__ import annotations
+
+import argparse
 import os
 import shutil
-import argparse
+import subprocess
+import sys
 from pathlib import Path
 
 # Prevent recursion errors during PyInstaller analysis (pandas/numpy deep graphs)
 sys.setrecursionlimit(10000)
 
-APP_NAME = "PDFToolsPro"
-VERSION = "1.0.0"
+# ---------------------------------------------------------------------------
+# Build configuration
+# ---------------------------------------------------------------------------
+PROJECT_NAME = "PDFToolsPro"
+PROJECT_VERSION = "1.0.0"
 ICON = "assets/icons/icone.ico"
+
+PROJECT_DIR = Path(__file__).resolve().parent
+DIST_DIR = PROJECT_DIR / "dist"
+BUILD_DIR = PROJECT_DIR / "build"
 
 HIDDEN_IMPORTS = [
     # UI
@@ -43,165 +68,231 @@ HIDDEN_IMPORTS = [
     "unidecode",
     # Tkinter internals
     "tkinter", "tkinter.filedialog", "tkinter.messagebox", "_tkinter",
-    # Packaging (customtkinter dependency)
+    # customtkinter dependency
     "packaging", "packaging.version", "packaging.requirements",
 ]
 
+# Excluded by default for both profiles -- these libs are NOT used by the
+# app and pulling them in via auto-discovery causes hook errors / bloat.
 EXCLUDE_MODULES = [
-    # Unused scientific/ML libs
+    # Scientific / ML
     "scipy", "cv2", "dlib", "moviepy", "whisper",
     "matplotlib", "seaborn", "sklearn", "tensorflow", "torch",
-    # Unused office/COM
+    # Office / COM
     "oletools", "win32com", "pythoncom", "pywintypes",
-    # Networking (not needed)
+    # Networking
     "flask", "aiohttp", "openai", "requests",
-    # Unused misc (causes hook errors or bloat)
+    # IDE / notebooks
     "rich", "IPython", "notebook", "jupyter",
-    # Heavy deps pulled by pandas but not used by the app
+    # Heavy pandas optional deps
     "pyarrow", "numba", "llvmlite", "sqlalchemy",
     "pydantic", "fsspec", "lxml", "pygments",
 ]
 
+# Always-excluded (test / dev / packaging tooling)
 GLOBAL_EXCLUDES = [
-    # Test/dev tools
     "unittest", "test", "tests", "pytest", "pydoc", "doctest",
     "lib2to3", "ensurepip", "venv", "distutils",
     "setuptools", "pkg_resources", "pip",
     "tkinter.test", "idlelib",
-    # Test suites of bundled libs
     "matplotlib.tests", "numpy.tests", "pandas.tests", "scipy.tests",
+    "PIL.tests",
 ]
 
-# All heavy libs to strip in --light mode
-ALL_HEAVY_LIBS = [
-    "numpy", "pandas", "scipy", "cv2", "matplotlib", "seaborn",
-    "pymupdf", "fitz", "reportlab", "shapely", "dlib",
-    "moviepy", "whisper", "PIL", "Pillow",
-    "docx", "pptx", "openpyxl", "xlrd", "xlsxwriter",
-    "PyPDF2", "oletools", "win32com", "pythoncom", "pywintypes",
-    "customtkinter", "darkdetect", "requests", "pydantic",
-    "ollama", "rawpy", "imageio", "pillow_heif",
-    "tqdm", "exifread", "piexif", "tinydb", "edge_tts",
-    "flask", "aiohttp", "openai", "gtts", "praw", "bs4",
-    "CTkMessagebox", "CTkToolTip", "easygui",
-    "chardet", "unidecode", "send2trash", "yaml",
-    "tomli", "tomli_w", "pdfplumber",
-]
+SIZE_TARGET_MB = 80
 
 
-def build(light=False, debug=False, use_spec=False):
-    project_dir = Path(__file__).parent
-    dist_dir = project_dir / "dist"
-    build_dir = project_dir / "build"
+# ---------------------------------------------------------------------------
+# Build profiles
+# ---------------------------------------------------------------------------
+def build_profile(profile: str) -> Path:
+    """Build a single profile and return the path to the produced .exe.
 
-    # If using .spec files from build_packaging/
-    if use_spec:
-        spec_dir = project_dir / "build_packaging"
-        spec_name = "build_PDFToolsPro_debug.spec" if debug else "build_PDFToolsPro.spec"
-        spec_path = spec_dir / spec_name
-        if not spec_path.exists():
-            print(f"ERROR: {spec_path} not found")
-            sys.exit(1)
-        print(f"Building with {spec_name}...")
-        result = subprocess.run([
-            sys.executable, "-m", "PyInstaller",
-            str(spec_path),
-            "--distpath", str(dist_dir),
-            "--workpath", str(build_dir),
-            "--clean", "--noconfirm",
-        ], cwd=str(project_dir))
-        _post_build(result, dist_dir, build_dir, project_dir, debug)
-        return
+    Raises SystemExit on failure (PyInstaller non-zero return).
+    """
+    if profile not in ("debug", "release"):
+        raise ValueError(f"Unknown profile: {profile!r}")
 
-    suffix = "-light" if light else ("-debug" if debug else "")
-    output_name = f"{APP_NAME}{suffix}"
+    suffix = "-debug" if profile == "debug" else ""
+    output_name = f"{PROJECT_NAME}{suffix}"
 
-    # Clean build artifacts
-    if build_dir.exists():
-        shutil.rmtree(build_dir)
-    for spec in project_dir.glob("*.spec"):
+    # Clean stale build dir + .spec files only (keep prior dist exes around)
+    if BUILD_DIR.exists():
+        shutil.rmtree(BUILD_DIR)
+    for spec in PROJECT_DIR.glob("*.spec"):
         spec.unlink()
-    dist_dir.mkdir(exist_ok=True)
+    DIST_DIR.mkdir(exist_ok=True)
 
-    # Base command
-    window_mode = "--console" if debug else "--noconsole"
-    cmd = [
+    cmd: list[str] = [
         sys.executable, "-m", "PyInstaller",
-        "--onefile", window_mode,
+        "--onefile",
         "--name", output_name,
-        "--distpath", str(dist_dir),
-        "--workpath", str(build_dir),
-        "--specpath", str(project_dir),
+        "--distpath", str(DIST_DIR),
+        "--workpath", str(BUILD_DIR),
+        "--specpath", str(PROJECT_DIR),
         "--noconfirm",
+        "--noupx",  # always: UPX triggers AV false positives
     ]
 
-    # Strip and UPX only for production
-    if not debug:
-        cmd.append("--strip")
+    # Profile-specific flags
+    if profile == "debug":
+        cmd.extend(["--console", "--debug=imports"])
+    else:  # release
+        cmd.append("--windowed")
 
-    icon_path = project_dir / ICON
+    # Icon
+    icon_path = PROJECT_DIR / ICON
     if icon_path.exists():
         cmd.extend(["--icon", str(icon_path)])
 
-    if light:
-        keep = set(HIDDEN_IMPORTS)
-        for mod in ALL_HEAVY_LIBS:
-            if mod not in keep:
-                cmd.extend(["--exclude-module", mod])
-        for hi in HIDDEN_IMPORTS:
-            cmd.extend(["--hidden-import", hi])
-        for mod in GLOBAL_EXCLUDES:
-            cmd.extend(["--exclude-module", mod])
-    else:
-        for hi in HIDDEN_IMPORTS:
-            cmd.extend(["--hidden-import", hi])
-        for mod in EXCLUDE_MODULES + GLOBAL_EXCLUDES:
-            cmd.extend(["--exclude-module", mod])
+    # Hidden imports + excludes
+    for hi in HIDDEN_IMPORTS:
+        cmd.extend(["--hidden-import", hi])
+    for mod in EXCLUDE_MODULES + GLOBAL_EXCLUDES:
+        cmd.extend(["--exclude-module", mod])
 
-    # Bundle assets and src
-    for data_dir in ["assets", "src"]:
-        src_path = project_dir / data_dir
+    # Bundle assets + src
+    for data_dir in ("assets", "src"):
+        src_path = PROJECT_DIR / data_dir
         if src_path.exists():
             cmd.extend(["--add-data", f"{src_path}{os.pathsep}{data_dir}"])
 
-    cmd.append(str(project_dir / "main.py"))
+    cmd.append(str(PROJECT_DIR / "main.py"))
 
-    mode = "debug" if debug else ("light" if light else "production")
-    print(f"Building {output_name}.exe ({mode})...")
-    result = subprocess.run(cmd, cwd=str(project_dir))
-    _post_build(result, dist_dir, build_dir, project_dir, debug, output_name)
+    print(f"\n{'='*60}\nBuilding {output_name}.exe ({profile})...\n{'='*60}")
+    print(f"$ {' '.join(cmd[:8])} ...")
+    result = subprocess.run(cmd, cwd=str(PROJECT_DIR))
 
-
-def _post_build(result, dist_dir, build_dir, project_dir, debug, output_name=None):
-    """Post-build cleanup and verification."""
-    if build_dir.exists():
-        shutil.rmtree(build_dir)
-    for spec in project_dir.glob("*.spec"):
+    # Cleanup intermediate build dir + spec
+    if BUILD_DIR.exists():
+        shutil.rmtree(BUILD_DIR)
+    for spec in PROJECT_DIR.glob("*.spec"):
         spec.unlink()
 
-    if output_name is None:
-        output_name = "PDFToolsPro_DEBUG" if debug else "PDFToolsPro"
-
-    exe = dist_dir / f"{output_name}.exe"
-    if result.returncode == 0 and exe.exists():
-        size = exe.stat().st_size / (1024 * 1024)
-        print(f"OK: {exe.name} ({size:.1f} MB)")
-        if size > 100:
-            print(f"WARNING: Size exceeds 100 MB - review excludes")
-    else:
-        print("BUILD FAILED")
-        if not debug:
-            print("TIP: Run with --debug to diagnose the issue")
+    exe = DIST_DIR / f"{output_name}.exe"
+    if result.returncode != 0 or not exe.exists():
+        print(f"\nBUILD FAILED for profile {profile!r}.")
+        if profile == "release":
+            print("TIP: run `python build.py debug` to see the import trace.")
         sys.exit(1)
+
+    size_mb = exe.stat().st_size / (1024 * 1024)
+    print(f"\nOK  {exe.name}  size={size_mb:.1f} MB  target<={SIZE_TARGET_MB} MB")
+    if size_mb > SIZE_TARGET_MB:
+        print(f"WARNING: size exceeds {SIZE_TARGET_MB} MB -- review excludes")
+    return exe
+
+
+# ---------------------------------------------------------------------------
+# Smoke test (headless launch + kill)
+# ---------------------------------------------------------------------------
+def smoke_test_exe(exe_path: Path, timeout_s: float = 8.0) -> bool:
+    """Launch the EXE and kill it after ``timeout_s``.
+
+    Returns True if the process started and was killable cleanly. Crash
+    detection: if the process exits before the timeout with rc != 0, we
+    consider the smoke test failed.
+    """
+    if not exe_path.exists():
+        print(f"SMOKE FAIL: {exe_path} does not exist")
+        return False
+
+    print(f"\nSmoke launching {exe_path.name} (timeout={timeout_s}s)...")
+    try:
+        proc = subprocess.Popen(
+            [str(exe_path)],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+    except OSError as exc:
+        print(f"SMOKE FAIL: cannot launch: {exc}")
+        return False
+
+    try:
+        # Wait up to timeout_s; if it exits before that it's likely a crash.
+        rc = proc.wait(timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        # Expected: app entered mainloop. Kill it cleanly.
+        proc.terminate()
+        try:
+            proc.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+        print(f"SMOKE OK  : {exe_path.name} ran {timeout_s}s without crashing")
+        return True
+
+    # Process exited within the timeout window -> likely a crash
+    out = (proc.stdout.read() if proc.stdout else b"").decode(errors="replace")
+    err = (proc.stderr.read() if proc.stderr else b"").decode(errors="replace")
+    print(f"SMOKE FAIL: exit code {rc} after <{timeout_s}s")
+    if out.strip():
+        print(f"  stdout (tail):\n{out[-1000:]}")
+    if err.strip():
+        print(f"  stderr (tail):\n{err[-1000:]}")
+    return False
+
+
+# ---------------------------------------------------------------------------
+# CLI commands
+# ---------------------------------------------------------------------------
+def cmd_clean() -> None:
+    """Purge build/, dist/, *.spec at project root."""
+    removed = []
+    for path in (BUILD_DIR, DIST_DIR):
+        if path.exists():
+            shutil.rmtree(path)
+            removed.append(str(path.relative_to(PROJECT_DIR)))
+    for spec in PROJECT_DIR.glob("*.spec"):
+        spec.unlink()
+        removed.append(spec.name)
+    if removed:
+        print("Removed:")
+        for r in removed:
+            print(f"  - {r}")
+    else:
+        print("Nothing to clean.")
+
+
+def cmd_debug() -> None:
+    exe = build_profile("debug")
+    smoke_test_exe(exe)
+
+
+def cmd_release() -> None:
+    exe = build_profile("release")
+    smoke_test_exe(exe)
+
+
+def cmd_all() -> None:
+    cmd_debug()
+    cmd_release()
+
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description=f"Build {PROJECT_NAME} {PROJECT_VERSION}",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=__doc__,
+    )
+    parser.add_argument(
+        "command",
+        choices=("debug", "release", "all", "clean"),
+        help="What to do.",
+    )
+    args = parser.parse_args()
+
+    cmds = {
+        "debug":   cmd_debug,
+        "release": cmd_release,
+        "all":     cmd_all,
+        "clean":   cmd_clean,
+    }
+    cmds[args.command]()
+    return 0
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=f"Build {APP_NAME}")
-    parser.add_argument("--light", action="store_true",
-                        help="Light build without heavy libraries")
-    parser.add_argument("--debug", action="store_true",
-                        help="Debug build with console visible")
-    parser.add_argument("--spec", action="store_true",
-                        help="Use .spec files from build_packaging/")
-    args = parser.parse_args()
-    build(light=args.light, debug=args.debug, use_spec=args.spec)
+    sys.exit(main())
