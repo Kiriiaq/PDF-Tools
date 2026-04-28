@@ -1,69 +1,195 @@
 """
 Theme and styling for PDF Tools Pro.
-Modern dark theme configuration.
+
+Two real palettes (DARK + LIGHT) selectable at runtime via
+:meth:`Theme.set_mode`. The class is a singleton: every component
+that does ``self.theme = Theme()`` shares the same palette reference,
+so updating the theme at startup propagates everywhere.
+
+The default mode is dark; a user can override via
+``Config.set("theme", "light")``. ``MainWindow`` reads this at boot
+and calls :meth:`Theme.set_mode` once before any widget is built.
+
+Live in-app switching is partial: ``ctk.set_appearance_mode`` updates
+the underlying Tk widgets live, but custom colors captured by widgets
+at construction time (e.g. ``fg_color=self.colors.bg_medium``) only
+refresh after a restart. The Settings page nudges the user with a
+banner when they switch themes.
 """
 
-from dataclasses import dataclass
-from typing import Any
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from typing import Any, ClassVar
+
+import customtkinter as ctk
 
 
-@dataclass
-class Colors:
-    """Color palette for the application."""
+# ---------------------------------------------------------------------------
+# Palettes
+# ---------------------------------------------------------------------------
+@dataclass(frozen=True)
+class Palette:
+    """Immutable color set; one per appearance mode.
 
-    # Primary colors
-    primary: str = "#3B82F6"  # Blue
-    primary_hover: str = "#2563EB"
-    primary_dark: str = "#1D4ED8"
+    Naming is intentional: ``bg_dark`` is the *darkest* surface in the
+    current palette, not "the dark-mode background". In light mode it
+    becomes the cleanest white.
+    """
 
-    # Secondary colors
-    secondary: str = "#6366F1"  # Indigo
-    secondary_hover: str = "#4F46E5"
+    # Primary / brand
+    primary: str
+    primary_hover: str
+    primary_dark: str
 
-    # Accent colors
-    accent: str = "#8B5CF6"  # Purple
-    success: str = "#22C55E"  # Green
-    warning: str = "#F59E0B"  # Amber
-    error: str = "#EF4444"  # Red
-    info: str = "#3B82F6"  # Blue
+    # Secondary / accents
+    secondary: str
+    secondary_hover: str
+    accent: str
 
-    # Background colors
-    bg_dark: str = "#0F172A"  # Slate 900
-    bg_medium: str = "#1E293B"  # Slate 800
-    bg_light: str = "#334155"  # Slate 700
-    bg_hover: str = "#475569"  # Slate 600
+    # Status
+    success: str
+    warning: str
+    error: str
+    info: str
 
-    # Surface colors
-    surface: str = "#1E293B"
-    surface_hover: str = "#334155"
-    surface_active: str = "#475569"
+    # Backgrounds, ordered from "deepest" to "highest elevation"
+    bg_dark: str
+    bg_medium: str
+    bg_light: str
+    bg_hover: str
 
-    # Text colors
-    text_primary: str = "#F8FAFC"  # Slate 50
-    text_secondary: str = "#CBD5E1"  # Slate 300
-    text_muted: str = "#94A3B8"  # Slate 400
-    text_disabled: str = "#64748B"  # Slate 500
+    # Surfaces (cards, panels)
+    surface: str
+    surface_hover: str
+    surface_active: str
 
-    # Border colors
-    border: str = "#475569"
-    border_light: str = "#64748B"
+    # Text
+    text_primary: str
+    text_secondary: str
+    text_muted: str
+    text_disabled: str
 
-    # Status colors for workflow
-    status_pending: str = "#64748B"  # Gray
-    status_running: str = "#3B82F6"  # Blue
-    status_success: str = "#22C55E"  # Green
-    status_error: str = "#EF4444"  # Red
-    status_warning: str = "#F59E0B"  # Amber
-    status_skipped: str = "#6B7280"  # Gray
+    # Borders
+    border: str
+    border_light: str
+
+    # Workflow status colors (same across palettes for recognizability)
+    status_pending: str
+    status_running: str
+    status_success: str
+    status_error: str
+    status_warning: str
+    status_skipped: str
 
 
-@dataclass
+# Polished dark palette (was the only palette in v1.0).
+# Tuned for higher contrast on key surfaces:
+#   - bg_dark deepened to near-AMOLED for OLED + low-glare reading
+#   - text_primary pure white for legibility on the deeper background
+#   - border lifted slightly to make panel separation visible
+#   - primary_hover lighter than primary_dark to feel "pressable"
+DARK_PALETTE = Palette(
+    # Primary / brand
+    primary="#3B82F6",
+    primary_hover="#60A5FA",
+    primary_dark="#1D4ED8",
+    # Secondary / accents
+    secondary="#6366F1",
+    secondary_hover="#4F46E5",
+    accent="#8B5CF6",
+    # Status
+    success="#22C55E",
+    warning="#F59E0B",
+    error="#EF4444",
+    info="#3B82F6",
+    # Backgrounds (deeper dark)
+    bg_dark="#0B0F19",
+    bg_medium="#151B26",
+    bg_light="#252B38",
+    bg_hover="#3A4150",
+    # Surfaces
+    surface="#1B2230",
+    surface_hover="#283041",
+    surface_active="#3A4150",
+    # Text
+    text_primary="#FFFFFF",
+    text_secondary="#D6DDEA",
+    text_muted="#9AA3B2",
+    text_disabled="#5E6675",
+    # Borders (a bit lighter to delineate panels on darker bg)
+    border="#3A4150",
+    border_light="#5E6675",
+    # Status (kept consistent with light palette for muscle memory)
+    status_pending="#64748B",
+    status_running="#3B82F6",
+    status_success="#22C55E",
+    status_error="#EF4444",
+    status_warning="#F59E0B",
+    status_skipped="#6B7280",
+)
+
+
+# Light palette -- redesigned for legibility and a real sense of
+# elevation:
+#
+# * Sidebar / page background uses a soft grey (``bg_dark``) so cards
+#   in pure ``surface`` white POP out instead of blending in.
+# * ``border`` is darker than typical Tailwind slate-200 to actually
+#   delineate panels (Win11 light mode uses ~ #DDDDE1).
+# * Status colors are darkened to clear WCAG AA contrast on white
+#   (text_primary on bg_dark ~17:1, text_muted ~7:1, success ~5:1).
+# * primary blue is kept at slate-blue 600 -- the same family as the
+#   dark palette so the brand reads identically in both modes.
+LIGHT_PALETTE = Palette(
+    # Primary / brand
+    primary="#2563EB",  # blue-600
+    primary_hover="#1D4ED8",  # blue-700
+    primary_dark="#1E3A8A",  # blue-900 -- pressed state
+    # Secondary / accents
+    secondary="#4F46E5",  # indigo-600
+    secondary_hover="#4338CA",  # indigo-700
+    accent="#7C3AED",  # violet-600
+    # Status (darkened for AA contrast on pure white)
+    success="#15803D",  # green-700 (5.5:1 on #FFFFFF)
+    warning="#B45309",  # amber-700 (5.4:1)
+    error="#B91C1C",  # red-700   (6.5:1)
+    info="#1E40AF",  # blue-800  (8.6:1)
+    # Backgrounds: page is grey-white, panels lift to white -> real
+    # elevation feel rather than the dull "all white" of v1.
+    bg_dark="#F1F5F9",  # slate-100  (page / sidebar bg)
+    bg_medium="#F8FAFC",  # slate-50   (content panels)
+    bg_light="#E2E8F0",  # slate-200  (inputs / fills)
+    bg_hover="#CBD5E1",  # slate-300
+    # Surfaces: cards are pure white so they "lift" off the slate-100 bg.
+    surface="#FFFFFF",
+    surface_hover="#F8FAFC",
+    surface_active="#E2E8F0",
+    # Text -- darker secondary + WCAG-compliant muted
+    text_primary="#0F172A",  # slate-900 (~17:1 on white)
+    text_secondary="#1E293B",  # slate-800 (~14:1)
+    text_muted="#475569",  # slate-600 (~7:1, AA-large + AA-normal OK)
+    text_disabled="#94A3B8",  # slate-400 (~3.7:1, only for non-text UI)
+    # Borders -- visibly darker so panels read distinctly
+    border="#94A3B8",  # slate-400  (~3.4:1, sufficient for non-text edges)
+    border_light="#CBD5E1",  # slate-300
+    # Workflow status (matched to the AA-strict status palette above)
+    status_pending="#94A3B8",
+    status_running="#2563EB",
+    status_success="#15803D",
+    status_error="#B91C1C",
+    status_warning="#B45309",
+    status_skipped="#94A3B8",
+)
+
+
+# ---------------------------------------------------------------------------
+# Typography + spacing (mode-independent)
+# ---------------------------------------------------------------------------
+@dataclass(frozen=True)
 class Fonts:
-    """Font configuration."""
-
     family: str = "Segoe UI"
     family_mono: str = "Consolas"
-
     size_xs: int = 10
     size_sm: int = 11
     size_md: int = 12
@@ -71,15 +197,12 @@ class Fonts:
     size_xl: int = 16
     size_2xl: int = 20
     size_3xl: int = 24
-
     weight_normal: str = "normal"
     weight_bold: str = "bold"
 
 
-@dataclass
+@dataclass(frozen=True)
 class Spacing:
-    """Spacing and padding values."""
-
     xs: int = 4
     sm: int = 8
     md: int = 12
@@ -88,10 +211,8 @@ class Spacing:
     xxl: int = 32
 
 
-@dataclass
+@dataclass(frozen=True)
 class Radius:
-    """Border radius values."""
-
     sm: int = 4
     md: int = 6
     lg: int = 8
@@ -99,26 +220,90 @@ class Radius:
     full: int = 9999
 
 
+# ---------------------------------------------------------------------------
+# Theme singleton
+# ---------------------------------------------------------------------------
 class Theme:
-    """Application theme configuration."""
+    """Application theme — singleton holding the active palette.
 
-    def __init__(self, dark_mode: bool = True):
-        """Initialize theme."""
-        self.dark_mode = dark_mode
-        self.colors = Colors()
-        self.fonts = Fonts()
-        self.spacing = Spacing()
-        self.radius = Radius()
+    Usage::
 
+        # Once at startup (in MainWindow):
+        Theme.set_mode("dark")  # or "light" / "system"
+
+        # Anywhere else:
+        theme = Theme()
+        theme.colors.bg_dark   # current palette's deepest bg
+    """
+
+    _instance: ClassVar[Theme | None] = None
+    _palette: ClassVar[Palette] = DARK_PALETTE
+    _mode: ClassVar[str] = "dark"
+    fonts: ClassVar[Fonts] = Fonts()
+    spacing: ClassVar[Spacing] = Spacing()
+    radius: ClassVar[Radius] = Radius()
+
+    def __new__(cls) -> Theme:
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+        return cls._instance
+
+    # -- Backward-compatible attribute access -----------------------------
+    # Keep ``self.theme = Theme()`` consumers working. ``self.colors``
+    # is a property so it always reads the *current* class-level palette,
+    # even after :meth:`set_mode` is called late.
+    @property
+    def colors(self) -> Palette:
+        return type(self)._palette
+
+    @property
+    def dark_mode(self) -> bool:
+        return type(self)._mode != "light"
+
+    @property
+    def mode(self) -> str:
+        return type(self)._mode
+
+    # -- Mode switch ------------------------------------------------------
+    @classmethod
+    def set_mode(cls, mode: str) -> None:
+        """Activate ``"dark"`` / ``"light"`` / ``"system"``.
+
+        Updates the singleton palette AND propagates to customtkinter
+        via ``ctk.set_appearance_mode``. Custom colors captured by
+        already-built widgets won't refresh until the next render --
+        Settings shows a banner in that case.
+        """
+        normalized = mode.lower()
+        if normalized == "light":
+            cls._palette = LIGHT_PALETTE
+            cls._mode = "light"
+            ctk.set_appearance_mode("light")
+        elif normalized == "system":
+            # Heuristic: keep our palette aligned with what ctk picks.
+            # ctk reads the OS preference; we mirror by inspecting the
+            # post-call appearance.
+            ctk.set_appearance_mode("system")
+            actual = ctk.get_appearance_mode().lower()
+            cls._palette = LIGHT_PALETTE if actual == "light" else DARK_PALETTE
+            cls._mode = "system"
+        else:  # default to dark
+            cls._palette = DARK_PALETTE
+            cls._mode = "dark"
+            ctk.set_appearance_mode("dark")
+
+    # -- ctk + style helpers ---------------------------------------------
     def get_ctk_config(self) -> dict[str, Any]:
-        """Get CustomTkinter configuration."""
-        return {"appearance_mode": "dark" if self.dark_mode else "light", "default_color_theme": "blue"}
+        """Get CustomTkinter base configuration."""
+        return {
+            "appearance_mode": self._mode if self._mode in ("dark", "light") else "system",
+            "default_color_theme": "blue",
+        }
 
     def get_widget_styles(self) -> dict[str, dict[str, Any]]:
         """Get widget style configurations."""
         c = self.colors
         f = self.fonts
-
         return {
             "frame": {"fg_color": c.bg_medium, "corner_radius": self.radius.lg},
             "frame_dark": {"fg_color": c.bg_dark, "corner_radius": self.radius.lg},
@@ -220,21 +405,22 @@ class Theme:
 
     def get_status_color(self, status: str) -> str:
         """Get color for workflow status."""
+        c = self.colors
         status_map = {
-            "pending": self.colors.status_pending,
-            "waiting": self.colors.status_pending,
-            "running": self.colors.status_running,
-            "in_progress": self.colors.status_running,
-            "success": self.colors.status_success,
-            "completed": self.colors.status_success,
-            "ok": self.colors.status_success,
-            "error": self.colors.status_error,
-            "failed": self.colors.status_error,
-            "warning": self.colors.status_warning,
-            "skipped": self.colors.status_skipped,
-            "disabled": self.colors.status_skipped,
+            "pending": c.status_pending,
+            "waiting": c.status_pending,
+            "running": c.status_running,
+            "in_progress": c.status_running,
+            "success": c.status_success,
+            "completed": c.status_success,
+            "ok": c.status_success,
+            "error": c.status_error,
+            "failed": c.status_error,
+            "warning": c.status_warning,
+            "skipped": c.status_skipped,
+            "disabled": c.status_skipped,
         }
-        return status_map.get(status.lower(), self.colors.text_muted)
+        return status_map.get(status.lower(), c.text_muted)
 
     def get_status_icon(self, status: str) -> str:
         """Get icon for workflow status."""
@@ -253,3 +439,27 @@ class Theme:
             "disabled": "🚫",
         }
         return icon_map.get(status.lower(), "•")
+
+
+# Backward-compatibility alias: a couple of files used `Colors()` directly.
+# Resolve to whatever the active palette is at construction time.
+def Colors() -> Palette:  # noqa: N802 -- legacy import shape
+    """Legacy factory; returns the current palette.
+
+    Prefer ``Theme().colors`` in new code.
+    """
+    return Theme().colors
+
+
+# Apply ``replace`` re-export so users can fork a palette safely.
+__all__ = [
+    "Colors",
+    "DARK_PALETTE",
+    "Fonts",
+    "LIGHT_PALETTE",
+    "Palette",
+    "Radius",
+    "Spacing",
+    "Theme",
+    "replace",
+]

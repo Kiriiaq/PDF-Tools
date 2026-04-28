@@ -67,8 +67,12 @@ class MainWindow(ctk.CTk):
         self.geometry(f"{width}x{height}+{x}+{y}")
         self.minsize(1200, 700)
 
-        # Set theme
-        ctk.set_appearance_mode("dark")
+        # Apply theme from saved config (defaults to ``dark`` on first
+        # run). Theme.set_mode is the single source of truth; it both
+        # picks the palette and forwards to ctk.set_appearance_mode.
+        from ..core.config import Config
+
+        Theme.set_mode(Config().get("theme", "dark"))
         ctk.set_default_color_theme("blue")
 
         # Configure window colors

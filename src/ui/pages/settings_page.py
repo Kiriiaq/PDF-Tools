@@ -19,8 +19,12 @@ class SettingsPage(BasePage):
         """Initialize settings page."""
         super().__init__(master, **kwargs)
         self.module_name = "Settings"
-        self.title = "Parametres"
+        self.title = "Paramètres"
         self.description = "Configuration de l'application"
+        # Captured on _setup_auto_save so we know whether the user
+        # actually changed the theme during this session and therefore
+        # whether the restart banner should be shown.
+        self._initial_theme: str = ""
 
     def _create_widgets(self):
         """Create settings page widgets."""
@@ -68,43 +72,54 @@ class SettingsPage(BasePage):
 
     def _create_general_settings(self, parent):
         """Create general settings section."""
-        content = self._create_section(parent, "General", "")
+        content = self._create_section(parent, "Général", "")
 
         # Theme
-        ctk.CTkLabel(content, text="Theme", font=("Segoe UI", 12), text_color=self.colors.text_primary).pack(
+        ctk.CTkLabel(content, text="Thème", font=("Segoe UI", 12), text_color=self.colors.text_primary).pack(
             anchor="w", pady=(0, 4)
         )
 
         # Map internal config value ("dark") -> display value ("Sombre")
-        theme_display_map = {"dark": "Sombre", "light": "Clair", "system": "Systeme"}
+        theme_display_map = {"dark": "Sombre", "light": "Clair", "system": "Système"}
         self.theme_var = ctk.StringVar(value=theme_display_map.get(self.config.get("theme", "dark"), "Sombre"))
         theme_menu = ctk.CTkSegmentedButton(
             content,
-            values=["Sombre", "Clair", "Systeme"],
+            values=["Sombre", "Clair", "Système"],
             variable=self.theme_var,
             fg_color=self.colors.bg_light,
             selected_color=self.colors.primary,
             selected_hover_color=self.colors.primary_hover,
         )
-        theme_menu.pack(fill="x", pady=(0, 12))
+        theme_menu.pack(fill="x", pady=(0, 6))
 
-        # Language
+        # Inline notice that surfaces only after the user actually
+        # changes the theme (kept hidden initially).
+        self.theme_restart_banner = ctk.CTkLabel(
+            content,
+            text="ⓘ Redémarre l'application pour appliquer entièrement le nouveau thème.",
+            font=("Segoe UI", 10),
+            text_color=self.colors.warning,
+            anchor="w",
+            wraplength=420,
+            justify="left",
+        )
+        self.theme_restart_banner.pack(anchor="w", pady=(0, 12))
+        self.theme_restart_banner.pack_forget()  # hidden until needed
+
+        # Language: French only -- EN was unimplemented (no i18n
+        # back-end) and removed in v1.0.x. Display is read-only for
+        # transparency. The config field stays "fr" and isn't writable
+        # from the UI anymore.
         ctk.CTkLabel(content, text="Langue", font=("Segoe UI", 12), text_color=self.colors.text_primary).pack(
             anchor="w", pady=(0, 4)
         )
-
-        # Map internal ("fr") -> display ("Francais")
-        lang_display_map = {"fr": "Francais", "en": "English"}
-        self.language_var = ctk.StringVar(value=lang_display_map.get(self.config.get("language", "fr"), "Francais"))
-        lang_menu = ctk.CTkOptionMenu(
+        ctk.CTkLabel(
             content,
-            values=["Francais", "English"],
-            variable=self.language_var,
-            fg_color=self.colors.bg_light,
-            button_color=self.colors.primary,
-            dropdown_fg_color=self.colors.surface,
-        )
-        lang_menu.pack(anchor="w")
+            text="Français (seule langue prise en charge)",
+            font=("Segoe UI", 11),
+            text_color=self.colors.text_muted,
+            anchor="w",
+        ).pack(anchor="w")
 
     def _create_processing_settings(self, parent):
         """Create processing settings section."""
@@ -335,12 +350,18 @@ class SettingsPage(BasePage):
         )
         open_folder_btn.pack(fill="x")
 
+    # Display label -> stored key (kept here so _on_setting_changed and
+    # _do_save share the exact same source of truth).
+    _THEME_DISPLAY_TO_KEY = {"Sombre": "dark", "Clair": "light", "Système": "system"}
+
     def _setup_auto_save(self):
         """Setup auto-save traces on all settings variables."""
         self._save_job = None
+        # Snapshot the theme as displayed in the UI to detect a real
+        # change vs a cosmetic write. Used by the restart banner.
+        self._initial_theme = self.theme_var.get()
         for var in (
             self.theme_var,
-            self.language_var,
             self.continue_on_error,
             self.max_workers,
             self.log_level,
@@ -353,8 +374,19 @@ class SettingsPage(BasePage):
 
     def _on_setting_changed(self, *_args):
         """Apply theme live and debounce config save."""
-        theme_map = {"Sombre": "dark", "Clair": "light", "Systeme": "system"}
-        ctk.set_appearance_mode(theme_map.get(self.theme_var.get(), "dark"))
+        # Theme: the singleton owns both the palette swap AND the call
+        # to ctk.set_appearance_mode. Custom colors captured at
+        # construction won't refresh until restart -> show a banner
+        # but only after a real change vs the initial value.
+        theme_key = self._THEME_DISPLAY_TO_KEY.get(self.theme_var.get(), "dark")
+        from ..theme import Theme
+
+        Theme.set_mode(theme_key)
+
+        if self._initial_theme and self.theme_var.get() != self._initial_theme:
+            self.theme_restart_banner.pack(anchor="w", pady=(0, 12))
+        else:
+            self.theme_restart_banner.pack_forget()
 
         if self._save_job:
             self.after_cancel(self._save_job)
@@ -362,11 +394,9 @@ class SettingsPage(BasePage):
 
     def _do_save(self):
         """Persist all settings to config file."""
-        theme_map = {"Sombre": "dark", "Clair": "light", "Systeme": "system"}
-        self.config.set("theme", theme_map.get(self.theme_var.get(), "dark"))
-
-        lang_map = {"Francais": "fr", "English": "en"}
-        self.config.set("language", lang_map.get(self.language_var.get(), "fr"))
+        self.config.set("theme", self._THEME_DISPLAY_TO_KEY.get(self.theme_var.get(), "dark"))
+        # Language is fixed to French in v1.0.x (see _create_general_settings).
+        self.config.set("language", "fr")
 
         self.config.set("continue_on_error", self.continue_on_error.get())
         self.config.set("max_workers", int(self.max_workers.get()))
@@ -398,19 +428,18 @@ class SettingsPage(BasePage):
     def _save_settings(self):
         """Save all settings (manual button)."""
         self._do_save()
-        self.log_success("Parametres sauvegardes")
+        self.log_success("Paramètres sauvegardés")
 
     def _reset_settings(self):
         """Reset settings to defaults."""
         self.config.reset_to_defaults()
-        self.log_info("Parametres reinitialises")
+        self.log_info("Paramètres réinitialisés")
 
-        # Refresh UI (would need to reload page)
         from tkinter import messagebox
 
         messagebox.showinfo(
-            "Parametres reinitialises",
-            "Les parametres ont ete reinitialises. Redemarrez l'application pour appliquer les changements.",
+            "Paramètres réinitialisés",
+            "Les paramètres ont été réinitialisés. Redémarre l'application pour appliquer les changements.",
         )
 
     def _open_config_folder(self):
