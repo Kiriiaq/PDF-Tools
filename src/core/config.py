@@ -3,12 +3,14 @@ Configuration management for PDF Tools Pro.
 Unified configuration system using JSON.
 """
 
+from __future__ import annotations
+
 import json
 import os
-from dataclasses import dataclass, field, asdict
-from typing import Dict, Any, Optional, List
-from pathlib import Path
+from dataclasses import asdict, dataclass, field
 from enum import Enum
+from pathlib import Path
+from typing import Any, Dict, List, Optional
 
 
 class LogLevel(Enum):
@@ -81,17 +83,20 @@ class Config:
     CONFIG_FILE = CONFIG_DIR / "config.json"
     MAX_RECENT = 10
 
-    _instance: Optional['Config'] = None
-    _settings: Optional[AppSettings] = None
+    _instance: Optional["Config"] = None
+    # Type hint for the singleton's settings attribute. ``_initialize``
+    # always populates it before any caller observes it, so the rest of
+    # the class can rely on ``AppSettings`` (non-Optional).
+    _settings: AppSettings
 
-    def __new__(cls):
+    def __new__(cls) -> "Config":
         """Singleton pattern."""
         if cls._instance is None:
             cls._instance = super().__new__(cls)
             cls._instance._initialize()
         return cls._instance
 
-    def _initialize(self):
+    def _initialize(self) -> None:
         """Initialize configuration."""
         self.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
         self._settings = self._load()
@@ -105,16 +110,16 @@ class Config:
         """Load configuration from file."""
         if self.CONFIG_FILE.exists():
             try:
-                with open(self.CONFIG_FILE, 'r', encoding='utf-8') as f:
+                with open(self.CONFIG_FILE, "r", encoding="utf-8") as f:
                     data = json.load(f)
                 return AppSettings(**data)
             except (json.JSONDecodeError, TypeError):
                 pass
         return AppSettings()
 
-    def save(self):
+    def save(self) -> None:
         """Save configuration to file."""
-        with open(self.CONFIG_FILE, 'w', encoding='utf-8') as f:
+        with open(self.CONFIG_FILE, "w", encoding="utf-8") as f:
             json.dump(asdict(self._settings), f, indent=2, ensure_ascii=False)
 
     @property
@@ -126,40 +131,40 @@ class Config:
         """Get a setting value by key."""
         return getattr(self._settings, key, default)
 
-    def set(self, key: str, value: Any):
+    def set(self, key: str, value: Any) -> None:
         """Set a setting value."""
         if hasattr(self._settings, key):
             setattr(self._settings, key, value)
             self.save()
 
-    def add_recent_file(self, path: str):
+    def add_recent_file(self, path: str) -> None:
         """Add a file to recent files list."""
         if path in self._settings.recent_files:
             self._settings.recent_files.remove(path)
         self._settings.recent_files.insert(0, path)
-        self._settings.recent_files = self._settings.recent_files[:self.MAX_RECENT]
+        self._settings.recent_files = self._settings.recent_files[: self.MAX_RECENT]
         self.save()
 
-    def add_recent_folder(self, path: str):
+    def add_recent_folder(self, path: str) -> None:
         """Add a folder to recent folders list."""
         if path in self._settings.recent_folders:
             self._settings.recent_folders.remove(path)
         self._settings.recent_folders.insert(0, path)
-        self._settings.recent_folders = self._settings.recent_folders[:self.MAX_RECENT]
+        self._settings.recent_folders = self._settings.recent_folders[: self.MAX_RECENT]
         self.save()
 
     def get_module_settings(self, module: str) -> Dict[str, Any]:
         """Get settings for a specific module."""
         return getattr(self._settings, module, {})
 
-    def update_module_settings(self, module: str, settings: Dict[str, Any]):
+    def update_module_settings(self, module: str, settings: Dict[str, Any]) -> None:
         """Update settings for a specific module."""
         current = getattr(self._settings, module, {})
         current.update(settings)
         setattr(self._settings, module, current)
         self.save()
 
-    def reset_to_defaults(self):
+    def reset_to_defaults(self) -> None:
         """Reset all settings to defaults."""
         self._settings = AppSettings()
         self.save()

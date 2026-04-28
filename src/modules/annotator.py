@@ -69,7 +69,7 @@ class AnnotationResult:
 class PDFAnnotator:
     """PDF annotation module."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize annotator."""
         self.logger = get_logger()
 
@@ -509,7 +509,7 @@ class PDFAnnotator:
 
     def get_annotation_count(self, input_path: str) -> Dict[str, int]:
         """Get count of annotations by type."""
-        counts = {}
+        counts: Dict[str, int] = {}
 
         if not FITZ_AVAILABLE:
             return counts

@@ -3,15 +3,19 @@ Core PDF Engine for PDF Tools Pro.
 Unified PDF manipulation using PyMuPDF (fitz) as primary and PyPDF2 as secondary.
 """
 
+from __future__ import annotations
+
 import os
-from pathlib import Path
-from typing import Optional, List, Dict, Any, Tuple, Union, BinaryIO
+import shutil
+import tempfile
 from dataclasses import dataclass
 from enum import Enum
-import tempfile
-import shutil
+from pathlib import Path
+from typing import Any, BinaryIO, Dict, List, Optional, Tuple, Union
 
-# Primary PDF library - PyMuPDF (fitz)
+# Primary PDF library - PyMuPDF (fitz). When unavailable, ``fitz`` stays
+# bound to ``None`` and runtime guards (``if FITZ_AVAILABLE``) gate every
+# usage. Type annotations elsewhere use ``Any`` to keep mypy honest.
 try:
     import fitz
     FITZ_AVAILABLE = True
@@ -19,13 +23,20 @@ except ImportError:
     FITZ_AVAILABLE = False
     fitz = None
 
-# Secondary PDF library - PyPDF2
+# Secondary PDF library - PyPDF2. Same conditional-import contract.
+# We assign Any to the class names on the failure path so mypy doesn't
+# infer ``None`` as a type substitute for the missing imports.
+PdfReader: Any
+PdfWriter: Any
+PdfMerger: Any
 try:
-    from PyPDF2 import PdfReader, PdfWriter, PdfMerger
+    from PyPDF2 import PdfMerger, PdfReader, PdfWriter
     PYPDF2_AVAILABLE = True
 except ImportError:
     PYPDF2_AVAILABLE = False
-    PdfReader = PdfWriter = PdfMerger = None
+    PdfReader = None
+    PdfWriter = None
+    PdfMerger = None
 
 # For PDF generation
 try:
@@ -114,7 +125,7 @@ class AnnotationData:
 class PDFEngine:
     """Core PDF manipulation engine."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize PDF engine."""
         self.logger = get_logger()
 
@@ -159,14 +170,14 @@ class PDFEngine:
             self.logger.error(f"Failed to open PDF: {e}", "PDFEngine")
             return False
 
-    def close(self):
+    def close(self) -> None:
         """Close current PDF."""
         if self._current_doc and FITZ_AVAILABLE:
             self._current_doc.close()
         self._current_doc = None
         self._current_path = None
 
-    def save(self, output_path: str, **kwargs) -> bool:
+    def save(self, output_path: str, **kwargs: Any) -> bool:
         """Save current PDF to path."""
         try:
             if FITZ_AVAILABLE and self._current_doc:
@@ -271,7 +282,7 @@ class PDFEngine:
             return meta.page_count
 
         if FITZ_AVAILABLE and self._current_doc:
-            return self._current_doc.page_count
+            return int(self._current_doc.page_count)
         elif PYPDF2_AVAILABLE and self._current_doc:
             return len(self._current_doc.pages)
         return 0

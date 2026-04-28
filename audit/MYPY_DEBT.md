@@ -1,10 +1,19 @@
-# Mypy strict debt — Phase E backlog
+# Mypy strict debt — Phase E burndown CLOSED
 
-> **État baseline** : 71 erreurs strictes dans `src/modules/*` et `src/core/*`
-> au tag `pre-audit-20260428` (mypy 1.20.2, Python 3.11).
+> **État baseline** : 71 erreurs strictes (tag `pre-audit-20260428`).
+> **État final** : **0 erreur** (commit fin Phase E.4).
 >
-> **Objectif Phase E** : 0 erreur. Critère d'acceptation §3 : annotations
-> complètes API publique.
+> **Objectif Phase E** : 0 erreur. ✅ **Atteint.** Critère §3 satisfait.
+
+## Trajectoire
+
+| Étape | Mypy errors | Δ | Modules touchés |
+|---|---:|---:|---|
+| pre-audit | 71 | — | baseline |
+| post E.1 (toolkit_page dispatch) | 71 | 0 | aucun (UI) |
+| post E.2 (extractor refactor + types) | 64 | -7 | extractor.py |
+| post E.3 (highlighter refactor + types) | 61 | -3 | highlighter.py |
+| **post E.4** | **0** | **-61** | annotator, toolkit, renamer, highlighter, logger, config, pdf_engine |
 
 ## Politique
 

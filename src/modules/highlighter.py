@@ -83,7 +83,7 @@ class HighlightResult:
 class PDFHighlighter:
     """PDF word highlighter module."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize highlighter."""
         self.logger = get_logger()
 
@@ -215,7 +215,7 @@ class PDFHighlighter:
 
         Mutates ``words_found`` in place (per-word counters across pages).
         """
-        page_words_cache: Optional[list] = None
+        page_words_cache: Optional[List[Any]] = None
         page_modified = False
         page_total = 0
         for hw in words:
@@ -233,7 +233,7 @@ class PDFHighlighter:
         return page_modified, page_total
 
     def _find_match_rects(self, page: Any, hw: HighlightWord,
-                            page_words_cache: Optional[list]) -> List[Any]:
+                            page_words_cache: Optional[List[Any]]) -> List[Any]:
         """Dispatch on ``hw.whole_word`` to the appropriate matcher."""
         if hw.whole_word:
             cache = page_words_cache if page_words_cache is not None else page.get_text("words")
@@ -241,7 +241,7 @@ class PDFHighlighter:
         return self._match_substring(page, hw.word, hw.case_sensitive)
 
     @staticmethod
-    def _match_whole_word(page_words: list, query: str,
+    def _match_whole_word(page_words: List[Any], query: str,
                            case_sensitive: bool) -> List[Any]:
         """Word-boundary matching using PyMuPDF's word layout. cc<=3."""
         target = query if case_sensitive else query.lower()

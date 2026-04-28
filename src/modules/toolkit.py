@@ -81,7 +81,7 @@ class OperationResult:
 class PDFToolkit:
     """Comprehensive PDF toolkit module."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize toolkit."""
         self.logger = get_logger()
         self.engine = PDFEngine()
@@ -450,10 +450,14 @@ class PDFToolkit:
                 if progress_callback:
                     progress_callback((i + 1) / total * 100, f"Processing image {i + 1}")
 
-                img = Image.open(img_path)
-                if img.mode != 'RGB':
-                    img = img.convert('RGB')
-                images.append(img)
+                # Image.open returns ImageFile; convert returns Image. We
+                # always end up with an Image after RGB conversion -- store
+                # in an Any-typed local to keep mypy happy without losing
+                # runtime semantics.
+                opened: Any = Image.open(img_path)
+                if opened.mode != 'RGB':
+                    opened = opened.convert('RGB')
+                images.append(opened)
 
             if images:
                 images[0].save(output_path, "PDF", save_all=True, append_images=images[1:])
@@ -1154,13 +1158,15 @@ class PDFToolkit:
 
         return result
 
-    def _format_size(self, size_bytes: int) -> str:
+    @staticmethod
+    def _format_size(size_bytes: int) -> str:
         """Format file size in human-readable format."""
-        for unit in ["B", "KB", "MB", "GB"]:
-            if size_bytes < 1024:
-                return f"{size_bytes:.1f} {unit}"
-            size_bytes /= 1024
-        return f"{size_bytes:.1f} TB"
+        size: float = float(size_bytes)
+        for unit in ("B", "KB", "MB", "GB"):
+            if size < 1024:
+                return f"{size:.1f} {unit}"
+            size /= 1024
+        return f"{size:.1f} TB"
 
     def export_pdf_info(self, input_path: str, output_path: str,
                          export_format: str = "json",

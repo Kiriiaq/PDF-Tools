@@ -3,15 +3,17 @@ Unified logging system for PDF Tools Pro.
 Thread-safe logging with real-time UI updates.
 """
 
+from __future__ import annotations
+
 import logging
 import sys
-from datetime import datetime
-from pathlib import Path
-from typing import Optional, Callable, List
-from queue import Queue
-from enum import Enum
-from threading import Lock
 from dataclasses import dataclass
+from datetime import datetime
+from enum import Enum
+from pathlib import Path
+from queue import Queue
+from threading import Lock
+from typing import Any, Callable, List, Optional
 
 
 class LogLevel(Enum):
@@ -47,10 +49,22 @@ class LogEntry:
 class Logger:
     """Thread-safe logger with queue-based UI updates."""
 
-    _instance: Optional['Logger'] = None
+    _instance: Optional["Logger"] = None
     _lock = Lock()
 
-    def __new__(cls):
+    # Class-level type hints so mypy understands attributes set on the
+    # singleton instance.  All initialised in ``__init__``.
+    _initialized: bool
+    _log_queue: "Queue[LogEntry]"
+    _callbacks: List[Callable[[LogEntry], None]]
+    _log_level: LogLevel
+    _log_file: Optional[Path]
+    _file_handler: Optional[logging.FileHandler]
+    _entries: List[LogEntry]
+    _max_entries: int
+    _logger: logging.Logger
+
+    def __new__(cls) -> "Logger":
         """Singleton pattern."""
         with cls._lock:
             if cls._instance is None:
@@ -58,18 +72,18 @@ class Logger:
                 cls._instance._initialized = False
             return cls._instance
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize logger."""
         if self._initialized:
             return
 
         self._initialized = True
-        self._log_queue: Queue = Queue()
-        self._callbacks: List[Callable[[LogEntry], None]] = []
+        self._log_queue = Queue()
+        self._callbacks = []
         self._log_level = LogLevel.INFO
-        self._log_file: Optional[Path] = None
-        self._file_handler: Optional[logging.FileHandler] = None
-        self._entries: List[LogEntry] = []
+        self._log_file = None
+        self._file_handler = None
+        self._entries = []
         self._max_entries = 1000
 
         # Add custom SUCCESS level to logging
@@ -82,16 +96,16 @@ class Logger:
         # Console handler
         console_handler = logging.StreamHandler(sys.stdout)
         console_handler.setFormatter(
-            logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+            logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s")
         )
         self._logger.addHandler(console_handler)
 
-    def set_log_level(self, level: LogLevel):
+    def set_log_level(self, level: LogLevel) -> None:
         """Set the minimum log level."""
         self._log_level = level
         self._logger.setLevel(level.value)
 
-    def set_log_file(self, path: str):
+    def set_log_file(self, path: str) -> None:
         """Set log file path."""
         self._log_file = Path(path)
         self._log_file.parent.mkdir(parents=True, exist_ok=True)
@@ -101,23 +115,24 @@ class Logger:
 
         self._file_handler = logging.FileHandler(
             self._log_file,
-            encoding='utf-8'
+            encoding="utf-8",
         )
         self._file_handler.setFormatter(
-            logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+            logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s")
         )
         self._logger.addHandler(self._file_handler)
 
-    def add_callback(self, callback: Callable[[LogEntry], None]):
+    def add_callback(self, callback: Callable[[LogEntry], None]) -> None:
         """Add a callback for log entries (for UI updates)."""
         self._callbacks.append(callback)
 
-    def remove_callback(self, callback: Callable[[LogEntry], None]):
+    def remove_callback(self, callback: Callable[[LogEntry], None]) -> None:
         """Remove a callback."""
         if callback in self._callbacks:
             self._callbacks.remove(callback)
 
-    def _log(self, level: LogLevel, message: str, module: str = "", details: str = ""):
+    def _log(self, level: LogLevel, message: str,
+              module: str = "", details: str = "") -> None:
         """Internal log method."""
         if level.value < self._log_level.value:
             return
@@ -127,7 +142,7 @@ class Logger:
             level=level,
             message=message,
             module=module,
-            details=details
+            details=details,
         )
 
         # Store entry
@@ -139,32 +154,34 @@ class Logger:
         self._log_queue.put(entry)
 
         # Log to Python logger
-        self._logger.log(level.value, f"[{module}] {message}" if module else message)
+        self._logger.log(level.value,
+                          f"[{module}] {message}" if module else message)
 
-        # Notify callbacks
+        # Notify callbacks; intentional swallow -- a UI callback failure
+        # must NOT cascade into a logging crash (would loop forever).
         for callback in self._callbacks:
             try:
                 callback(entry)
-            except Exception:
+            except Exception:  # noqa: BLE001 -- intentional, see above
                 pass
 
-    def debug(self, message: str, module: str = "", details: str = ""):
+    def debug(self, message: str, module: str = "", details: str = "") -> None:
         """Log debug message."""
         self._log(LogLevel.DEBUG, message, module, details)
 
-    def info(self, message: str, module: str = "", details: str = ""):
+    def info(self, message: str, module: str = "", details: str = "") -> None:
         """Log info message."""
         self._log(LogLevel.INFO, message, module, details)
 
-    def success(self, message: str, module: str = "", details: str = ""):
+    def success(self, message: str, module: str = "", details: str = "") -> None:
         """Log success message."""
         self._log(LogLevel.SUCCESS, message, module, details)
 
-    def warning(self, message: str, module: str = "", details: str = ""):
+    def warning(self, message: str, module: str = "", details: str = "") -> None:
         """Log warning message."""
         self._log(LogLevel.WARNING, message, module, details)
 
-    def error(self, message: str, module: str = "", details: str = ""):
+    def error(self, message: str, module: str = "", details: str = "") -> None:
         """Log error message."""
         self._log(LogLevel.ERROR, message, module, details)
 
@@ -182,19 +199,19 @@ class Logger:
 
         return entries
 
-    def clear(self):
+    def clear(self) -> None:
         """Clear all log entries."""
         self._entries.clear()
         while not self._log_queue.empty():
             self._log_queue.get()
 
-    def get_queue(self) -> Queue:
+    def get_queue(self) -> "Queue[LogEntry]":
         """Get the log queue for async processing."""
         return self._log_queue
 
-    def export_logs(self, path: str, format: str = "txt"):
+    def export_logs(self, path: str, format: str = "txt") -> None:
         """Export logs to file."""
-        with open(path, 'w', encoding='utf-8') as f:
+        with open(path, "w", encoding="utf-8") as f:
             if format == "txt":
                 for entry in self._entries:
                     f.write(entry.format() + "\n")
@@ -211,26 +228,26 @@ def get_logger() -> Logger:
     return Logger()
 
 
-def log_info(message: str, module: str = ""):
+def log_info(message: str, module: str = "") -> None:
     """Log info message."""
     get_logger().info(message, module)
 
 
-def log_error(message: str, module: str = ""):
+def log_error(message: str, module: str = "") -> None:
     """Log error message."""
     get_logger().error(message, module)
 
 
-def log_success(message: str, module: str = ""):
+def log_success(message: str, module: str = "") -> None:
     """Log success message."""
     get_logger().success(message, module)
 
 
-def log_warning(message: str, module: str = ""):
+def log_warning(message: str, module: str = "") -> None:
     """Log warning message."""
     get_logger().warning(message, module)
 
 
-def log_debug(message: str, module: str = ""):
+def log_debug(message: str, module: str = "") -> None:
     """Log debug message."""
     get_logger().debug(message, module)

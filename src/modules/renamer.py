@@ -107,7 +107,7 @@ class PDFRenamer:
         if not FITZ_AVAILABLE:
             self.logger.warning("PyMuPDF not available, metadata extraction limited", "Renamer")
 
-    def _load_abbreviations(self, path: str):
+    def _load_abbreviations(self, path: str) -> None:
         """Load journal abbreviations from file."""
         try:
             with open(path, 'r', encoding='utf-8') as f:
@@ -225,7 +225,7 @@ class PDFRenamer:
 
         return "", ""
 
-    def _extract_from_text(self, metadata: PDFMetadataExtended, text: str):
+    def _extract_from_text(self, metadata: PDFMetadataExtended, text: str) -> None:
         """Extract metadata from page text."""
         if not text:
             return
@@ -444,11 +444,11 @@ class PDFRenamer:
         """Get available template tags and descriptions."""
         return TEMPLATE_TAGS.copy()
 
-    def add_abbreviation(self, full_name: str, abbreviation: str):
+    def add_abbreviation(self, full_name: str, abbreviation: str) -> None:
         """Add custom journal abbreviation."""
         self.journal_abbreviations[full_name.lower()] = abbreviation
 
-    def save_abbreviations(self, path: str):
+    def save_abbreviations(self, path: str) -> bool:
         """Save journal abbreviations to file."""
         try:
             with open(path, 'w', encoding='utf-8') as f:
