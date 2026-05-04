@@ -7,6 +7,7 @@ import customtkinter as ctk
 
 from ..core.config import Config
 from ..core.logger import LogLevel, get_logger
+from .components.destination_panel import DestinationPanel
 from .components.log_panel import LogPanel
 from .components.sidebar import DEFAULT_SIDEBAR_ITEMS, Sidebar
 from .pages.annotator_page import AnnotatorPage
@@ -166,14 +167,22 @@ class MainWindow(ctk.CTk):
         self.page_container = ctk.CTkFrame(self.content_area, fg_color="transparent")
         self.page_container.pack(fill="both", expand=True, padx=20, pady=15)
 
-        # Bottom panel with logs
-        self.bottom_panel = ctk.CTkFrame(self.content_area, fg_color="transparent", height=200)
+        # Bottom panel hosts two siblings of equal height: logs (left,
+        # expand) and the destination/action panel (right, fixed
+        # width). Height is intentionally fixed so the page area above
+        # always gets the rest of the screen real-estate.
+        self.bottom_panel = ctk.CTkFrame(self.content_area, fg_color="transparent", height=240)
         self.bottom_panel.pack(fill="x", padx=20, pady=(0, 15))
         self.bottom_panel.pack_propagate(False)
 
-        # Log panel
+        # Destination + actions panel (right side, fixed width 380px)
+        self.destination_panel = DestinationPanel(self.bottom_panel, width=380)
+        self.destination_panel.pack(side="right", fill="y", padx=(12, 0))
+
+        # Log panel (left side, takes the remaining width). Heights are
+        # equalized via pack_propagate(False) on bottom_panel.
         self.log_panel = LogPanel(self.bottom_panel)
-        self.log_panel.pack(fill="both", expand=True)
+        self.log_panel.pack(side="left", fill="both", expand=True)
 
         # Initialize pages
         self._init_pages()
@@ -215,6 +224,10 @@ class MainWindow(ctk.CTk):
                 page = config["class"](self.page_container, log_callback=self._on_page_log)
                 page.title = config["title"]
                 page.description = config["desc"]
+                # Wire the shared destination panel so the page can
+                # drive run/cancel/progress widgets that live outside
+                # its own subtree.
+                page.set_destination_panel(self.destination_panel)
                 self.pages[page_id] = page
             except Exception as e:
                 self.logger.error(f"Erreur création page {page_id}: {e}", "Main")

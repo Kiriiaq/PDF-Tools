@@ -29,6 +29,15 @@ class AnnotatorPage(BasePage):
         super().__init__(master, **kwargs)
         self.module_name = "Annotator"
         self.title = "Annotateur PDF"
+
+    def on_show(self) -> None:
+        """Bind the shared destination panel each time the page is shown."""
+        super().on_show()
+        self.publish_actions(
+            run_label="Annoter les PDFs",
+            on_run=self._run_annotation,
+            run_enabled=bool(getattr(self, "files", [])),
+        )
         self.description = "Ajouter des annotations aux PDFs"
 
     def _create_widgets(self):
@@ -85,7 +94,11 @@ class AnnotatorPage(BasePage):
 
     def _create_options(self):
         """Create options panel."""
-        options_frame = ctk.CTkFrame(
+        # Scrollable so all options remain reachable when the right
+        # panel is shorter than the content -- prevents the user from
+        # missing options that fall under the fold (Phase v1.0.x UX
+        # request).
+        options_frame = ctk.CTkScrollableFrame(
             self.right_panel,
             fg_color=self.colors.bg_medium,
             corner_radius=12,

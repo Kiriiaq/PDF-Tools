@@ -26,6 +26,15 @@ class RenamerPage(BasePage):
         super().__init__(master, **kwargs)
         self.module_name = "Renamer"
         self.title = "Renommeur intelligent"
+
+    def on_show(self) -> None:
+        """Bind the shared destination panel each time the page is shown."""
+        super().on_show()
+        self.publish_actions(
+            run_label="Renommer les PDFs",
+            on_run=self._run_renaming,
+            run_enabled=bool(getattr(self, "files", [])),
+        )
         self.description = "Renommer selon les metadonnees"
 
     def _create_widgets(self):
@@ -173,7 +182,8 @@ class RenamerPage(BasePage):
 
     def _create_options(self):
         """Create options panel."""
-        options_frame = ctk.CTkFrame(
+        # Scrollable: see annotator_page rationale.
+        options_frame = ctk.CTkScrollableFrame(
             self.right_panel,
             fg_color=self.colors.bg_medium,
             corner_radius=12,

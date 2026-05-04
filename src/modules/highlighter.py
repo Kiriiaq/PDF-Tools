@@ -25,8 +25,15 @@ from ..utils.file_utils import FileUtils
 _PUNCT_STRIP_RE = re.compile(r"^\W+|\W+$", re.UNICODE)
 
 
-# Predefined color palettes
+# Predefined color palettes.
+# Organised in three families:
+#   * highlighter pastels (translucent enough to read text underneath)
+#   * standard saturated colors (work for non-overlapping marks)
+#   * neutral / utility (black + greys for boxes / borders)
 COLOR_PALETTES = {
+    # ------------------------------------------------------------------
+    # Pastels (the canonical highlighter shades)
+    # ------------------------------------------------------------------
     "yellow": "#FFFF00",
     "yellow_light": "#FFFFCC",
     "yellow_dark": "#FFD700",
@@ -47,6 +54,85 @@ COLOR_PALETTES = {
     "purple_light": "#E6E6FA",
     "cyan": "#00FFFF",
     "cyan_light": "#E0FFFF",
+    # ------------------------------------------------------------------
+    # Saturated brand colors (Tailwind 500-ish family)
+    # ------------------------------------------------------------------
+    "red_brand": "#EF4444",
+    "orange_brand": "#F97316",
+    "amber_brand": "#F59E0B",
+    "lime_brand": "#84CC16",
+    "emerald_brand": "#10B981",
+    "teal_brand": "#14B8A6",
+    "sky_brand": "#0EA5E9",
+    "indigo_brand": "#6366F1",
+    "violet_brand": "#8B5CF6",
+    "fuchsia_brand": "#D946EF",
+    "rose_brand": "#F43F5E",
+    # ------------------------------------------------------------------
+    # Deep / dark variants (for borders, box highlights, contrast marks)
+    # ------------------------------------------------------------------
+    "navy": "#1E3A8A",
+    "forest": "#14532D",
+    "burgundy": "#7F1D1D",
+    "midnight": "#0F172A",
+    # ------------------------------------------------------------------
+    # Neutral / utility (black + grey scale)
+    # ------------------------------------------------------------------
+    "black": "#000000",
+    "gray_dark": "#374151",
+    "gray": "#6B7280",
+    "gray_light": "#D1D5DB",
+    "white": "#FFFFFF",
+}
+
+
+# Display name -> palette key mapping for the UI dropdown. Kept here so
+# the Highlighter page and any scripted callers see the same labels.
+COLOR_DISPLAY_NAMES: dict[str, str] = {
+    # Pastels
+    "Jaune": "yellow",
+    "Jaune clair": "yellow_light",
+    "Jaune foncé": "yellow_dark",
+    "Vert": "green",
+    "Vert clair": "green_light",
+    "Vert foncé": "green_dark",
+    "Bleu": "blue",
+    "Bleu clair": "blue_light",
+    "Bleu foncé": "blue_dark",
+    "Rouge": "red",
+    "Rouge clair": "red_light",
+    "Rouge foncé": "red_dark",
+    "Orange": "orange",
+    "Orange clair": "orange_light",
+    "Rose": "pink",
+    "Rose clair": "pink_light",
+    "Violet": "purple",
+    "Violet clair": "purple_light",
+    "Cyan": "cyan",
+    "Cyan clair": "cyan_light",
+    # Saturated
+    "Rouge vif": "red_brand",
+    "Orange vif": "orange_brand",
+    "Ambre": "amber_brand",
+    "Lime": "lime_brand",
+    "Émeraude": "emerald_brand",
+    "Sarcelle": "teal_brand",
+    "Ciel": "sky_brand",
+    "Indigo": "indigo_brand",
+    "Violet vif": "violet_brand",
+    "Fuchsia": "fuchsia_brand",
+    "Magenta": "rose_brand",
+    # Deep
+    "Marine": "navy",
+    "Forêt": "forest",
+    "Bordeaux": "burgundy",
+    "Minuit": "midnight",
+    # Neutrals
+    "Noir": "black",
+    "Gris foncé": "gray_dark",
+    "Gris": "gray",
+    "Gris clair": "gray_light",
+    "Blanc": "white",
 }
 
 

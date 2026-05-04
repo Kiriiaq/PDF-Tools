@@ -8,26 +8,20 @@ from pathlib import Path
 
 import customtkinter as ctk
 
-from ...modules.highlighter import HighlightWord, PDFHighlighter
+from ...modules.highlighter import (
+    COLOR_DISPLAY_NAMES,
+    COLOR_PALETTES,
+    HighlightWord,
+    PDFHighlighter,
+)
 from ..components.options_panel import OptionDefinition
 from ..components.workflow import WorkflowStep
 from .base_page import BasePage
 
-# Color palette
-COLOR_PALETTE = {
-    "Jaune": "#FFFF00",
-    "Vert clair": "#90EE90",
-    "Bleu clair": "#ADD8E6",
-    "Rose": "#FFB6C1",
-    "Orange": "#FFA500",
-    "Violet": "#DDA0DD",
-    "Cyan": "#00FFFF",
-    "Jaune dore": "#FFD700",
-    "Vert menthe": "#98FB98",
-    "Lavande": "#E6E6FA",
-    "Peche": "#FFDAB9",
-    "Turquoise": "#40E0D0",
-}
+# Build the palette consumed by the row dropdown directly from the
+# backend's catalog. This keeps the UI in sync with the master list
+# and removes a place where a new color could be forgotten.
+COLOR_PALETTE: dict[str, str] = {display: COLOR_PALETTES[key] for display, key in COLOR_DISPLAY_NAMES.items()}
 
 
 class WordHighlightRow(ctk.CTkFrame):
@@ -115,6 +109,15 @@ class HighlighterPage(BasePage):
         self.title = "Surlignage PDF"
         self.description = "Surligner des mots automatiquement"
 
+    def on_show(self) -> None:
+        """Bind the shared destination panel each time the page is shown."""
+        super().on_show()
+        self.publish_actions(
+            run_label="Surligner les PDFs",
+            on_run=self._run_highlighting,
+            run_enabled=bool(self.files),
+        )
+
     def _create_widgets(self):
         """Create highlighter page widgets."""
         # Left panel: Files + Words
@@ -183,7 +186,8 @@ class HighlighterPage(BasePage):
 
     def _create_options(self):
         """Create options panel."""
-        options_frame = ctk.CTkFrame(
+        # Scrollable: see annotator_page rationale.
+        options_frame = ctk.CTkScrollableFrame(
             self.right_panel,
             fg_color=self.colors.bg_medium,
             corner_radius=12,
@@ -362,20 +366,44 @@ class HighlighterPage(BasePage):
 
         words_colors = self._get_words_and_colors()
         if not words_colors:
-            self.log_warning("Aucun mot a surligner defini")
+            self.log_warning("Aucun mot à surligner défini")
             return
+
+        # Snapshot the destination dir on the UI thread (the worker
+        # cannot read Tk vars). ``None`` means "save next to source"
+        # (the destination_panel's "save in origin folder" switch).
+        dest_dir = (
+            self.destination_panel.get_output_dir()
+            if self.destination_panel is not None
+            else (self.output_dir.get().strip() or None)
+        )
 
         self.run_btn.configure(state="disabled")
         self.cancel_btn.configure(state="normal")
         self.progress_bar.set(0)
 
-        self.start_processing(self._execute_highlighting, words_colors=words_colors)
+        self.start_processing(
+            self._execute_highlighting,
+            words_colors=words_colors,
+            output_dir=dest_dir,
+        )
 
-    def _execute_highlighting(self, words_colors: list[tuple[str, str]], progress_callback=None, is_cancelled=None):
-        """Execute highlighting in background."""
+    def _execute_highlighting(
+        self,
+        words_colors: list[tuple[str, str]],
+        output_dir: str | None = None,
+        progress_callback=None,
+        is_cancelled=None,
+    ):
+        """Execute highlighting in background.
+
+        Args:
+            output_dir: snapshot of the user-chosen output dir, or
+                ``None`` to write each result next to its source file
+                (``Path(input).parent``).
+        """
         results = []
         total = len(self.files)
-        output_dir = self.output_dir.get().strip()
         suffix = self.output_suffix.get() or "_highlighted"
 
         case_sensitive = self.case_sensitive.get()

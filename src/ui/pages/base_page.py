@@ -5,7 +5,7 @@ All module pages inherit from this.
 
 from abc import ABC, abstractmethod
 from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import customtkinter as ctk
 
@@ -16,6 +16,9 @@ from ..components.file_list import FileListPanel
 from ..components.options_panel import OptionDefinition, OptionsPanel
 from ..components.workflow import WorkflowPanel, WorkflowStep
 from ..theme import Theme
+
+if TYPE_CHECKING:
+    from ..components.destination_panel import DestinationPanel
 
 
 class BasePage(ctk.CTkFrame, ABC):
@@ -36,6 +39,12 @@ class BasePage(ctk.CTkFrame, ABC):
 
         self._worker: WorkerThread | None = None
         self._is_processing = False
+
+        # Shared destination + actions panel, owned by MainWindow and
+        # injected via :meth:`set_destination_panel` after construction.
+        # Pages call ``self.destination_panel`` to drive run/cancel/
+        # progress; the panel survives page switches.
+        self.destination_panel: DestinationPanel | None = None
 
         self._create_layout()
         self._create_widgets()
@@ -75,12 +84,62 @@ class BasePage(ctk.CTkFrame, ABC):
         pass
 
     def on_show(self):
-        """Called when page is shown."""
+        """Called when page is shown.
+
+        Subclasses that use the shared destination panel should
+        override and re-bind their action handlers via
+        ``self.destination_panel.bind_actions(self._run_xxx,
+        self.cancel_processing)`` so the panel always points at the
+        currently visible page.
+        """
         pass
 
     def on_hide(self):
-        """Called when page is hidden."""
-        pass
+        """Called when page is hidden.
+
+        Default implementation clears the destination panel's bindings
+        so a stale page doesn't accidentally receive run/cancel events.
+        """
+        if self.destination_panel is not None:
+            self.destination_panel.bind_actions(None, None)
+
+    def set_destination_panel(self, panel: "DestinationPanel") -> None:
+        """Inject the shared destination panel.
+
+        Called once by MainWindow after the page is constructed so the
+        page can drive run / cancel / progress widgets that live
+        outside its own subtree.
+        """
+        self.destination_panel = panel
+
+    def publish_actions(
+        self,
+        run_label: str,
+        on_run: Callable[[], None],
+        run_enabled: bool = False,
+    ) -> None:
+        """Wire the destination panel to this page's actions.
+
+        Convenience helper that the page's :meth:`on_show` typically
+        calls so the shared bottom panel reflects the right run-button
+        label, the right run handler, and binds Cancel back to
+        :meth:`cancel_processing`.
+
+        Args:
+            run_label: caption for the Run button (e.g. "Surligner").
+            on_run: callable invoked when the user clicks Run.
+            run_enabled: whether to enable the button immediately
+                (typically False until at least one input file is
+                selected; the page toggles via
+                ``self.destination_panel.set_run_enabled(...)`` later).
+        """
+        if self.destination_panel is None:
+            return
+        self.destination_panel.set_run_label(run_label)
+        self.destination_panel.bind_actions(on_run, self.cancel_processing)
+        self.destination_panel.set_run_enabled(run_enabled)
+        self.destination_panel.set_cancel_enabled(False)
+        self.destination_panel.reset_progress("Prêt")
 
     def log(self, level: LogLevel, message: str):
         """Log a message."""
@@ -114,6 +173,11 @@ class BasePage(ctk.CTkFrame, ABC):
             return
 
         self._is_processing = True
+        # Mirror the run/cancel state on the shared destination panel.
+        if self.destination_panel is not None:
+            self.destination_panel.set_run_enabled(False)
+            self.destination_panel.set_cancel_enabled(True)
+            self.destination_panel.reset_progress("Démarrage...")
 
         self._worker = WorkerThread(
             target=target,
@@ -130,19 +194,39 @@ class BasePage(ctk.CTkFrame, ABC):
         if self._worker and self._is_processing:
             self._worker.cancel()
             self.log_warning("Traitement annulé")
+            if self.destination_panel is not None:
+                self.destination_panel.set_cancel_enabled(False)
 
     def _on_progress(self, progress: float, message: str):
         """Handle progress update."""
         self.after(0, lambda: self._update_progress(progress, message))
 
     def _update_progress(self, progress: float, message: str):
-        """Update progress in UI thread."""
-        # Override in subclass to update specific UI elements
-        pass
+        """Update progress in UI thread.
+
+        Default implementation forwards to the shared destination
+        panel so individual pages no longer need to own a progress
+        bar. Subclasses MAY still override for extra side-effects
+        but should call ``super()._update_progress(...)`` to keep
+        the panel in sync.
+        """
+        if self.destination_panel is not None:
+            self.destination_panel.set_progress(progress, message)
 
     def _on_complete(self, result: TaskResult):
         """Handle processing complete."""
         self._is_processing = False
+        if self.destination_panel is not None:
+            # Re-enable the run button and freeze the cancel button.
+            # ``after(0, ...)`` so the state change happens on the UI
+            # thread (the WorkerThread callback runs off-thread).
+            def _reset_panel() -> None:
+                if self.destination_panel is not None:
+                    self.destination_panel.set_run_enabled(True)
+                    self.destination_panel.set_cancel_enabled(False)
+                    self.destination_panel.set_progress(100, "Terminé")
+
+            self.after(0, _reset_panel)
         self.after(0, lambda: self._handle_complete(result))
 
     def _handle_complete(self, result: TaskResult):

@@ -76,6 +76,26 @@ class ToolkitPage(BasePage):
         self.title = "Boîte à outils PDF"
         self.description = "Opérations PDF avancées"
 
+    def on_show(self) -> None:
+        """Bind the shared destination panel each time the page is shown.
+
+        The Toolkit run-button label is left generic ("Exécuter")
+        because the actual operation is chosen lazily via the per-card
+        selection inside the page; the destination panel doesn't know
+        which op is active. Pages that prefer a more specific label
+        could re-publish on selection.
+        """
+        super().on_show()
+        # Pull the latest destination dir into our hidden mirror so
+        # _execute_operation reads the user's most recent choice.
+        self._sync_output_dir_from_destination()
+        has_input = bool(getattr(self, "files", []) or getattr(self, "image_files", []))
+        self.publish_actions(
+            run_label="Exécuter",
+            on_run=self._run_operation,
+            run_enabled=has_input and self.current_operation is not None,
+        )
+
     def _create_widgets(self):
         """Create toolkit page widgets."""
         # Left: File selection + Operation cards
@@ -279,51 +299,37 @@ class ToolkitPage(BasePage):
         self.progress_label.pack(pady=(4, 0))
 
     def _create_output_options(self):
-        """Create output configuration options."""
-        # Output directory
-        out_frame = ctk.CTkFrame(self.options_frame, fg_color="transparent")
-        out_frame.pack(fill="x", padx=8, pady=8)
+        """Create output configuration options.
 
-        ctk.CTkLabel(
-            out_frame, text="Dossier de sortie", font=("Segoe UI", 12), text_color=self.colors.text_primary
-        ).pack(anchor="w")
-
-        out_entry_frame = ctk.CTkFrame(out_frame, fg_color="transparent")
-        out_entry_frame.pack(fill="x", pady=4)
-
+        Note: the destination directory selector used to live here as a
+        per-page widget. Since v1.0.x the destination is owned by the
+        shared :class:`DestinationPanel` at the bottom-right of the
+        window so the user always finds it in the same spot. We keep
+        a hidden ``self.output_dir`` Tk var on the page so legacy
+        ``_run_operation`` code continues to read it; ``on_show``
+        mirrors the destination panel's value into it.
+        """
+        # Hidden mirror of the destination_panel.output_dir; legacy
+        # _execute_* code reads from this. Refreshed via on_show().
         self.output_dir = ctk.StringVar(value=os.path.expanduser("~/Desktop"))
-        self.output_entry = ctk.CTkEntry(
-            out_entry_frame,
-            textvariable=self.output_dir,
-            fg_color=self.colors.bg_light,
-            border_color=self.colors.border,
-            text_color=self.colors.text_primary,
-            font=("Segoe UI", 11),
-            placeholder_text="Sélectionne ou saisis un chemin...",
-        )
-        self.output_entry.pack(side="left", fill="x", expand=True, padx=(0, 8))
 
-        browse_btn = ctk.CTkButton(
-            out_entry_frame,
-            text="...",
-            width=40,
-            fg_color=self.colors.surface,
-            hover_color=self.colors.surface_hover,
-            command=self._browse_output,
-        )
-        browse_btn.pack(side="right")
-
-        # Operation-specific options container
+        # Operation-specific options container (the only thing left in
+        # this section now that the destination dir moved out).
         self.specific_options_frame = ctk.CTkFrame(self.options_frame, fg_color="transparent")
         self.specific_options_frame.pack(fill="both", expand=True, padx=8, pady=8)
 
-    def _browse_output(self):
-        """Browse for output directory."""
-        from tkinter import filedialog
+    def _sync_output_dir_from_destination(self) -> None:
+        """Pull the destination panel's path into ``self.output_dir``.
 
-        path = filedialog.askdirectory(title="Dossier de sortie")
-        if path:
-            self.output_dir.set(path)
+        Called from :meth:`on_show` so ``_run_operation`` and the
+        per-op ``_handle_*`` see the user's latest choice without
+        having to know about the shared panel.
+        """
+        if self.destination_panel is None:
+            return
+        dest = self.destination_panel.get_output_dir()
+        if dest:
+            self.output_dir.set(dest)
 
     def _select_operation(self, op_id: str):
         """Select an operation."""
@@ -821,8 +827,12 @@ class ToolkitPage(BasePage):
         self.run_btn.configure(state="disabled")
         self.cancel_btn.configure(state="normal")
         self.progress_bar.set(0)
-        self.progress_label.configure(text="Demarrage...")
+        self.progress_label.configure(text="Démarrage...")
 
+        # Pull the latest path from the shared destination panel.
+        # ``None`` (when the user toggled "save in origin folder")
+        # falls back to the input file's parent dir per file.
+        self._sync_output_dir_from_destination()
         output_dir = self.output_dir.get()
 
         # Snapshot interactive widget state in the UI thread before the

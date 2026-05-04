@@ -25,6 +25,15 @@ class ExtractorPage(BasePage):
         super().__init__(master, **kwargs)
         self.module_name = "Extractor"
         self.title = "Extracteur d'annotations"
+
+    def on_show(self) -> None:
+        """Bind the shared destination panel each time the page is shown."""
+        super().on_show()
+        self.publish_actions(
+            run_label="Extraire les annotations",
+            on_run=self._run_extraction,
+            run_enabled=bool(getattr(self, "files", [])),
+        )
         self.description = "Extraire les annotations vers Excel"
 
     def _create_widgets(self):
@@ -70,7 +79,8 @@ class ExtractorPage(BasePage):
 
     def _create_options(self):
         """Create options panel."""
-        options_frame = ctk.CTkFrame(
+        # Scrollable: see annotator_page rationale.
+        options_frame = ctk.CTkScrollableFrame(
             self.right_panel,
             fg_color=self.colors.bg_medium,
             corner_radius=12,
