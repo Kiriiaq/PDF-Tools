@@ -111,12 +111,47 @@ class _PageCard(ctk.CTkFrame):
             command=lambda: self.owner._move_card(self, delta=+1),
         ).pack(side="left", padx=2)
 
-        # Wire drag-and-drop on the card itself AND its children so that
-        # clicks land reliably even on inner labels.
-        for target in (self, thumb_label, self.caption):
-            target.bind("<ButtonPress-1>", self._on_press)
-            target.bind("<B1-Motion>", self._on_motion)
-            target.bind("<ButtonRelease-1>", self._on_release)
+        # Wire drag-and-drop on the card AND every nested child so the
+        # press always fires regardless of where the cursor lands. CTk
+        # composite widgets wrap inner tk widgets (canvas, label) that
+        # consume mouse events before the outer frame; we need to bind
+        # on those too. We use a recursive helper that walks the
+        # widget tree and adds the bindings with ``add="+"`` so we
+        # never overwrite CTk's own internal bindings (notably the
+        # button hover handlers on </> children).
+        # T-008 fix: previous version only bound on (self, thumb_label,
+        # self.caption) which missed the underlying _label inside CTk
+        # composites -> drag never started when the user grabbed the
+        # thumbnail or the caption text.
+        def _bind_drag(w):
+            try:
+                w.bind("<ButtonPress-1>", self._on_press, add="+")
+                w.bind("<B1-Motion>", self._on_motion, add="+")
+                w.bind("<ButtonRelease-1>", self._on_release, add="+")
+            except Exception:
+                pass
+
+        def _recurse(parent):
+            _bind_drag(parent)
+            # CTk composites expose ``_canvas`` (drawing surface) and/or
+            # nested children. We descend on both so every visible
+            # surface accepts the press.
+            inner = getattr(parent, "_canvas", None)
+            if inner is not None and inner is not parent:
+                _bind_drag(inner)
+            for child in parent.winfo_children():
+                # Skip the </> action buttons -- their click is handled
+                # by their own command= handler and we don't want a
+                # phantom drag-press to interfere.
+                if isinstance(child, ctk.CTkButton):
+                    continue
+                _recurse(child)
+
+        # Bind on the card itself
+        _bind_drag(self)
+        # And on every visual child except the action buttons
+        for child in (thumb_label, self.caption):
+            _recurse(child)
 
         self._drag_start_x: int = 0
         self._dragging: bool = False

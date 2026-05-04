@@ -2,11 +2,25 @@
 Tooltip component for PDF Tools Pro.
 """
 
+import tkinter as tk
+
 import customtkinter as ctk
 
 
 class ToolTip:
-    """Tooltip widget that appears on hover."""
+    """Tooltip widget that appears on hover.
+
+    Bug-fix v1.0.x (T-009): CTkButton's hover_color is implemented
+    via internal Enter/Leave bindings on its inner canvas, NOT on the
+    outer ctk frame. Calling ``widget.bind("<Enter>", ...)`` without
+    ``add="+"`` would replace those internals and the tooltip never
+    fired (or fired only intermittently depending on the geometry).
+    The fix:
+      * use ``add="+"`` so we stack over existing bindings
+      * also bind on the inner ``_canvas`` when CTkButton exposes it,
+        because that's the widget that actually receives mouse Enter
+        before the outer frame on some CTk versions.
+    """
 
     def __init__(self, widget: ctk.CTkBaseClass, text: str, delay: int = 500, wrap_length: int = 300):
         """Initialize tooltip."""
@@ -15,13 +29,22 @@ class ToolTip:
         self.delay = delay
         self.wrap_length = wrap_length
 
-        self.tooltip_window: ctk.CTkToplevel | None = None
+        self.tooltip_window: tk.Toplevel | None = None
         self.after_id: str | None = None
 
-        # Bind events
-        self.widget.bind("<Enter>", self._on_enter)
-        self.widget.bind("<Leave>", self._on_leave)
-        self.widget.bind("<ButtonPress>", self._on_leave)
+        # Stack on top of any existing bindings (notably CTkButton's
+        # internal hover handler) instead of replacing them.
+        self.widget.bind("<Enter>", self._on_enter, add="+")
+        self.widget.bind("<Leave>", self._on_leave, add="+")
+        self.widget.bind("<ButtonPress>", self._on_leave, add="+")
+
+        # Some CTk widgets nest a tk Canvas; bind to it too so we
+        # catch the hover whether the cursor enters through the
+        # outer frame or the inner canvas.
+        inner = getattr(widget, "_canvas", None)
+        if inner is not None and hasattr(inner, "bind"):
+            inner.bind("<Enter>", self._on_enter, add="+")
+            inner.bind("<Leave>", self._on_leave, add="+")
 
     def _on_enter(self, event=None):
         """Handle mouse enter."""
@@ -52,18 +75,26 @@ class ToolTip:
         x = self.widget.winfo_rootx()
         y = self.widget.winfo_rooty() + self.widget.winfo_height() + 5
 
-        # Create tooltip window
-        self.tooltip_window = ctk.CTkToplevel(self.widget)
-        self.tooltip_window.wm_overrideredirect(True)
-        self.tooltip_window.wm_geometry(f"+{x}+{y}")
+        # Use a vanilla tk.Toplevel: CTkToplevel sometimes mis-handles
+        # ``wm_overrideredirect(True)`` (the title bar reappears on
+        # Windows) which made the tooltip flicker / show as a normal
+        # window. tk.Toplevel + an inner CTk frame gives us the look
+        # without the window-manager artefacts.
+        tw = tk.Toplevel(self.widget)
+        tw.wm_overrideredirect(True)
+        tw.wm_geometry(f"+{x}+{y}")
+        tw.wm_attributes("-topmost", True)
+        # ``transient`` makes the tooltip not appear in the taskbar
+        # and follow the parent's z-order on minimization.
+        try:
+            tw.transient(self.widget.winfo_toplevel())
+        except Exception:
+            pass
 
-        # Make tooltip stay on top
-        self.tooltip_window.wm_attributes("-topmost", True)
+        self.tooltip_window = tw
 
-        # Create tooltip frame
-        frame = ctk.CTkFrame(
-            self.tooltip_window, fg_color="#1E293B", corner_radius=6, border_width=1, border_color="#334155"
-        )
+        # Create tooltip frame (CTk for the rounded corners + theme)
+        frame = ctk.CTkFrame(tw, fg_color="#1E293B", corner_radius=6, border_width=1, border_color="#334155")
         frame.pack(fill="both", expand=True)
 
         # Create label

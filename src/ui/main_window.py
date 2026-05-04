@@ -86,25 +86,66 @@ class MainWindow(ctk.CTk):
         self._setup_shortcuts()
 
     def _setup_shortcuts(self):
-        """Setup global keyboard shortcuts."""
+        """Setup global keyboard shortcuts.
+
+        ``bind_all`` instead of ``bind`` is critical here: when the
+        focus is on a CTkEntry, CTkScrollableFrame or any other child
+        widget, ``self.bind`` does NOT receive the keypress because
+        the event is consumed by the focused widget's own bindtags
+        chain. ``bind_all`` registers on every widget of the app so
+        shortcuts work regardless of focus -- which is what users
+        expect from "global" hotkeys (T-002 / T-003 fix).
+        """
         # Navigation shortcuts
-        self.bind("<Control-Key-1>", lambda e: self.select_page("toolkit"))
-        self.bind("<Control-Key-2>", lambda e: self.select_page("extractor"))
-        self.bind("<Control-Key-3>", lambda e: self.select_page("highlighter"))
-        self.bind("<Control-Key-4>", lambda e: self.select_page("annotator"))
-        self.bind("<Control-Key-5>", lambda e: self.select_page("renamer"))
-        self.bind("<Control-Key-6>", lambda e: self.select_page("settings"))
+        self.bind_all("<Control-Key-1>", lambda e: self.select_page("toolkit"))
+        self.bind_all("<Control-Key-2>", lambda e: self.select_page("extractor"))
+        self.bind_all("<Control-Key-3>", lambda e: self.select_page("highlighter"))
+        self.bind_all("<Control-Key-4>", lambda e: self.select_page("annotator"))
+        self.bind_all("<Control-Key-5>", lambda e: self.select_page("renamer"))
+        self.bind_all("<Control-Key-6>", lambda e: self.select_page("settings"))
 
         # General shortcuts
-        self.bind("<Control-q>", lambda e: self._on_close())
-        self.bind("<Control-Q>", lambda e: self._on_close())
-        self.bind("<F1>", lambda e: self.select_page("help"))
-        self.bind("<F5>", lambda e: self._refresh_current_page())
-        self.bind("<Escape>", lambda e: self._cancel_current_operation())
+        self.bind_all("<Control-q>", lambda e: self._on_close())
+        self.bind_all("<Control-Q>", lambda e: self._on_close())
+        self.bind_all("<F1>", lambda e: self.select_page("help"))
+        self.bind_all("<F5>", lambda e: self._refresh_current_page())
+        self.bind_all("<Escape>", lambda e: self._cancel_current_operation())
 
         # File shortcuts
-        self.bind("<Control-o>", lambda e: self._open_files())
-        self.bind("<Control-O>", lambda e: self._open_files())
+        self.bind_all("<Control-o>", lambda e: self._open_files())
+        self.bind_all("<Control-O>", lambda e: self._open_files())
+
+    def _theme_toggle_icon(self) -> str:
+        """Return the icon for the theme toggle button (target mode).
+
+        When the active mode is "dark", we show the SUN (☀) so the
+        user reads "click to go light"; in light mode we show the
+        MOON (🌙). "system" is treated as the fallback ctk picked.
+        """
+        from .theme import Theme
+
+        mode = Theme().mode
+        if mode == "light":
+            return "🌙"
+        return "☀"
+
+    def _toggle_theme(self) -> None:
+        """Flip dark <-> light without going through Settings (T-005).
+
+        Updates Theme.set_mode (palette + ctk.appearance_mode), saves
+        the choice in Config so it persists across restarts, refreshes
+        the toggle icon, and surfaces a log line confirming the change.
+        Custom widget colors captured at construction time only refresh
+        on next launch -- a known limitation already documented for
+        the Settings panel.
+        """
+        from .theme import Theme
+
+        new_mode = "light" if Theme().mode != "light" else "dark"
+        Theme.set_mode(new_mode)
+        self.config.set("theme", new_mode)
+        self.theme_toggle_btn.configure(text=self._theme_toggle_icon())
+        self.logger.info(f"Thème basculé : {new_mode}", "Main")
 
     def _refresh_current_page(self):
         """Refresh current page."""
@@ -162,6 +203,26 @@ class MainWindow(ctk.CTk):
         # Page description
         self.page_desc = ctk.CTkLabel(self.header, text="", font=("Segoe UI", 12), text_color=self.colors.text_muted)
         self.page_desc.pack(side="left", padx=20)
+
+        # Theme toggle button (right of header). Lets the user flip
+        # dark/light without going through Settings (T-005 feedback).
+        # The icon switches based on the current mode: shown icon is
+        # the *target* mode, i.e. when in dark mode we display ☀ to
+        # signal "click to go light".
+        self.theme_toggle_btn = ctk.CTkButton(
+            self.header,
+            text=self._theme_toggle_icon(),
+            width=44,
+            height=36,
+            fg_color=self.colors.surface,
+            hover_color=self.colors.surface_hover,
+            text_color=self.colors.text_primary,
+            border_width=1,
+            border_color=self.colors.border,
+            font=("Segoe UI", 16),
+            command=self._toggle_theme,
+        )
+        self.theme_toggle_btn.pack(side="right", padx=(0, 4))
 
         # Page container
         self.page_container = ctk.CTkFrame(self.content_area, fg_color="transparent")
