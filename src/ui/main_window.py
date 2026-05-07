@@ -16,7 +16,6 @@ from .pages.extractor_page import ExtractorPage
 from .pages.help_page import HelpPage
 from .pages.highlighter_page import HighlighterPage
 from .pages.renamer_page import RenamerPage
-from .pages.settings_page import SettingsPage
 from .pages.toolkit_page import ToolkitPage
 from .theme import Theme
 
@@ -102,7 +101,9 @@ class MainWindow(ctk.CTk):
         self.bind_all("<Control-Key-3>", lambda e: self.select_page("highlighter"))
         self.bind_all("<Control-Key-4>", lambda e: self.select_page("annotator"))
         self.bind_all("<Control-Key-5>", lambda e: self.select_page("renamer"))
-        self.bind_all("<Control-Key-6>", lambda e: self.select_page("settings"))
+        # Ctrl+6 used to jump to Settings; the page was removed in v1.0.x
+        # so the shortcut is intentionally NOT rebound. Pressing it now
+        # is a silent no-op (no error, no log).
 
         # General shortcuts
         self.bind_all("<Control-q>", lambda e: self._on_close())
@@ -128,6 +129,109 @@ class MainWindow(ctk.CTk):
         if mode == "light":
             return "🌙"
         return "☀"
+
+    def _open_settings_popover(self) -> None:
+        """Open a small popover with the residual processing options.
+
+        Hosts the two settings that don't have a natural inline home:
+        ``continue_on_error`` (continue batch even if one item fails)
+        and ``max_workers`` (parallelism level). Both persist via
+        Config; closing the popover saves immediately.
+        """
+        # Re-use the same popover if already open
+        existing = getattr(self, "_settings_popover", None)
+        if existing is not None and existing.winfo_exists():
+            existing.lift()
+            existing.focus_set()
+            return
+
+        pop = ctk.CTkToplevel(self)
+        pop.title("Paramètres")
+        pop.geometry("360x230")
+        pop.resizable(False, False)
+        pop.transient(self)
+        try:
+            pop.grab_set()
+        except Exception:  # noqa: BLE001 -- some WMs reject grabs on toplevels
+            pass
+        self._settings_popover = pop
+
+        container = ctk.CTkFrame(pop, fg_color=self.colors.bg_medium)
+        container.pack(fill="both", expand=True, padx=12, pady=12)
+
+        ctk.CTkLabel(
+            container,
+            text="Paramètres",
+            font=("Segoe UI", 14, "bold"),
+            text_color=self.colors.text_primary,
+        ).pack(anchor="w", pady=(0, 8))
+
+        # continue_on_error
+        coe_var = ctk.BooleanVar(value=bool(self.config.get("continue_on_error", True)))
+
+        def _save_coe() -> None:
+            self.config.set("continue_on_error", coe_var.get())
+
+        ctk.CTkCheckBox(
+            container,
+            text="Continuer en cas d'erreur (mode batch)",
+            variable=coe_var,
+            command=_save_coe,
+            fg_color=self.colors.primary,
+            font=("Segoe UI", 12),
+            text_color=self.colors.text_primary,
+        ).pack(anchor="w", pady=(8, 12))
+
+        # max_workers
+        ctk.CTkLabel(
+            container,
+            text="Threads de traitement",
+            font=("Segoe UI", 12),
+            text_color=self.colors.text_primary,
+        ).pack(anchor="w")
+
+        slider_row = ctk.CTkFrame(container, fg_color="transparent")
+        slider_row.pack(fill="x", pady=(4, 0))
+
+        workers_var = ctk.IntVar(value=int(self.config.get("max_workers", 4)))
+        workers_label = ctk.CTkLabel(
+            slider_row,
+            text=str(workers_var.get()),
+            width=24,
+            font=("Segoe UI", 11),
+            text_color=self.colors.text_secondary,
+        )
+
+        def _save_workers(value: float) -> None:
+            n = int(value)
+            workers_var.set(n)
+            workers_label.configure(text=str(n))
+            self.config.set("max_workers", n)
+
+        slider = ctk.CTkSlider(
+            slider_row,
+            from_=1,
+            to=8,
+            number_of_steps=7,
+            variable=workers_var,
+            command=_save_workers,
+            fg_color=self.colors.bg_light,
+            progress_color=self.colors.primary,
+        )
+        slider.pack(side="left", fill="x", expand=True, padx=(0, 8))
+        workers_label.pack(side="right")
+
+        # Close button
+        ctk.CTkButton(
+            container,
+            text="Fermer",
+            width=80,
+            height=32,
+            fg_color=self.colors.primary,
+            hover_color=self.colors.primary_hover,
+            text_color=self.colors.text_on_accent,
+            command=pop.destroy,
+        ).pack(anchor="e", pady=(16, 0))
 
     def _toggle_theme(self) -> None:
         """Flip dark <-> light without going through Settings (T-005).
@@ -224,6 +328,25 @@ class MainWindow(ctk.CTk):
         )
         self.theme_toggle_btn.pack(side="right", padx=(0, 4))
 
+        # Settings gear (right of header, left of theme toggle): opens
+        # a small popover with the residual Settings options that don't
+        # have a more specific home -- ``continue_on_error`` and
+        # ``max_workers``. Replaces the deleted Settings page.
+        self.settings_gear_btn = ctk.CTkButton(
+            self.header,
+            text="⚙",
+            width=44,
+            height=36,
+            fg_color=self.colors.surface,
+            hover_color=self.colors.surface_hover,
+            text_color=self.colors.text_primary,
+            border_width=1,
+            border_color=self.colors.border,
+            font=("Segoe UI", 16),
+            command=self._open_settings_popover,
+        )
+        self.settings_gear_btn.pack(side="right", padx=(0, 4))
+
         # Page container
         self.page_container = ctk.CTkFrame(self.content_area, fg_color="transparent")
         self.page_container.pack(fill="both", expand=True, padx=20, pady=15)
@@ -276,7 +399,10 @@ class MainWindow(ctk.CTk):
                 "title": "Boîte à outils PDF",
                 "desc": "Compression, fusion, extraction, conversion et plus",
             },
-            "settings": {"class": SettingsPage, "title": "Parametres", "desc": "Configuration de l'application"},
+            # Settings page removed in v1.0.x -- every parameter that was
+            # in there is now reachable from the spot it actually applies
+            # to (theme toggle in header, log level / save / dir in the
+            # LogPanel toolbar, processing options in the header gear).
             "help": {"class": HelpPage, "title": "Aide", "desc": "Documentation et support"},
         }
 

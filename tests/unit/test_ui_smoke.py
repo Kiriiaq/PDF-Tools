@@ -75,8 +75,13 @@ class TestPageInstantiation:
         assert page is not None
         page.destroy()
 
-    def test_settings_page(self, root):
+    def test_settings_page_archived(self, root):
+        """SettingsPage was removed from the live UI in v1.0.x; the
+        module still imports and the page constructs (the file is
+        kept on disk for rollback / archive). We only verify the
+        archive contract -- not that the page is reachable."""
         from src.ui.pages.settings_page import SettingsPage
+
         page = SettingsPage(root)
         assert page is not None
         page.destroy()
@@ -137,5 +142,7 @@ class TestMainWindow:
         win = MainWindow()
         assert win is not None
         # Must register all 7 pages
-        assert len(win.pages) >= 6  # toolkit/extractor/highlighter/annotator/renamer/settings/help
+        # 6 pages: toolkit/extractor/highlighter/annotator/renamer/help
+        # (settings was removed in v1.0.x -- its widgets moved inline)
+        assert len(win.pages) >= 6
         win.destroy()

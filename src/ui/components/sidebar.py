@@ -75,19 +75,17 @@ class Sidebar(ctk.CTkFrame):
         bottom_frame = ctk.CTkFrame(self, fg_color="transparent")
         bottom_frame.pack(fill="x", padx=8, pady=16)
 
-        # Settings button
-        settings_btn = ctk.CTkButton(
-            bottom_frame,
-            text="⚙️  Paramètres",
-            font=("Segoe UI", 12),
-            fg_color="transparent",
-            hover_color=self.colors.bg_light,
-            text_color=self.colors.text_secondary,
-            anchor="w",
-            height=40,
-            command=lambda: self._on_item_click("settings"),
-        )
-        settings_btn.pack(fill="x", pady=2)
+        # NOTE: the Paramètres button used to live here. The Settings
+        # page was removed in v1.0.x because every setting it exposed
+        # is now reachable from the spot where it actually applies:
+        #     * Theme        -> ☀/🌙 toggle in the page header
+        #     * Log level    -> dropdown in the LogPanel header
+        #     * Save logs    -> 💾 toggle in the LogPanel header
+        #     * Log dir      -> 📁 picker in the LogPanel header
+        #     * Compression  -> per-op options in Toolkit
+        # The "settings" item id is also removed from the dispatcher
+        # so any leftover Ctrl+6 binding becomes a no-op rather than
+        # crash. Help stays since it remains a static page.
 
         # Help button
         help_btn = ctk.CTkButton(
