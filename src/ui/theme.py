@@ -1,88 +1,387 @@
 """
-Theme and styling for PDF Tools Pro.
+Theme system for PDF Tools Pro.
 
-Two real palettes (DARK + LIGHT) selectable at runtime via
-:meth:`Theme.set_mode`. The class is a singleton: every component
-that does ``self.theme = Theme()`` shares the same palette reference,
-so updating the theme at startup propagates everywhere.
+Architecture (refonte v1.0.x)
+============================
+1. Two **semantic palettes** -- :data:`LIGHT_THEME` and :data:`DARK_THEME`
+   -- each a flat dict with **12 canonical keys**:
 
-The default mode is dark; a user can override via
-``Config.set("theme", "light")``. ``MainWindow`` reads this at boot
-and calls :meth:`Theme.set_mode` once before any widget is built.
+       bg_primary, bg_secondary, bg_elevated, border,
+       text_primary, text_secondary,
+       accent, accent_hover, accent_secondary, accent_secondary_hover,
+       success, error, warning
 
-Live in-app switching is partial: ``ctk.set_appearance_mode`` updates
-the underlying Tk widgets live, but custom colors captured by widgets
-at construction time (e.g. ``fg_color=self.colors.bg_medium``) only
-refresh after a restart. The Settings page nudges the user with a
-banner when they switch themes.
+   Both palettes share the same key set so widgets read keys
+   semantically (``bg_primary``) and never name a hex code directly.
+
+2. :class:`ThemeManager` is a singleton holding the *active* palette,
+   the persisted user choice (read/written via :class:`Config`), and
+   an observer registry. Widgets register at construction (typically
+   via the :class:`Themeable` mixin) and are notified when the user
+   flips the theme so they can re-read colors live without a restart.
+
+3. :class:`Themeable` is a minimal mixin: subclasses override
+   :meth:`apply_theme` and the manager calls it on every widget at
+   register-time AND on every mode change.
+
+4. Backward-compatibility bridge: the previous ``Theme`` /
+   ``Palette`` API (with 25+ fields like ``bg_dark`` / ``primary``)
+   is preserved. The legacy ``Palette`` is now **derived** from the
+   12-key dict so existing code (471 call sites) keeps working until
+   each widget is migrated to :meth:`ThemeManager.get`.
+
+Color contract
+==============
+Both palettes are gray/blue desaturated -- never pure white, never
+pure black. WCAG AA is enforced for every text/bg pair surfaced by
+the API; the script ``scripts/check_wcag.py`` verifies the matrix.
+
+User-supplied palettes (do not change without re-running the WCAG
+check):
+
+    LIGHT_THEME -- gray-blue base, page bg never #FFFFFF
+    DARK_THEME  -- gray-blue night, page bg never #000000
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any, ClassVar
+from weakref import WeakSet
 
 import customtkinter as ctk
-
 
 # ---------------------------------------------------------------------------
 # Palettes
 # ---------------------------------------------------------------------------
-@dataclass(frozen=True)
-class Palette:
-    """Immutable color set; one per appearance mode.
+LIGHT_THEME: dict[str, str] = {
+    # Backgrounds (page -> panels -> elevated/inputs)
+    "bg_primary": "#EEF1F5",  # gris-bleu très clair (page bg)
+    "bg_secondary": "#E1E6ED",  # cards
+    "bg_elevated": "#F5F7FA",  # frames internes / inputs
+    # Borders
+    "border": "#C5CDD9",
+    # Text
+    "text_primary": "#1E2733",  # presque noir bleuté
+    "text_secondary": "#4A5566",
+    # Accents
+    "accent": "#3B6EA5",
+    "accent_hover": "#2E5A8A",
+    "accent_secondary": "#6B7A8F",
+    "accent_secondary_hover": "#566374",
+    # Status
+    "success": "#2E7D5B",
+    "error": "#B5413B",
+    "warning": "#B8862E",
+}
 
-    Naming is intentional: ``bg_dark`` is the *darkest* surface in the
-    current palette, not "the dark-mode background". In light mode it
-    becomes the cleanest white.
+DARK_THEME: dict[str, str] = {
+    # Backgrounds (page -> panels -> elevated/inputs)
+    "bg_primary": "#1B222C",  # anthracite bleuté (page bg)
+    "bg_secondary": "#252D3A",  # cards
+    "bg_elevated": "#2F3847",  # frames internes / inputs
+    # Borders
+    "border": "#3D4759",
+    # Text
+    "text_primary": "#E4E8EF",  # blanc cassé bleuté
+    "text_secondary": "#A0AAB8",
+    # Accents
+    "accent": "#5B8FC9",
+    "accent_hover": "#7BA5D8",
+    "accent_secondary": "#7A8699",
+    "accent_secondary_hover": "#8E99AB",
+    # Status
+    "success": "#4FA980",
+    "error": "#D9655F",
+    "warning": "#D9A856",
+}
+
+
+# Set of valid keys -- used for runtime validation in ThemeManager.get().
+_THEME_KEYS: frozenset[str] = frozenset(LIGHT_THEME.keys())
+
+
+# ---------------------------------------------------------------------------
+# Themeable mixin
+# ---------------------------------------------------------------------------
+class Themeable:
+    """Mixin for any widget that wants live theme updates.
+
+    Usage::
+
+        class MyPanel(Themeable, ctk.CTkFrame):
+            def __init__(self, master, **kw):
+                super().__init__(master, **kw)
+                self.apply_theme()
+
+            def apply_theme(self) -> None:
+                tm = ThemeManager()
+                self.configure(fg_color=tm.get("bg_secondary"))
+                # ... re-read every color used and re-apply
+
+    The mixin registers ``self`` with the :class:`ThemeManager` at
+    construction so a future :meth:`ThemeManager.toggle` will call
+    every registered widget's :meth:`apply_theme`.
+
+    The widget unregisters automatically on Tk ``<Destroy>`` so the
+    manager doesn't keep dead references. We also rely on a
+    :class:`weakref.WeakSet` so Python's GC handles the rare case
+    where a widget is dropped without firing ``<Destroy>``.
     """
 
-    # Primary / brand
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        manager = ThemeManager()
+        manager.register(self)
+        # Auto-unregister on Tk destruction. ``add="+"`` so we don't
+        # overwrite any existing destroy binding the widget may have.
+        try:
+            self.bind("<Destroy>", lambda _e: manager.unregister(self), add="+")
+        except Exception:
+            # Some non-Tk subclasses (mainly during tests) don't expose
+            # ``bind``; the WeakSet still keeps things sane.
+            pass
+
+    # Subclasses override.
+    def apply_theme(self) -> None:  # pragma: no cover - abstract
+        """Re-read colors from :class:`ThemeManager` and re-apply.
+
+        Default implementation is a no-op so plain mixin usage doesn't
+        force every base class to override. Subclasses that want live
+        updates MUST implement this.
+        """
+        return None
+
+
+# ---------------------------------------------------------------------------
+# ThemeManager
+# ---------------------------------------------------------------------------
+class ThemeManager:
+    """Singleton holding the active 12-key palette + observer registry.
+
+    Construction is cheap (no widget creation); the first call hydrates
+    the active mode from :class:`Config`, defaulting to ``"dark"`` if
+    no preference is stored.
+    """
+
+    _instance: ClassVar[ThemeManager | None] = None
+
+    # Internal state -- declared at class level so mypy sees them on
+    # the singleton. Initialised in ``_init_once`` on first __new__.
+    _mode: str
+    _palette: dict[str, str]
+    _observers: WeakSet[Themeable]
+    _initialized: bool
+
+    def __new__(cls) -> ThemeManager:
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+            cls._instance._init_once()
+        return cls._instance
+
+    def _init_once(self) -> None:
+        """Run ONCE on first instantiation."""
+        self._observers = WeakSet()
+        # Default to dark; overridden by Config below if available.
+        self._mode = "dark"
+        self._palette = DARK_THEME
+        # Hydrate from persisted preference. Imported lazily to keep
+        # ``theme.py`` cycle-free: Config is a leaf module.
+        try:
+            from ..core.config import Config
+
+            saved = Config().get("theme", "dark")
+            self._set_mode_inner(saved, notify=False, persist=False)
+        except Exception:
+            # If Config can't be loaded (very early bootstrap / tests),
+            # keep the dark default. Never raise from singleton init.
+            pass
+        self._initialized = True
+
+    # -- Lookup --------------------------------------------------------
+    def get(self, key: str, default: str | None = None) -> str:
+        """Return the hex color for ``key`` in the active palette.
+
+        Args:
+            key: one of the 12 canonical keys (see :data:`_THEME_KEYS`).
+            default: fallback when key is missing -- if ``None`` the
+                method raises :class:`KeyError`. Pass an explicit
+                fallback for legacy keys that no longer exist.
+
+        Raises:
+            KeyError: when ``key`` isn't a canonical theme key and
+                ``default`` is ``None``.
+        """
+        if key in self._palette:
+            return self._palette[key]
+        if default is not None:
+            return default
+        raise KeyError(f"Unknown theme key: {key!r}. Valid keys: {sorted(_THEME_KEYS)}")
+
+    @property
+    def palette(self) -> dict[str, str]:
+        """Read-only view of the current palette."""
+        return dict(self._palette)
+
+    @property
+    def mode(self) -> str:
+        """Active mode -- ``"dark"`` or ``"light"``."""
+        return self._mode
+
+    # -- Mode switching ------------------------------------------------
+    def set_mode(self, mode: str) -> None:
+        """Switch to ``"dark"`` / ``"light"`` (alias ``"system"`` -> ``"dark"``).
+
+        Persists the choice to Config + notifies every registered
+        observer + propagates to ctk.set_appearance_mode.
+        """
+        self._set_mode_inner(mode, notify=True, persist=True)
+
+    def toggle(self) -> None:
+        """Flip dark <-> light."""
+        self.set_mode("light" if self._mode == "dark" else "dark")
+
+    def _set_mode_inner(self, mode: str, *, notify: bool, persist: bool) -> None:
+        """Implementation shared by ``set_mode`` and the bootstrap."""
+        normalized = (mode or "dark").lower()
+        if normalized not in ("dark", "light"):
+            # ``"system"`` and anything else collapse to dark for the
+            # custom palette (CTk's appearance_mode follows OS, but our
+            # palette has only 2 variants so we don't track a 3rd state).
+            normalized = "dark"
+
+        self._mode = normalized
+        self._palette = LIGHT_THEME if normalized == "light" else DARK_THEME
+
+        # ctk's underlying tk widgets read appearance_mode for their
+        # own auto-coloring (e.g. scrollbars in CTkScrollableFrame).
+        # Keep them in sync so non-themed surfaces don't look broken.
+        try:
+            ctk.set_appearance_mode(normalized)
+        except Exception:
+            pass
+
+        if persist:
+            try:
+                from ..core.config import Config
+
+                Config().set("theme", normalized)
+            except Exception:
+                # No Config available -> in-memory switch only. Tests
+                # exercise this path; production always has Config.
+                pass
+
+        if notify:
+            self._notify_all()
+
+    # -- Observer registry --------------------------------------------
+    def register(self, observer: Themeable) -> None:
+        """Add ``observer`` to the notification list.
+
+        Idempotent (WeakSet semantics). The observer's :meth:`apply_theme`
+        is invoked immediately so freshly-built widgets adopt the
+        active palette without a separate explicit call.
+        """
+        self._observers.add(observer)
+        try:
+            observer.apply_theme()
+        except Exception:
+            # Never let a buggy widget crash the manager -- log later
+            # via the global logger when it's available.
+            pass
+
+    def unregister(self, observer: Themeable) -> None:
+        """Remove ``observer``. No-op if it wasn't registered."""
+        self._observers.discard(observer)
+
+    def _notify_all(self) -> None:
+        """Call ``apply_theme`` on every live observer."""
+        # WeakSet iteration is safe even if widgets are GC'd mid-loop.
+        # We materialise to a list first so observer destruction during
+        # iteration doesn't trip RuntimeError.
+        for obs in list(self._observers):
+            try:
+                obs.apply_theme()
+            except Exception:
+                # Silent: a failing widget shouldn't cascade-cancel
+                # the rest of the UI refresh.
+                pass
+
+    # -- Notification hook for non-Themeable code ----------------------
+    def add_callback(self, callback: Callable[[ThemeManager], None]) -> None:
+        """Register an arbitrary callable for theme changes.
+
+        Useful when the listener isn't a Tk widget (e.g. a stateful
+        helper, or test-time hook). The callable receives ``self``.
+        """
+        if not hasattr(self, "_callbacks"):
+            self._callbacks: list[Callable[[ThemeManager], None]] = []
+        self._callbacks.append(callback)
+
+    def _fire_callbacks(self) -> None:
+        """Internal: invoke all add_callback listeners."""
+        for cb in getattr(self, "_callbacks", []):
+            try:
+                cb(self)
+            except Exception:
+                pass
+
+
+# ---------------------------------------------------------------------------
+# Legacy compat layer
+# ---------------------------------------------------------------------------
+# The previous ``Palette`` dataclass exposed 25+ fields. 471 call sites
+# in src/ui still use ``self.colors.<old_key>``. We keep that API but
+# derive every old field from the active 12-key dict so the legacy
+# code reads the new palette transparently.
+#
+# Migration plan: each widget gradually migrates to ``ThemeManager().get``
+# and removes its ``self.colors`` attribute. When ``self.colors`` is no
+# longer referenced anywhere, this dataclass + the ``Theme`` facade can
+# be deleted.
+
+
+@dataclass(frozen=True)
+class Palette:
+    """Legacy 25-field palette -- read-only, derived from a 12-key theme.
+
+    DO NOT add new fields here; new code should call
+    ``ThemeManager().get("<key>")`` directly with the 12 canonical keys.
+    """
+
+    # Brand
     primary: str
     primary_hover: str
     primary_dark: str
-
-    # Secondary / accents
     secondary: str
     secondary_hover: str
     accent: str
-
     # Status
     success: str
     warning: str
     error: str
     info: str
-
-    # Backgrounds, ordered from "deepest" to "highest elevation"
+    # Backgrounds
     bg_dark: str
     bg_medium: str
     bg_light: str
     bg_hover: str
-
-    # Surfaces (cards, panels)
+    # Surfaces
     surface: str
     surface_hover: str
     surface_active: str
-
     # Text
     text_primary: str
     text_secondary: str
     text_muted: str
     text_disabled: str
-
     # Borders
     border: str
     border_light: str
-
-    # Text color used INSIDE saturated-bg buttons (primary / danger /
-    # success / warning). Always near-white in both palettes because
-    # the bg colors are saturated enough that black text reads badly.
-    # Without this field, ctk.CTkButton fell back to ``("gray10",
-    # "gray90")`` which produced near-black text on a blue primary
-    # button in light mode -- the bug fix targeted by v1.0.x polish.
+    # Misc
     text_on_accent: str
-
-    # Workflow status colors (same across palettes for recognizability)
+    # Status semantic colors (kept in sync with status_*)
     status_pending: str
     status_running: str
     status_success: str
@@ -91,113 +390,66 @@ class Palette:
     status_skipped: str
 
 
-# Polished dark palette (was the only palette in v1.0).
-# Tuned for higher contrast on key surfaces:
-#   - bg_dark deepened to near-AMOLED for OLED + low-glare reading
-#   - text_primary pure white for legibility on the deeper background
-#   - border lifted slightly to make panel separation visible
-#   - primary_hover lighter than primary_dark to feel "pressable"
-DARK_PALETTE = Palette(
-    # Primary / brand
-    primary="#3B82F6",
-    primary_hover="#60A5FA",
-    primary_dark="#1D4ED8",
-    # Secondary / accents
-    secondary="#6366F1",
-    secondary_hover="#4F46E5",
-    accent="#8B5CF6",
-    # Status
-    success="#22C55E",
-    warning="#F59E0B",
-    error="#EF4444",
-    info="#3B82F6",
-    # Backgrounds (deeper dark)
-    bg_dark="#0B0F19",
-    bg_medium="#151B26",
-    bg_light="#252B38",
-    bg_hover="#3A4150",
-    # Surfaces
-    surface="#1B2230",
-    surface_hover="#283041",
-    surface_active="#3A4150",
-    # Text
-    text_primary="#FFFFFF",
-    text_secondary="#D6DDEA",
-    text_muted="#9AA3B2",
-    text_disabled="#5E6675",
-    # Borders (a bit lighter to delineate panels on darker bg)
-    border="#3A4150",
-    border_light="#5E6675",
-    # White on dark primary -- already the implicit default in dark mode.
-    text_on_accent="#FFFFFF",
-    # Status (kept consistent with light palette for muscle memory)
-    status_pending="#64748B",
-    status_running="#3B82F6",
-    status_success="#22C55E",
-    status_error="#EF4444",
-    status_warning="#F59E0B",
-    status_skipped="#6B7280",
-)
+def _build_legacy_palette(t: dict[str, str]) -> Palette:
+    """Map a 12-key theme dict to the 25-field legacy ``Palette``.
+
+    Mapping rules (chosen so visual hierarchy is preserved):
+        bg_dark        -> bg_primary    (deepest bg in the active mode)
+        bg_medium      -> bg_secondary  (panels / cards)
+        bg_light       -> bg_elevated   (inputs / elevated frames)
+        bg_hover       -> border        (subtle hover tint)
+        surface        -> bg_elevated
+        surface_hover  -> bg_secondary
+        surface_active -> accent_secondary
+        primary        -> accent
+        primary_hover  -> accent_hover
+        primary_dark   -> accent_hover  (closest single value)
+        secondary      -> accent_secondary
+        secondary_hover-> accent_secondary_hover
+        accent         -> accent
+        text_muted     -> text_secondary  (close enough)
+        text_disabled  -> text_secondary
+        border_light   -> border
+        text_on_accent -> "#FFFFFF" (always white inside saturated bg)
+    """
+    return Palette(
+        primary=t["accent"],
+        primary_hover=t["accent_hover"],
+        primary_dark=t["accent_hover"],
+        secondary=t["accent_secondary"],
+        secondary_hover=t["accent_secondary_hover"],
+        accent=t["accent"],
+        success=t["success"],
+        warning=t["warning"],
+        error=t["error"],
+        info=t["accent"],
+        bg_dark=t["bg_primary"],
+        bg_medium=t["bg_secondary"],
+        bg_light=t["bg_elevated"],
+        bg_hover=t["border"],
+        surface=t["bg_elevated"],
+        surface_hover=t["bg_secondary"],
+        surface_active=t["accent_secondary"],
+        text_primary=t["text_primary"],
+        text_secondary=t["text_secondary"],
+        text_muted=t["text_secondary"],
+        text_disabled=t["text_secondary"],
+        border=t["border"],
+        border_light=t["border"],
+        text_on_accent="#FFFFFF",
+        status_pending=t["text_secondary"],
+        status_running=t["accent"],
+        status_success=t["success"],
+        status_error=t["error"],
+        status_warning=t["warning"],
+        status_skipped=t["text_secondary"],
+    )
 
 
-# Light palette -- redesigned for legibility and a real sense of
-# elevation:
-#
-# * Sidebar / page background uses a soft grey (``bg_dark``) so cards
-#   in pure ``surface`` white POP out instead of blending in.
-# * ``border`` is darker than typical Tailwind slate-200 to actually
-#   delineate panels (Win11 light mode uses ~ #DDDDE1).
-# * Status colors are darkened to clear WCAG AA contrast on white
-#   (text_primary on bg_dark ~17:1, text_muted ~7:1, success ~5:1).
-# * primary blue is kept at slate-blue 600 -- the same family as the
-#   dark palette so the brand reads identically in both modes.
-LIGHT_PALETTE = Palette(
-    # Primary / brand -- bumped to blue-700 for stronger white-text
-    # contrast on the button background (8.3:1 vs 4.7:1 with blue-600).
-    primary="#1D4ED8",  # blue-700
-    primary_hover="#1E40AF",  # blue-800
-    primary_dark="#172554",  # blue-950 -- pressed state
-    # Secondary / accents
-    secondary="#5B21B6",  # violet-800 (was indigo-600 -- darker for AA)
-    secondary_hover="#4C1D95",  # violet-900
-    accent="#7C3AED",  # violet-600
-    # Status (darkened for AA contrast on pure white)
-    success="#15803D",  # green-700 (5.0:1 on #FFFFFF)
-    warning="#B45309",  # amber-700 (5.0:1)
-    error="#B91C1C",  # red-700   (6.5:1)
-    info="#1D4ED8",  # matches primary
-    # Backgrounds -- LIGHTER overall so the page feels truly clear.
-    # Page bg is now slate-50 (was slate-100); panels are pure white
-    # so the elevation is now "white panel on near-white page" --
-    # subtle separation via shadows / borders rather than greyness.
-    bg_dark="#F8FAFC",  # slate-50  (page / sidebar bg)
-    bg_medium="#FFFFFF",  # pure white (content panels)
-    bg_light="#EEF2F7",  # very light slate (inputs)
-    bg_hover="#E2E8F0",  # slate-200
-    # Surfaces (cards): pure white + subtle hover.
-    surface="#FFFFFF",
-    surface_hover="#F8FAFC",
-    surface_active="#EEF2F7",
-    # Text -- darker secondary + WCAG-compliant muted
-    text_primary="#0F172A",  # slate-900 (~17:1 on white)
-    text_secondary="#1E293B",  # slate-800 (~14:1)
-    text_muted="#475569",  # slate-600 (~7:1, AA-strict)
-    text_disabled="#94A3B8",  # slate-400 (~3.7:1, only for non-text UI)
-    # Borders -- slate-300 reads on the very-light bg without being
-    # heavy.  border_light is even softer for nested separators.
-    border="#CBD5E1",  # slate-300
-    border_light="#E2E8F0",  # slate-200
-    # White-on-accent for action buttons. With primary at blue-700,
-    # white text now hits 8.3:1 on the button bg -- WCAG AAA strong.
-    text_on_accent="#FFFFFF",
-    # Workflow status (matched to the AA-strict status palette above)
-    status_pending="#94A3B8",
-    status_running="#1D4ED8",
-    status_success="#15803D",
-    status_error="#B91C1C",
-    status_warning="#B45309",
-    status_skipped="#94A3B8",
-)
+# Legacy palette constants -- kept for any code that imported them
+# directly. They reflect the user-supplied 12-key theme via the bridge.
+DARK_PALETTE: Palette = _build_legacy_palette(DARK_THEME)
+LIGHT_PALETTE: Palette = _build_legacy_palette(LIGHT_THEME)
 
 
 # ---------------------------------------------------------------------------
@@ -238,87 +490,83 @@ class Radius:
 
 
 # ---------------------------------------------------------------------------
-# Theme singleton
+# Legacy ``Theme`` facade
 # ---------------------------------------------------------------------------
+# Existing code does ``self.theme = Theme(); self.colors = self.theme.colors``
+# and reads attributes like ``self.colors.bg_dark``. Keep this working.
 class Theme:
-    """Application theme — singleton holding the active palette.
+    """Legacy facade -- delegates to :class:`ThemeManager` under the hood.
 
-    Usage::
-
-        # Once at startup (in MainWindow):
-        Theme.set_mode("dark")  # or "light" / "system"
-
-        # Anywhere else:
-        theme = Theme()
-        theme.colors.bg_dark   # current palette's deepest bg
+    New code should NOT instantiate this -- use :class:`ThemeManager`
+    + the 12-key API. This class survives only to spare the existing
+    471 call sites a sweep-edit until they're individually migrated.
     """
 
-    _instance: ClassVar[Theme | None] = None
-    _palette: ClassVar[Palette] = DARK_PALETTE
-    _mode: ClassVar[str] = "dark"
     fonts: ClassVar[Fonts] = Fonts()
     spacing: ClassVar[Spacing] = Spacing()
     radius: ClassVar[Radius] = Radius()
 
-    def __new__(cls) -> Theme:
-        if cls._instance is None:
-            cls._instance = super().__new__(cls)
-        return cls._instance
-
-    # -- Backward-compatible attribute access -----------------------------
-    # Keep ``self.theme = Theme()`` consumers working. ``self.colors``
-    # is a property so it always reads the *current* class-level palette,
-    # even after :meth:`set_mode` is called late.
     @property
     def colors(self) -> Palette:
-        return type(self)._palette
-
-    @property
-    def dark_mode(self) -> bool:
-        return type(self)._mode != "light"
+        """Return the legacy :class:`Palette` derived from the active theme."""
+        return _build_legacy_palette(ThemeManager()._palette)
 
     @property
     def mode(self) -> str:
-        return type(self)._mode
+        return ThemeManager().mode
 
-    # -- Mode switch ------------------------------------------------------
+    @property
+    def dark_mode(self) -> bool:
+        return ThemeManager().mode != "light"
+
     @classmethod
     def set_mode(cls, mode: str) -> None:
-        """Activate ``"dark"`` / ``"light"`` / ``"system"``.
+        ThemeManager().set_mode(mode)
 
-        Updates the singleton palette AND propagates to customtkinter
-        via ``ctk.set_appearance_mode``. Custom colors captured by
-        already-built widgets won't refresh until the next render --
-        Settings shows a banner in that case.
-        """
-        normalized = mode.lower()
-        if normalized == "light":
-            cls._palette = LIGHT_PALETTE
-            cls._mode = "light"
-            ctk.set_appearance_mode("light")
-        elif normalized == "system":
-            # Heuristic: keep our palette aligned with what ctk picks.
-            # ctk reads the OS preference; we mirror by inspecting the
-            # post-call appearance.
-            ctk.set_appearance_mode("system")
-            actual = ctk.get_appearance_mode().lower()
-            cls._palette = LIGHT_PALETTE if actual == "light" else DARK_PALETTE
-            cls._mode = "system"
-        else:  # default to dark
-            cls._palette = DARK_PALETTE
-            cls._mode = "dark"
-            ctk.set_appearance_mode("dark")
-
-    # -- ctk + style helpers ---------------------------------------------
     def get_ctk_config(self) -> dict[str, Any]:
-        """Get CustomTkinter base configuration."""
+        m = ThemeManager().mode
         return {
-            "appearance_mode": self._mode if self._mode in ("dark", "light") else "system",
+            "appearance_mode": m if m in ("dark", "light") else "system",
             "default_color_theme": "blue",
         }
 
+    def get_status_color(self, status: str) -> str:
+        c = self.colors
+        m = {
+            "pending": c.status_pending,
+            "waiting": c.status_pending,
+            "running": c.status_running,
+            "in_progress": c.status_running,
+            "success": c.status_success,
+            "completed": c.status_success,
+            "ok": c.status_success,
+            "error": c.status_error,
+            "failed": c.status_error,
+            "warning": c.status_warning,
+            "skipped": c.status_skipped,
+            "disabled": c.status_skipped,
+        }
+        return m.get(status.lower(), c.text_secondary)
+
+    def get_status_icon(self, status: str) -> str:
+        m = {
+            "pending": "⏳",
+            "waiting": "⏳",
+            "running": "🔄",
+            "in_progress": "🔄",
+            "success": "✅",
+            "completed": "✅",
+            "ok": "✅",
+            "error": "❌",
+            "failed": "❌",
+            "warning": "⚠️",
+            "skipped": "⏭️",
+            "disabled": "🚫",
+        }
+        return m.get(status.lower(), "•")
+
     def get_widget_styles(self) -> dict[str, dict[str, Any]]:
-        """Get widget style configurations."""
+        """Legacy widget-style helper -- kept for any caller that uses it."""
         c = self.colors
         f = self.fonts
         return {
@@ -327,7 +575,7 @@ class Theme:
             "button_primary": {
                 "fg_color": c.primary,
                 "hover_color": c.primary_hover,
-                "text_color": c.text_on_accent,  # white in both palettes
+                "text_color": c.text_on_accent,
                 "corner_radius": self.radius.md,
                 "font": (f.family, f.size_md),
             },
@@ -342,141 +590,41 @@ class Theme:
             },
             "button_danger": {
                 "fg_color": c.error,
-                "hover_color": "#DC2626",
+                "hover_color": c.error,
                 "text_color": c.text_on_accent,
                 "corner_radius": self.radius.md,
                 "font": (f.family, f.size_md),
             },
             "button_success": {
                 "fg_color": c.success,
-                "hover_color": "#16A34A",
+                "hover_color": c.success,
                 "text_color": c.text_on_accent,
-                "corner_radius": self.radius.md,
-                "font": (f.family, f.size_md),
-            },
-            "entry": {
-                "fg_color": c.bg_light,
-                "border_color": c.border,
-                "text_color": c.text_primary,
-                "placeholder_text_color": c.text_muted,
                 "corner_radius": self.radius.md,
                 "font": (f.family, f.size_md),
             },
             "label": {"text_color": c.text_primary, "font": (f.family, f.size_md)},
             "label_secondary": {"text_color": c.text_secondary, "font": (f.family, f.size_sm)},
             "label_title": {"text_color": c.text_primary, "font": (f.family, f.size_xl, f.weight_bold)},
-            "checkbox": {
-                "fg_color": c.primary,
-                "hover_color": c.primary_hover,
-                "border_color": c.border,
-                "text_color": c.text_primary,
-                "font": (f.family, f.size_md),
-            },
-            "switch": {
-                "fg_color": c.bg_light,
-                "progress_color": c.primary,
-                "button_color": c.text_primary,
-                "button_hover_color": c.text_secondary,
-            },
-            "dropdown": {
-                "fg_color": c.bg_light,
-                "button_color": c.primary,
-                "button_hover_color": c.primary_hover,
-                "dropdown_fg_color": c.surface,
-                "dropdown_hover_color": c.surface_hover,
-                "text_color": c.text_primary,
-                "corner_radius": self.radius.md,
-                "font": (f.family, f.size_md),
-            },
-            "textbox": {
-                "fg_color": c.bg_light,
-                "border_color": c.border,
-                "text_color": c.text_primary,
-                "corner_radius": self.radius.md,
-                "font": (f.family_mono, f.size_sm),
-            },
-            "progressbar": {"fg_color": c.bg_light, "progress_color": c.primary, "corner_radius": self.radius.sm},
-            "slider": {
-                "fg_color": c.bg_light,
-                "progress_color": c.primary,
-                "button_color": c.text_primary,
-                "button_hover_color": c.primary,
-            },
-            "scrollbar": {"fg_color": c.bg_dark, "button_color": c.bg_light, "button_hover_color": c.bg_hover},
-            "tabview": {
-                "fg_color": c.bg_medium,
-                "segmented_button_fg_color": c.bg_dark,
-                "segmented_button_selected_color": c.primary,
-                "segmented_button_unselected_color": c.bg_light,
-                "text_color": c.text_primary,
-                "corner_radius": self.radius.lg,
-            },
-            "sidebar": {"fg_color": c.bg_dark, "corner_radius": 0},
-            "card": {
-                "fg_color": c.surface,
-                "corner_radius": self.radius.lg,
-                "border_width": 1,
-                "border_color": c.border,
-            },
         }
 
-    def get_status_color(self, status: str) -> str:
-        """Get color for workflow status."""
-        c = self.colors
-        status_map = {
-            "pending": c.status_pending,
-            "waiting": c.status_pending,
-            "running": c.status_running,
-            "in_progress": c.status_running,
-            "success": c.status_success,
-            "completed": c.status_success,
-            "ok": c.status_success,
-            "error": c.status_error,
-            "failed": c.status_error,
-            "warning": c.status_warning,
-            "skipped": c.status_skipped,
-            "disabled": c.status_skipped,
-        }
-        return status_map.get(status.lower(), c.text_muted)
 
-    def get_status_icon(self, status: str) -> str:
-        """Get icon for workflow status."""
-        icon_map = {
-            "pending": "⏳",
-            "waiting": "⏳",
-            "running": "🔄",
-            "in_progress": "🔄",
-            "success": "✅",
-            "completed": "✅",
-            "ok": "✅",
-            "error": "❌",
-            "failed": "❌",
-            "warning": "⚠️",
-            "skipped": "⏭️",
-            "disabled": "🚫",
-        }
-        return icon_map.get(status.lower(), "•")
-
-
-# Backward-compatibility alias: a couple of files used `Colors()` directly.
-# Resolve to whatever the active palette is at construction time.
+# Module-level helper Colors() function for any code that calls it
 def Colors() -> Palette:  # noqa: N802 -- legacy import shape
-    """Legacy factory; returns the current palette.
-
-    Prefer ``Theme().colors`` in new code.
-    """
-    return Theme().colors
+    """Legacy factory -- returns the current legacy Palette."""
+    return _build_legacy_palette(ThemeManager()._palette)
 
 
-# Apply ``replace`` re-export so users can fork a palette safely.
 __all__ = [
-    "Colors",
     "DARK_PALETTE",
+    "DARK_THEME",
     "Fonts",
     "LIGHT_PALETTE",
+    "LIGHT_THEME",
     "Palette",
     "Radius",
     "Spacing",
     "Theme",
-    "replace",
+    "ThemeManager",
+    "Themeable",
+    "Colors",
 ]

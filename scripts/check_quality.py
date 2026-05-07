@@ -15,6 +15,7 @@ Usage:
     python scripts/check_quality.py --fast     # skip mypy + radon
     python scripts/check_quality.py --fix      # ruff auto-fix + format
 """
+
 from __future__ import annotations
 
 import argparse
@@ -65,8 +66,9 @@ def run_format() -> bool:
 def run_mypy() -> bool:
     """Mypy with debt-based threshold."""
     print("\n--- mypy strict (modules + core) ---")
-    r = subprocess.run([sys.executable, "-m", "mypy", "src/modules", "src/core"],
-                        capture_output=True, text=True, cwd=ROOT)
+    r = subprocess.run(
+        [sys.executable, "-m", "mypy", "src/modules", "src/core"], capture_output=True, text=True, cwd=ROOT
+    )
     errors = r.stdout.count("error:")
     print(f"Mypy strict errors: {errors} (baseline: {MYPY_BASELINE})")
     if errors > MYPY_BASELINE:
@@ -82,16 +84,14 @@ def run_mypy() -> bool:
 
 
 def run_tests() -> bool:
-    ok, _ = step("pytest tests/", [sys.executable, "-m", "pytest", "tests/", "-q",
-                                     "--no-header", "--tb=short"])
+    ok, _ = step("pytest tests/", [sys.executable, "-m", "pytest", "tests/", "-q", "--no-header", "--tb=short"])
     return ok
 
 
 def run_radon() -> bool:
     """radon mi -- flag any module with rank below B (MI < 65)."""
     print("\n--- radon maintainability index ---")
-    r = subprocess.run([sys.executable, "-m", "radon", "mi", "-s", "src"],
-                        capture_output=True, text=True, cwd=ROOT)
+    r = subprocess.run([sys.executable, "-m", "radon", "mi", "-s", "src"], capture_output=True, text=True, cwd=ROOT)
     bad = []
     for line in r.stdout.splitlines():
         # format: "src\path - C (1.99)"
@@ -103,14 +103,14 @@ def run_radon() -> bool:
             except Exception:
                 pass
     if bad:
-        print(f"Modules with MI < 65 (rank C+):")
+        print("Modules with MI < 65 (rank C+):")
         for b in bad:
             print(f"  {b}")
         # Known hot-spots from baseline -- not a hard fail yet
         print("Status: WARN (known debt, see baseline/before.json)")
     else:
         print("OK  All modules at rank B or better")
-    return True   # warning, never block
+    return True  # warning, never block
 
 
 def run_fix() -> bool:
@@ -123,26 +123,24 @@ def run_fix() -> bool:
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--fast", action="store_true",
-                    help="Skip mypy + radon (lint + format + tests only)")
-    p.add_argument("--fix", action="store_true",
-                    help="ruff auto-fix + format then exit")
+    p.add_argument("--fast", action="store_true", help="Skip mypy + radon (lint + format + tests only)")
+    p.add_argument("--fix", action="store_true", help="ruff auto-fix + format then exit")
     args = p.parse_args()
 
     if args.fix:
         return 0 if run_fix() else 1
 
     results = []
-    results.append(("lint",   run_lint()))
+    results.append(("lint", run_lint()))
     results.append(("format", run_format()))
     if not args.fast:
         results.append(("mypy", run_mypy()))
-    results.append(("tests",  run_tests()))
+    results.append(("tests", run_tests()))
     if not args.fast:
         results.append(("radon", run_radon()))
 
     # Summary
-    print(f"\n{'='*60}")
+    print(f"\n{'=' * 60}")
     failed = [name for name, ok in results if not ok]
     for name, ok in results:
         symbol = "OK  " if ok else "FAIL"
