@@ -17,11 +17,11 @@ from .pages.help_page import HelpPage
 from .pages.highlighter_page import HighlighterPage
 from .pages.renamer_page import RenamerPage
 from .pages.toolkit_page import ToolkitPage
-from .theme import Theme
+from .theme import Theme, Themeable, ThemeManager
 
 
-class MainWindow(ctk.CTk):
-    """Main application window."""
+class MainWindow(Themeable, ctk.CTk):
+    """Main application window. Themeable: live re-color on theme switch."""
 
     def __init__(self):
         """Initialize main window."""
@@ -115,6 +115,54 @@ class MainWindow(ctk.CTk):
         # File shortcuts
         self.bind_all("<Control-o>", lambda e: self._open_files())
         self.bind_all("<Control-O>", lambda e: self._open_files())
+
+    # ------------------------------------------------------------------
+    # Themeable contract
+    # ------------------------------------------------------------------
+    def apply_theme(self) -> None:
+        """Re-read every color and re-apply.
+
+        Called by :class:`ThemeManager` on every mode switch.  Updates
+        the persistent surfaces (content area, header, page title /
+        description, the two header buttons) so a flip of the ☀/🌙
+        toggle reflects everywhere immediately, without restart.
+
+        Per-page widget refresh is delegated to each page's own
+        Themeable / apply_theme implementation; this method only
+        handles MainWindow-owned widgets.
+        """
+        tm = ThemeManager()
+        # Sync legacy bridge so any later self.colors.* read sees the
+        # active palette.
+        self.colors = self.theme.colors
+
+        # Content area + header (background + texts)
+        if hasattr(self, "content_area"):
+            try:
+                self.content_area.configure(fg_color=tm.get("bg_secondary"))
+            except Exception:
+                return  # too early -- widgets not built yet
+        if hasattr(self, "page_title"):
+            self.page_title.configure(text_color=tm.get("text_primary"))
+        if hasattr(self, "page_desc"):
+            self.page_desc.configure(text_color=tm.get("text_secondary"))
+
+        # Header action buttons (theme toggle + settings gear). Both
+        # use the secondary "ghost" style so they sit lightly in the
+        # header.
+        for attr in ("settings_gear_btn", "theme_toggle_btn"):
+            btn = getattr(self, attr, None)
+            if btn is not None:
+                btn.configure(
+                    fg_color=tm.get("bg_elevated"),
+                    hover_color=tm.get("border"),
+                    text_color=tm.get("text_primary"),
+                    border_color=tm.get("border"),
+                )
+        # Theme icon flips on mode change so the displayed icon always
+        # represents the *next* mode the user would activate.
+        if hasattr(self, "theme_toggle_btn"):
+            self.theme_toggle_btn.configure(text=self._theme_toggle_icon())
 
     def _theme_toggle_icon(self) -> str:
         """Return the icon for the theme toggle button (target mode).
@@ -243,13 +291,13 @@ class MainWindow(ctk.CTk):
         on next launch -- a known limitation already documented for
         the Settings panel.
         """
-        from .theme import Theme
-
-        new_mode = "light" if Theme().mode != "light" else "dark"
-        Theme.set_mode(new_mode)
-        self.config.set("theme", new_mode)
-        self.theme_toggle_btn.configure(text=self._theme_toggle_icon())
-        self.logger.info(f"Thème basculé : {new_mode}", "Main")
+        # ThemeManager.toggle() already (a) flips the palette,
+        # (b) persists via Config, (c) notifies every Themeable
+        # observer (whose apply_theme refreshes the icon + the
+        # surrounding surfaces). No need to do any of this manually
+        # any more.
+        ThemeManager().toggle()
+        self.logger.info(f"Thème basculé : {ThemeManager().mode}", "Main")
 
     def _refresh_current_page(self):
         """Refresh current page."""

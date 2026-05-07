@@ -65,14 +65,18 @@ class WordHighlightRow(ctk.CTkFrame):
         self.color_preview = ctk.CTkFrame(self, width=36, height=36, fg_color=COLOR_PALETTE["Jaune"], corner_radius=6)
         self.color_preview.pack(side="left", padx=(0, 8))
 
-        # Delete button
+        # Delete button -- "danger" style sourced from the active theme.
+        from ..theme import ThemeManager
+
+        _tm = ThemeManager()
         delete_btn = ctk.CTkButton(
             self,
             text="X",
             width=36,
             height=36,
-            fg_color="#DC2626",
-            hover_color="#B91C1C",
+            fg_color=_tm.get("error"),
+            hover_color=_tm.get("error"),
+            text_color="#FFFFFF",
             font=("Segoe UI", 12, "bold"),
             command=self._on_delete,
         )

@@ -20,16 +20,21 @@ import customtkinter as ctk
 
 from ...core.config import Config
 from ...core.logger import LogEntry, LogLevel, get_logger
-from ..theme import Theme
+from ..theme import Theme, Themeable, ThemeManager
 
 
-class LogPanel(ctk.CTkFrame):
-    """Panel for displaying real-time logs."""
+class LogPanel(Themeable, ctk.CTkFrame):
+    """Panel for displaying real-time logs.
+
+    Themeable: re-applies bg + per-level tag colors when the theme
+    flips so the log surface and its level-color scheme follow the
+    active palette without a restart.
+    """
 
     def __init__(self, master, **kwargs):
         """Initialize log panel."""
         self.theme = Theme()
-        self.colors = self.theme.colors
+        self.colors = self.theme.colors  # legacy bridge -- still used inside _create_widgets
         self.config = Config()
 
         super().__init__(master, fg_color=self.colors.bg_medium, corner_radius=12, **kwargs)
@@ -50,15 +55,20 @@ class LogPanel(ctk.CTkFrame):
     def _create_widgets(self):
         """Create log panel widgets."""
         # Header
-        header = ctk.CTkFrame(self, fg_color="transparent")
-        header.pack(fill="x", padx=12, pady=8)
+        self._header_frame = ctk.CTkFrame(self, fg_color="transparent")
+        self._header_frame.pack(fill="x", padx=12, pady=8)
 
         # Title
-        title = ctk.CTkLabel(header, text="📋 Logs", font=("Segoe UI", 14, "bold"), text_color=self.colors.text_primary)
-        title.pack(side="left")
+        self._title_label = ctk.CTkLabel(
+            self._header_frame,
+            text="📋 Logs",
+            font=("Segoe UI", 14, "bold"),
+            text_color=self.colors.text_primary,
+        )
+        self._title_label.pack(side="left")
 
         # Controls
-        controls = ctk.CTkFrame(header, fg_color="transparent")
+        controls = ctk.CTkFrame(self._header_frame, fg_color="transparent")
         controls.pack(side="right")
 
         # Log level filter (persisted in Config since v1.0.x)
@@ -79,7 +89,7 @@ class LogPanel(ctk.CTkFrame):
         # Save-logs-to-file toggle (replaces the old Settings checkbox).
         # When ON, the global logger writes to ``log_dir/pdftoolspro.log``.
         self.save_logs_var = ctk.BooleanVar(value=bool(self.config.get("save_logs", True)))
-        save_switch = ctk.CTkSwitch(
+        self._save_switch = ctk.CTkSwitch(
             controls,
             text="💾 fichier",
             width=40,
@@ -90,7 +100,7 @@ class LogPanel(ctk.CTkFrame):
             variable=self.save_logs_var,
             command=self._on_save_logs_toggle,
         )
-        save_switch.pack(side="left", padx=4)
+        self._save_switch.pack(side="left", padx=4)
 
         # Auto-scroll toggle
         self.auto_scroll_switch = ctk.CTkSwitch(
@@ -107,7 +117,7 @@ class LogPanel(ctk.CTkFrame):
         self.auto_scroll_switch.pack(side="left", padx=4)
 
         # Pick log directory (replaces the Settings entry + browse button).
-        log_dir_btn = ctk.CTkButton(
+        self._log_dir_btn = ctk.CTkButton(
             controls,
             text="📁",
             width=32,
@@ -116,10 +126,10 @@ class LogPanel(ctk.CTkFrame):
             hover_color=self.colors.bg_hover,
             command=self._on_pick_log_dir,
         )
-        log_dir_btn.pack(side="left", padx=2)
+        self._log_dir_btn.pack(side="left", padx=2)
 
         # Clear button
-        clear_btn = ctk.CTkButton(
+        self._clear_btn = ctk.CTkButton(
             controls,
             text="🗑️",
             width=32,
@@ -128,11 +138,11 @@ class LogPanel(ctk.CTkFrame):
             hover_color=self.colors.bg_hover,
             command=self.clear,
         )
-        clear_btn.pack(side="left", padx=2)
+        self._clear_btn.pack(side="left", padx=2)
 
         # Export button (text dump, distinct from save_logs which is
         # the running file handler).
-        export_btn = ctk.CTkButton(
+        self._export_btn = ctk.CTkButton(
             controls,
             text="📤",
             width=32,
@@ -141,7 +151,7 @@ class LogPanel(ctk.CTkFrame):
             hover_color=self.colors.bg_hover,
             command=self._on_export,
         )
-        export_btn.pack(side="left")
+        self._export_btn.pack(side="left")
 
         # Log text area
         self.log_text = ctk.CTkTextbox(
@@ -154,14 +164,97 @@ class LogPanel(ctk.CTkFrame):
         )
         self.log_text.pack(fill="both", expand=True, padx=12, pady=(0, 12))
 
-        # Configure tags for different log levels
-        self.log_text._textbox.tag_configure("DEBUG", foreground="#94A3B8")
-        self.log_text._textbox.tag_configure("INFO", foreground="#F8FAFC")
-        self.log_text._textbox.tag_configure("SUCCESS", foreground="#22C55E")
-        self.log_text._textbox.tag_configure("WARNING", foreground="#F59E0B")
-        self.log_text._textbox.tag_configure("ERROR", foreground="#EF4444")
-        self.log_text._textbox.tag_configure("timestamp", foreground="#64748B")
-        self.log_text._textbox.tag_configure("module", foreground="#3B82F6")
+        # Configure tags for different log levels.
+        # These deliberately use the slightly brighter "status" tones
+        # rather than the user-spec accents/success/error/warning so
+        # the log text is readable on dark mode (where status colors
+        # are tuned for white-text-on-bg, not text-on-dark-bg).
+        self._apply_log_tags()
+
+    def _apply_log_tags(self) -> None:
+        """Re-apply per-level tag colors based on the active palette."""
+        tm = ThemeManager()
+        # In dark mode use the bright status family so text is readable
+        # on the dark log surface. In light mode the AA-strict darker
+        # status colors are used directly (they read on white).
+        if tm.mode == "dark":
+            level_colors = {
+                "DEBUG": tm.get("text_secondary"),
+                "INFO": tm.get("text_primary"),
+                "SUCCESS": "#4FA980",  # bright green for dark surface
+                "WARNING": "#D9A856",  # bright amber
+                "ERROR": "#D9655F",  # bright red
+            }
+        else:
+            level_colors = {
+                "DEBUG": tm.get("text_secondary"),
+                "INFO": tm.get("text_primary"),
+                "SUCCESS": tm.get("success"),
+                "WARNING": tm.get("warning"),
+                "ERROR": tm.get("error"),
+            }
+        tb = self.log_text._textbox
+        for level, color in level_colors.items():
+            tb.tag_configure(level, foreground=color)
+        tb.tag_configure("timestamp", foreground=tm.get("text_secondary"))
+        tb.tag_configure("module", foreground=tm.get("accent"))
+
+    # ------------------------------------------------------------------
+    # Themeable contract
+    # ------------------------------------------------------------------
+    def apply_theme(self) -> None:
+        """Re-read every color from :class:`ThemeManager` and re-apply.
+
+        Called by the manager on every theme switch so the log panel
+        live-updates without a restart.
+        """
+        tm = ThemeManager()
+        # Sync the legacy bridge so any later read of self.colors gets
+        # the freshly-computed palette.
+        self.colors = self.theme.colors
+
+        # Outer surface
+        try:
+            self.configure(fg_color=tm.get("bg_secondary"))
+        except Exception:
+            return  # widgets not yet built (called during super().__init__)
+
+        # Header title
+        if hasattr(self, "_title_label"):
+            self._title_label.configure(text_color=tm.get("text_primary"))
+
+        # Toolbar widgets
+        if hasattr(self, "level_menu"):
+            self.level_menu.configure(
+                fg_color=tm.get("bg_elevated"),
+                button_color=tm.get("accent"),
+                dropdown_fg_color=tm.get("bg_secondary"),
+            )
+        for attr in ("_save_switch", "auto_scroll_switch"):
+            w = getattr(self, attr, None)
+            if w is not None:
+                w.configure(
+                    text_color=tm.get("text_secondary"),
+                    fg_color=tm.get("bg_elevated"),
+                    progress_color=tm.get("accent"),
+                )
+        for attr in ("_log_dir_btn", "_clear_btn", "_export_btn"):
+            w = getattr(self, attr, None)
+            if w is not None:
+                w.configure(
+                    fg_color=tm.get("bg_elevated"),
+                    hover_color=tm.get("border"),
+                )
+
+        # Log text area
+        if hasattr(self, "log_text"):
+            self.log_text.configure(
+                fg_color=tm.get("bg_primary"),
+                text_color=tm.get("text_primary"),
+            )
+            # Re-apply per-level tag colors (ours are runtime tk Text
+            # tags that ctk's appearance_mode doesn't repaint).
+            self._apply_log_tags()
 
     def _on_level_change(self, level: str):
         """Handle log level change.

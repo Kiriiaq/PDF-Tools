@@ -6,6 +6,8 @@ import tkinter as tk
 
 import customtkinter as ctk
 
+from ..theme import ThemeManager
+
 
 class ToolTip:
     """Tooltip widget that appears on hover.
@@ -93,15 +95,29 @@ class ToolTip:
 
         self.tooltip_window = tw
 
-        # Create tooltip frame (CTk for the rounded corners + theme)
-        frame = ctk.CTkFrame(tw, fg_color="#1E293B", corner_radius=6, border_width=1, border_color="#334155")
+        # Pull the active theme colors at SHOW time -- ensures every
+        # newly-shown tooltip respects the current mode without us
+        # having to register a Themeable on a never-shown Toplevel.
+        tm = ThemeManager()
+        # Tooltips look better with a contrasting bg vs the active mode:
+        # in dark mode use a slightly elevated dark; in light mode use a
+        # dark backdrop to pop against a bright surface.
+        if tm.mode == "light":
+            tt_bg = "#1E2733"  # match LIGHT_THEME.text_primary -- legible white-on-dark
+            tt_border = "#4A5566"
+            tt_fg = "#FFFFFF"
+        else:
+            tt_bg = tm.get("bg_elevated")
+            tt_border = tm.get("border")
+            tt_fg = tm.get("text_primary")
+
+        frame = ctk.CTkFrame(tw, fg_color=tt_bg, corner_radius=6, border_width=1, border_color=tt_border)
         frame.pack(fill="both", expand=True)
 
-        # Create label
         label = ctk.CTkLabel(
             frame,
             text=self.text,
-            text_color="#F8FAFC",
+            text_color=tt_fg,
             font=("Segoe UI", 11),
             wraplength=self.wrap_length,
             justify="left",

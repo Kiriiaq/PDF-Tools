@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 import customtkinter as ctk
 
-from ..theme import Theme
+from ..theme import Theme, Themeable, ThemeManager
 
 
 @dataclass
@@ -20,8 +20,8 @@ class SidebarItem:
     tooltip: str = ""
 
 
-class Sidebar(ctk.CTkFrame):
-    """Modern sidebar navigation."""
+class Sidebar(Themeable, ctk.CTkFrame):
+    """Modern sidebar navigation. Themeable: live re-color on switch."""
 
     def __init__(self, master, items: list[SidebarItem], on_select: Callable[[str], None] | None = None, **kwargs):
         """Initialize sidebar."""
@@ -48,20 +48,20 @@ class Sidebar(ctk.CTkFrame):
         icon_label.pack(pady=(0, 5))
 
         # App title
-        title_label = ctk.CTkLabel(
+        self._title_label = ctk.CTkLabel(
             title_frame, text="PDF Tools Pro", font=("Segoe UI", 16, "bold"), text_color=self.colors.text_primary
         )
-        title_label.pack()
+        self._title_label.pack()
 
         # Version
-        version_label = ctk.CTkLabel(
+        self._version_label = ctk.CTkLabel(
             title_frame, text="v1.0.0", font=("Segoe UI", 10), text_color=self.colors.text_muted
         )
-        version_label.pack()
+        self._version_label.pack()
 
         # Separator
-        separator = ctk.CTkFrame(self, fg_color=self.colors.border, height=1)
-        separator.pack(fill="x", padx=16, pady=15)
+        self._separator = ctk.CTkFrame(self, fg_color=self.colors.border, height=1)
+        self._separator.pack(fill="x", padx=16, pady=15)
 
         # Navigation items
         nav_frame = ctk.CTkFrame(self, fg_color="transparent")
@@ -88,7 +88,7 @@ class Sidebar(ctk.CTkFrame):
         # crash. Help stays since it remains a static page.
 
         # Help button
-        help_btn = ctk.CTkButton(
+        self._help_btn = ctk.CTkButton(
             bottom_frame,
             text="❓  Aide",
             font=("Segoe UI", 12),
@@ -99,7 +99,37 @@ class Sidebar(ctk.CTkFrame):
             height=40,
             command=lambda: self._on_item_click("help"),
         )
-        help_btn.pack(fill="x", pady=2)
+        self._help_btn.pack(fill="x", pady=2)
+
+    # ------------------------------------------------------------------
+    # Themeable contract
+    # ------------------------------------------------------------------
+    def apply_theme(self) -> None:
+        """Re-read every color from :class:`ThemeManager` and re-apply."""
+        tm = ThemeManager()
+        self.colors = self.theme.colors  # legacy bridge sync
+        try:
+            self.configure(fg_color=tm.get("bg_primary"))
+        except Exception:
+            return
+        if hasattr(self, "_title_label"):
+            self._title_label.configure(text_color=tm.get("text_primary"))
+        if hasattr(self, "_version_label"):
+            self._version_label.configure(text_color=tm.get("text_secondary"))
+        if hasattr(self, "_separator"):
+            self._separator.configure(fg_color=tm.get("border"))
+        if hasattr(self, "_help_btn"):
+            self._help_btn.configure(
+                hover_color=tm.get("bg_elevated"),
+                text_color=tm.get("text_secondary"),
+            )
+        # Nav buttons: re-color all + repaint the selected one
+        for btn_id, btn in self.buttons.items():
+            if btn_id == self.selected_id:
+                btn.configure(fg_color=tm.get("accent"), text_color="#FFFFFF")
+            else:
+                btn.configure(fg_color="transparent", text_color=tm.get("text_primary"))
+            btn.configure(hover_color=tm.get("bg_elevated"))
 
     def _create_nav_button(self, parent, item: SidebarItem) -> ctk.CTkButton:
         """Create navigation button."""
@@ -133,14 +163,13 @@ class Sidebar(ctk.CTkFrame):
 
     def select(self, item_id: str):
         """Select an item."""
+        tm = ThemeManager()
         # Deselect previous
         if self.selected_id and self.selected_id in self.buttons:
-            self.buttons[self.selected_id].configure(fg_color="transparent", text_color=self.colors.text_primary)
-
-        # Select new
+            self.buttons[self.selected_id].configure(fg_color="transparent", text_color=tm.get("text_primary"))
+        # Select new -- white text on accent for clear focus state
         if item_id in self.buttons:
-            self.buttons[item_id].configure(fg_color=self.colors.primary, text_color=self.colors.text_primary)
-
+            self.buttons[item_id].configure(fg_color=tm.get("accent"), text_color="#FFFFFF")
         self.selected_id = item_id
 
     def get_selected(self) -> str | None:

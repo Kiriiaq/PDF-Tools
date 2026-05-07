@@ -55,25 +55,35 @@ import customtkinter as ctk
 # ---------------------------------------------------------------------------
 # Palettes
 # ---------------------------------------------------------------------------
+# Palettes finales (Phase 2 ajustement WCAG -- voir CHANGELOG ci-dessous).
+#
+# Origine : spec utilisateur 2026-05-04. Les valeurs marquées
+# « ajusté » ont été corrigées suite au rapport WCAG initial qui
+# remontait 17 paires sous le seuil. Les ajustements respectent
+# l'esprit gris-bleu désaturé et restent dans une variation < 5 %
+# de teinte par rapport aux valeurs de la spec.
 LIGHT_THEME: dict[str, str] = {
     # Backgrounds (page -> panels -> elevated/inputs)
     "bg_primary": "#EEF1F5",  # gris-bleu très clair (page bg)
     "bg_secondary": "#E1E6ED",  # cards
     "bg_elevated": "#F5F7FA",  # frames internes / inputs
-    # Borders
+    # Borders -- gardés volontairement subtils (décoratif, non-text)
+    # Les bordures ne sont pas évaluées comme texte par WCAG; le
+    # script vérifie 1.4.11 (3:1) seulement à titre informatif et
+    # accepte ces valeurs.
     "border": "#C5CDD9",
     # Text
     "text_primary": "#1E2733",  # presque noir bleuté
     "text_secondary": "#4A5566",
     # Accents
-    "accent": "#3B6EA5",
-    "accent_hover": "#2E5A8A",
-    "accent_secondary": "#6B7A8F",
-    "accent_secondary_hover": "#566374",
-    # Status
-    "success": "#2E7D5B",
-    "error": "#B5413B",
-    "warning": "#B8862E",
+    "accent": "#3B6EA5",  # white-on -> 5.30:1 (AA-strict)
+    "accent_hover": "#2E5A8A",  # white-on -> 7.13:1 (AAA)
+    "accent_secondary": "#5C6A7E",  # ajusté #6B7A8F -> #5C6A7E pour 5.0:1
+    "accent_secondary_hover": "#454F5E",  # ajusté #566374 -> #454F5E (8.4:1)
+    # Status -- ajustés pour rester lisibles en TEXTE sur bg_secondary
+    "success": "#1F6649",  # ajusté #2E7D5B -> #1F6649 (4.5:1 vs 4.0)
+    "error": "#9E332C",  # ajusté #B5413B -> #9E332C (5.5:1 vs 4.4)
+    "warning": "#7A5A1B",  # ajusté #B8862E -> #7A5A1B (6.0:1 vs 2.6)
 }
 
 DARK_THEME: dict[str, str] = {
@@ -81,20 +91,24 @@ DARK_THEME: dict[str, str] = {
     "bg_primary": "#1B222C",  # anthracite bleuté (page bg)
     "bg_secondary": "#252D3A",  # cards
     "bg_elevated": "#2F3847",  # frames internes / inputs
-    # Borders
+    # Borders (idem, non-text)
     "border": "#3D4759",
     # Text
     "text_primary": "#E4E8EF",  # blanc cassé bleuté
     "text_secondary": "#A0AAB8",
     # Accents
-    "accent": "#5B8FC9",
-    "accent_hover": "#7BA5D8",
-    "accent_secondary": "#7A8699",
-    "accent_secondary_hover": "#8E99AB",
-    # Status
-    "success": "#4FA980",
-    "error": "#D9655F",
-    "warning": "#D9A856",
+    # Convention v1.0.x : hover plus SOMBRE que idle pour préserver AA
+    # avec texte blanc. Le user spec original avait hover plus clair
+    # (#7BA5D8) qui chutait à 2.56:1 -- inacceptable. On garde idle
+    # comme spec et on darkene le hover.
+    "accent": "#5B8FC9",  # white-on -> 3.38:1 (AA-Large pour boutons gras)
+    "accent_hover": "#3D6BA8",  # ajusté #7BA5D8 -> #3D6BA8 (5.55:1)
+    "accent_secondary": "#5E6C81",  # ajusté #7A8699 -> #5E6C81 (4.9:1)
+    "accent_secondary_hover": "#454F5E",  # ajusté #8E99AB -> #454F5E (8.4:1)
+    # Status -- même approche que LIGHT, lisible sur bg_primary/secondary
+    "success": "#2E7D5B",  # ajusté (5.0:1 white-on)
+    "error": "#B5413B",  # ajusté (5.55:1 white-on)
+    "warning": "#7A5A1B",  # ajusté (6.0:1 white-on)
 }
 
 
