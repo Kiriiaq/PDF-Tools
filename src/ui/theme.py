@@ -628,6 +628,118 @@ def Colors() -> Palette:  # noqa: N802 -- legacy import shape
     return _build_legacy_palette(ThemeManager()._palette)
 
 
+# ---------------------------------------------------------------------------
+# Recursive widget recolor (used by BasePage.apply_theme)
+# ---------------------------------------------------------------------------
+# Color attribute names exposed by CTk composite widgets. We probe each
+# one and call ``configure`` with the matching kwarg when a remap exists.
+_CTK_COLOR_ATTRS: tuple[str, ...] = (
+    "_fg_color",
+    "_text_color",
+    "_text_color_disabled",
+    "_border_color",
+    "_hover_color",
+    "_button_color",
+    "_button_hover_color",
+    "_dropdown_fg_color",
+    "_dropdown_hover_color",
+    "_dropdown_text_color",
+    "_progress_color",
+    "_placeholder_text_color",
+    "_selected_color",
+    "_selected_hover_color",
+    "_unselected_color",
+    "_unselected_hover_color",
+    "_segmented_button_fg_color",
+    "_segmented_button_selected_color",
+    "_segmented_button_unselected_color",
+    "_checkmark_color",
+    "_label_fg_color",
+    "_scrollbar_fg_color",
+    "_scrollbar_button_color",
+    "_scrollbar_button_hover_color",
+)
+
+
+def _build_color_remap(target_mode: str) -> dict[str, str]:
+    """Build a hex -> hex map remapping the OFF-mode palette to the ACTIVE one.
+
+    For every legacy ``Palette`` field, we map the value of the off-mode
+    palette to the value of the target-mode palette at the same field.
+    A widget that captured ``"#0B0F19"`` (DARK bg_dark) at construction
+    time will see the map send it to ``"#EEF1F5"`` (LIGHT bg_primary)
+    when the user flips to light.
+
+    Hardcoded values that don't appear in either palette (e.g.
+    ``"#FFFF00"`` from the highlighter user-color picker) are left
+    untouched -- they're absent from the map.
+    """
+    target = LIGHT_THEME if target_mode == "light" else DARK_THEME
+    other = DARK_THEME if target_mode == "light" else LIGHT_THEME
+    target_legacy = _build_legacy_palette(target)
+    other_legacy = _build_legacy_palette(other)
+
+    remap: dict[str, str] = {}
+    # Iterate dataclass fields so we cover every key the bridge exposes.
+    for fld in target_legacy.__dataclass_fields__:
+        old_val = getattr(other_legacy, fld)
+        new_val = getattr(target_legacy, fld)
+        if isinstance(old_val, str) and isinstance(new_val, str):
+            # Identity entries are harmless (configure with same value).
+            remap[old_val] = new_val
+    return remap
+
+
+def _walk_and_recolor(root: Any, mode: str | None = None) -> None:
+    """Walk a widget subtree and remap any captured palette color.
+
+    Themeable subclasses are skipped: they handle themselves via the
+    manager's observer notification. Regular CTk widgets get their
+    color attributes inspected and re-configured when their current
+    value matches the off-mode palette.
+
+    Args:
+        root: The widget at the root of the subtree to walk.
+        mode: Active mode to remap to. Defaults to the manager's
+            current mode -- only override for tests.
+    """
+    target_mode = mode or ThemeManager().mode
+    remap = _build_color_remap(target_mode)
+
+    def _recurse(w: Any) -> None:
+        # Themeable widgets are walked too because their CHILDREN aren't
+        # themeable themselves. We only skip the apply on the Themeable
+        # ROOT (it has its own apply_theme handling).
+        is_themeable_self = isinstance(w, Themeable) and w is not root
+
+        if not is_themeable_self:
+            for attr in _CTK_COLOR_ATTRS:
+                current = getattr(w, attr, None)
+                if not isinstance(current, str):
+                    continue  # CTk dual-mode tuples or None -- skip
+                new_val = remap.get(current)
+                if new_val is None or new_val == current:
+                    continue
+                kwarg = attr.lstrip("_")
+                try:
+                    w.configure(**{kwarg: new_val})
+                except Exception:
+                    # Some attributes are read-only on certain widgets;
+                    # silently skip rather than crash the walk.
+                    pass
+
+        # Recurse into children regardless: a Themeable parent may still
+        # have non-themeable descendants we want to remap.
+        try:
+            children = w.winfo_children()
+        except Exception:
+            children = []
+        for child in children:
+            _recurse(child)
+
+    _recurse(root)
+
+
 __all__ = [
     "DARK_PALETTE",
     "DARK_THEME",
@@ -641,4 +753,5 @@ __all__ = [
     "ThemeManager",
     "Themeable",
     "Colors",
+    "_walk_and_recolor",
 ]

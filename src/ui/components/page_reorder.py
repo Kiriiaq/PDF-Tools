@@ -21,7 +21,7 @@ from collections.abc import Callable
 
 import customtkinter as ctk
 
-from ..theme import Theme
+from ..theme import Theme, Themeable, _walk_and_recolor
 
 try:
     import fitz  # type: ignore
@@ -182,8 +182,8 @@ class _PageCard(ctk.CTkFrame):
         self.configure(border_color=self.colors.border, border_width=1)
 
 
-class PageReorderPanel(ctk.CTkFrame):
-    """Scrollable horizontal reorder panel.
+class PageReorderPanel(Themeable, ctk.CTkFrame):
+    """Scrollable horizontal reorder panel. Themeable: live re-color.
 
     The canonical state is ``self._order`` — a list of ``original_index``
     values whose order reflects what the user currently sees. Cards are
@@ -203,6 +203,14 @@ class PageReorderPanel(ctk.CTkFrame):
             border_color=self.colors.border,
             **kwargs,
         )
+
+    def apply_theme(self) -> None:
+        """Re-color via the recursive walker."""
+        self.colors = self.theme.colors
+        try:
+            _walk_and_recolor(self)
+        except Exception:
+            pass
 
         # Header ----------------------------------------------------------
         header = ctk.CTkFrame(self, fg_color="transparent")

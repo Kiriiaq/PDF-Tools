@@ -9,7 +9,7 @@ from enum import Enum
 
 import customtkinter as ctk
 
-from ..theme import Theme
+from ..theme import Theme, Themeable, _walk_and_recolor
 
 
 class StepStatus(Enum):
@@ -167,8 +167,8 @@ class WorkflowStepWidget(ctk.CTkFrame):
             self.switch.deselect()
 
 
-class WorkflowPanel(ctk.CTkScrollableFrame):
-    """Panel displaying workflow steps."""
+class WorkflowPanel(Themeable, ctk.CTkScrollableFrame):
+    """Panel displaying workflow steps. Themeable: live re-color."""
 
     def __init__(
         self,
@@ -188,6 +188,14 @@ class WorkflowPanel(ctk.CTkScrollableFrame):
         self.step_widgets: dict = {}
 
         self._create_widgets()
+
+    def apply_theme(self) -> None:
+        """Re-color via the recursive walker."""
+        self.colors = self.theme.colors
+        try:
+            _walk_and_recolor(self)
+        except Exception:
+            pass
 
     def _create_widgets(self):
         """Create workflow widgets."""

@@ -10,10 +10,10 @@ from pathlib import Path
 import customtkinter as ctk
 
 from ...utils.file_utils import FileUtils
-from ..theme import Theme
+from ..theme import Theme, Themeable, _walk_and_recolor
 
 
-class FileListPanel(ctk.CTkFrame):
+class FileListPanel(Themeable, ctk.CTkFrame):
     """Panel for displaying and managing file list."""
 
     def __init__(
@@ -30,6 +30,14 @@ class FileListPanel(ctk.CTkFrame):
         self.accept_folders = accept_folders
 
         self._create_widgets()
+
+    def apply_theme(self) -> None:
+        """Re-color via the recursive walker (BasePage-style)."""
+        self.colors = self.theme.colors  # legacy bridge sync
+        try:
+            _walk_and_recolor(self)
+        except Exception:
+            pass
 
     def _create_widgets(self):
         """Create file list widgets."""

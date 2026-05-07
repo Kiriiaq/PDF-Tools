@@ -9,7 +9,7 @@ from typing import Any
 
 import customtkinter as ctk
 
-from ..theme import Theme
+from ..theme import Theme, Themeable, _walk_and_recolor
 from .tooltip import ToolTip
 
 
@@ -28,8 +28,8 @@ class OptionDefinition:
     step: float = 1
 
 
-class OptionsPanel(ctk.CTkScrollableFrame):
-    """Panel for advanced options configuration."""
+class OptionsPanel(Themeable, ctk.CTkScrollableFrame):
+    """Panel for advanced options configuration. Themeable: live re-color."""
 
     def __init__(
         self,
@@ -50,6 +50,14 @@ class OptionsPanel(ctk.CTkScrollableFrame):
         self.values: dict[str, Any] = {}
 
         self._create_widgets()
+
+    def apply_theme(self) -> None:
+        """Re-color via the recursive walker."""
+        self.colors = self.theme.colors
+        try:
+            _walk_and_recolor(self)
+        except Exception:
+            pass
 
     def _create_widgets(self):
         """Create options widgets."""

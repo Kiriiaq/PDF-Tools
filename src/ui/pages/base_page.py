@@ -15,14 +15,21 @@ from ...utils.threading_utils import TaskResult, WorkerThread
 from ..components.file_list import FileListPanel
 from ..components.options_panel import OptionDefinition, OptionsPanel
 from ..components.workflow import WorkflowPanel, WorkflowStep
-from ..theme import Theme
+from ..theme import Theme, Themeable, _walk_and_recolor
 
 if TYPE_CHECKING:
     from ..components.destination_panel import DestinationPanel
 
 
-class BasePage(ctk.CTkFrame, ABC):
-    """Base class for all module pages."""
+class BasePage(Themeable, ctk.CTkFrame, ABC):
+    """Base class for all module pages.
+
+    Themeable: every concrete page benefits from live re-coloring on
+    theme switch via :meth:`apply_theme`, which delegates to the
+    recursive walker :func:`_walk_and_recolor`. Pages that need finer
+    control may override ``apply_theme`` and either call ``super()``
+    or do the walk themselves.
+    """
 
     def __init__(self, master, log_callback: Callable[[LogLevel, str, str], None] | None = None, **kwargs):
         """Initialize base page."""
@@ -82,6 +89,31 @@ class BasePage(ctk.CTkFrame, ABC):
     def _save_settings(self):
         """Save settings to config."""
         pass
+
+    def apply_theme(self) -> None:
+        """Re-color every captured palette color on a theme switch.
+
+        Default implementation walks the page subtree and remaps any
+        widget whose ``_fg_color`` / ``_text_color`` / etc. matches a
+        value from the off-mode palette to the equivalent value in the
+        active palette. This catches every widget built via
+        ``self.colors.X`` (the legacy bridge) so a page-level migration
+        no longer needs a per-widget rewrite.
+
+        Subclasses may override for finer control but should call
+        ``super().apply_theme()`` to keep the walker firing on
+        descendants.
+        """
+        # Sync the legacy bridge so any later self.colors access reads
+        # the active palette.
+        self.colors = self.theme.colors
+        try:
+            _walk_and_recolor(self)
+        except Exception:
+            # The walker should never crash the UI; on rare CTk version
+            # mismatches we silently skip so the rest of the app keeps
+            # working.
+            pass
 
     def on_show(self):
         """Called when page is shown.
