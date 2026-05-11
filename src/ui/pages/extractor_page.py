@@ -36,6 +36,9 @@ class ExtractorPage(BasePage):
             run_enabled=bool(getattr(self, "files", [])),
         )
         self.description = "Extraire les annotations vers Excel"
+        # Lot B : restaure hint coherent avec l'etat.
+        if self.destination_panel is not None and not getattr(self, "files", []):
+            self.destination_panel.set_hint("⚠ Ajoutez au moins un fichier PDF.")
 
     def _create_widgets(self):
         """Create extractor page widgets."""
@@ -192,6 +195,13 @@ class ExtractorPage(BasePage):
         """Handle files changed."""
         self.files = files
         self.set_run_enabled(bool(files))
+        # Lot B : hint uniquement quand pas de fichier (Extractor n'a
+        # pas d'autre pre-condition).
+        if self.destination_panel is not None:
+            if not files:
+                self.destination_panel.set_hint("⚠ Ajoutez au moins un fichier PDF.")
+            else:
+                self.destination_panel.set_hint("")
         self.log_info(f"{len(files)} fichier(s) sélectionné(s)")
 
     def _run_extraction(self):

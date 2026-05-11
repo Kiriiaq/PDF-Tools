@@ -165,6 +165,10 @@ class BasePage(ctk.CTkFrame, ABC):
         self.destination_panel.set_run_enabled(run_enabled)
         self.destination_panel.set_cancel_enabled(False)
         self.destination_panel.reset_progress("Prêt")
+        # Lot B : reset du hint pour ne pas conserver le message
+        # d'une page precedente (ex. "Saisissez un mot..." du Surlignage
+        # apparaissant sur Toolkit apres switch).
+        self.destination_panel.set_hint("")
 
     def set_run_enabled(self, enabled: bool) -> None:
         """Convenience: update the shared run button only if the

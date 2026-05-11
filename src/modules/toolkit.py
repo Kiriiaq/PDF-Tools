@@ -74,7 +74,15 @@ class OperationType(Enum):
 
 @dataclass
 class OperationResult:
-    """Result of a toolkit operation."""
+    """Result of a toolkit operation.
+
+    Audit D-A4 (Lot E) — Le toolkit gère des opérations multi-input
+    (merge, images_to_pdf) et stocke donc ses sources dans
+    ``input_files: list[str]`` plutôt que dans un ``input_path``
+    singulier. Pour éviter que chaque consommateur ait à connaître
+    les deux conventions, on expose ``input_label`` renvoyant un
+    basename humain — API uniforme partagée avec :class:`RenameResult`.
+    """
 
     success: bool
     operation: OperationType
@@ -83,6 +91,15 @@ class OperationResult:
     message: str = ""
     error: str = ""
     details: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def input_label(self) -> str:
+        """Basename du premier input ou ``"?"`` si absent (audit D-A4)."""
+        if self.input_files:
+            from pathlib import Path
+
+            return Path(self.input_files[0]).name
+        return "?"
 
 
 class PDFToolkit:

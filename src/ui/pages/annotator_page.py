@@ -40,6 +40,8 @@ class AnnotatorPage(BasePage):
             run_enabled=bool(getattr(self, "files", [])),
         )
         self.description = "Ajouter des annotations aux PDFs"
+        # Lot B : restaure hint coherent avec l'etat.
+        self._refresh_run_ready()
 
     def _create_widgets(self):
         """Create annotator page widgets."""
@@ -318,8 +320,25 @@ class AnnotatorPage(BasePage):
         return bool(text)
 
     def _refresh_run_ready(self) -> None:
-        """Recalcule l'etat du bouton Executer (audit RES-6)."""
-        self.set_run_enabled(self._has_required_inputs())
+        """Recalcule l'etat du bouton Executer (audit RES-6 + Lot B).
+
+        En plus de basculer l'activation du bouton, on affiche un hint
+        explicite dans la zone `DestinationPanel.hint_label` quand des
+        pre-conditions manquent (cf. T-030..T-033 -- l'utilisateur ne
+        savait pas pourquoi Executer restait grise apres ajout des
+        fichiers).
+        """
+        ready = self._has_required_inputs()
+        self.set_run_enabled(ready)
+        if self.destination_panel is not None:
+            if not self.files:
+                self.destination_panel.set_hint("⚠ Ajoutez au moins un fichier PDF.")
+            elif getattr(self, "_annot_placeholder_active", False) or not ready:
+                self.destination_panel.set_hint(
+                    "⚠ Saisissez un texte d'annotation."
+                )
+            else:
+                self.destination_panel.set_hint("")
 
     def _parse_pages(self, pages_str: str) -> list[int]:
         """Parse page string to list."""

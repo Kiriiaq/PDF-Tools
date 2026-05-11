@@ -145,9 +145,28 @@ class FileListPanel(Themeable, ctk.CTkFrame):
         )
         self.select_all_btn.pack(side="right", padx=8)
 
-        # File list
-        self.file_listbox_frame = ctk.CTkFrame(self, fg_color=self.colors.bg_dark, corner_radius=8)
+        # File list — audit Lot A (T-030..T-033)
+        # ----------------------------------------------------------------
+        # Auparavant le conteneur scrollable utilisait ``fg_color=bg_dark``
+        # ce qui donnait un fond TRES proche du fond principal et faisait
+        # croire visuellement que la zone "fichiers selectionnes" n'etait
+        # pas tracee. On force un fond ``bg_dark`` ET une bordure 1 px en
+        # ``border`` pour que la frontiere du conteneur soit nette. La
+        # hauteur minimale (``height=180``) garantit que la zone reste
+        # visible meme quand le parent est ecrase dans le layout (cas du
+        # toolkit avec beaucoup d'options en colonne droite).
+        self.file_listbox_frame = ctk.CTkFrame(
+            self,
+            fg_color=self.colors.bg_dark,
+            corner_radius=8,
+            border_width=1,
+            border_color=self.colors.border,
+            height=180,
+        )
         self.file_listbox_frame.pack(fill="both", expand=True, padx=12, pady=(0, 12))
+        # On bloque la propagation de la taille interne pour garantir la
+        # hauteur ci-dessus meme si les items grossissent au-dela.
+        self.file_listbox_frame.pack_propagate(False)
 
         # Using a scrollable frame for the file list
         self.file_list = ctk.CTkScrollableFrame(self.file_listbox_frame, fg_color="transparent")
@@ -226,12 +245,27 @@ class FileListPanel(Themeable, ctk.CTkFrame):
         # Register every relevant widget as a drop target.  Wrapping
         # each call in its own try/except so a single widget failure
         # never blocks the others.
+        # Audit D-A3 (Lot E) : on log un WARNING explicite si l'enregistrement
+        # echoue -- avant cette correction, ``continue`` silencieux
+        # cachait completement le fait que tkdnd n'etait pas charge
+        # cote interpreteur Tcl (ex. PyInstaller sans
+        # --collect-all tkinterdnd2). On limite a 1 log par instance
+        # de panel pour eviter de spammer trois fois la meme info.
+        any_registered = False
+        last_error: Exception | None = None
         for target in (self, self.file_list, self.empty_label):
             try:
                 target.drop_target_register(DND_FILES)  # type: ignore[attr-defined]
                 target.dnd_bind("<<Drop>>", _on_drop)  # type: ignore[attr-defined]
-            except Exception:
+                any_registered = True
+            except Exception as exc:
+                last_error = exc
                 continue
+        if not any_registered and last_error is not None:
+            logger.warning(
+                "Drag-and-drop indisponible (tkdnd non chargé) : %s",
+                last_error,
+            )
 
     def _add_files(self):
         """Add files via dialog."""
@@ -278,9 +312,31 @@ class FileListPanel(Themeable, ctk.CTkFrame):
             self.on_files_changed(self.files)
 
     def _add_file_item(self, file_path: str):
-        """Add file item widget."""
-        item = ctk.CTkFrame(self.file_list, fg_color=self.colors.surface, corner_radius=6, height=40)
-        item.pack(fill="x", pady=2)
+        """Add file item widget.
+
+        Audit Lot A (T-030..T-033)
+        ==========================
+        - ``height=44`` (vs 40) : laisse plus d'espace vertical pour le
+          rendu de l'icone PDF + nom + taille sur les builds Windows ou
+          la police Segoe UI deborde legerement.
+        - ``border_width=1`` + ``border_color=border`` : silhouette
+          visible meme si ``fg_color`` se confond avec le parent en cas
+          de regression de theme.
+        - ``fg_color=bg_elevated`` (vs ``surface``) : delta de luminance
+          plus marque vs le fond ``bg_dark`` du conteneur scrollable.
+        - Le nom de fichier est affiche avec un tooltip donnant le
+          chemin complet (utile quand plusieurs PDFs ont le meme
+          basename mais viennent de dossiers differents).
+        """
+        item = ctk.CTkFrame(
+            self.file_list,
+            fg_color=self.colors.bg_light,
+            corner_radius=6,
+            height=44,
+            border_width=1,
+            border_color=self.colors.border,
+        )
+        item.pack(fill="x", pady=3)
         item.pack_propagate(False)
 
         # Checkbox for selection
@@ -296,16 +352,28 @@ class FileListPanel(Themeable, ctk.CTkFrame):
         )
         checkbox.pack(side="left", padx=8)
 
-        # File icon
-        icon = ctk.CTkLabel(item, text="📄", font=("Segoe UI", 14), width=24)
+        # File icon -- police "Segoe UI Emoji" forcee pour eviter un
+        # fallback qui decale le label suivant sur certains build
+        # Windows (cf. hypothese 3 du diagnostic T-030..T-033).
+        icon = ctk.CTkLabel(item, text="📄", font=("Segoe UI Emoji", 14), width=24)
         icon.pack(side="left")
 
-        # File name
+        # File name (basename) -- tooltip donne le path complet.
         name = Path(file_path).name
         name_label = ctk.CTkLabel(
             item, text=name, font=("Segoe UI", 11), text_color=self.colors.text_primary, anchor="w"
         )
         name_label.pack(side="left", fill="x", expand=True, padx=8)
+        # Tooltip avec path complet -- import retarde pour eviter le
+        # couplage circulaire entre tooltip et theme.
+        try:
+            from .tooltip import ToolTip
+
+            ToolTip(name_label, file_path)
+        except Exception:
+            # Tooltip n'est pas un MUST-HAVE; un echec silencieux ici
+            # ne doit pas casser l'ajout du fichier.
+            pass
 
         # File size
         size = FileUtils.format_size(os.path.getsize(file_path))
@@ -399,9 +467,15 @@ class FileListPanel(Themeable, ctk.CTkFrame):
             self.on_files_changed(self.files)
 
     def _update_count(self):
-        """Update file count label."""
+        """Update file count label.
+
+        Audit D-A6 : regle française = singulier à 0 et 1, pluriel à
+        partir de 2. ``'s' if count > 1`` (et non ``!= 1``) couvre ce
+        cas. Visible aussi sur les libelles "0 fichier(s) sélectionné(s)"
+        de chaque page.
+        """
         count = len(self.files)
-        text = f"{count} fichier{'s' if count != 1 else ''}"
+        text = f"{count} fichier{'s' if count > 1 else ''}"
         self.count_label.configure(text=text)
 
     def get_files(self) -> list[str]:

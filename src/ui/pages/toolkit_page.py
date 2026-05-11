@@ -112,6 +112,15 @@ class ToolkitPage(BasePage):
             on_run=self._run_operation,
             run_enabled=has_input and self.current_operation is not None,
         )
+        # Lot B : restaurer le hint en accord avec l'etat actuel quand
+        # on revient sur la page (publish_actions a remis hint vide).
+        if self.destination_panel is not None:
+            if not has_input:
+                self.destination_panel.set_hint("⚠ Ajoutez au moins un fichier PDF.")
+            elif self.current_operation is None:
+                self.destination_panel.set_hint(
+                    "⚠ Choisissez une opération à exécuter dans la grille à gauche."
+                )
 
     def _create_widgets(self):
         """Create toolkit page widgets."""
@@ -324,9 +333,22 @@ class ToolkitPage(BasePage):
         # Enable run button on the shared destination panel based on
         # the per-operation input requirement.
         if self.current_operation == OperationType.IMAGES_TO_PDF:
-            self.set_run_enabled(bool(self.image_files))
+            has_input = bool(self.image_files)
         else:
-            self.set_run_enabled(bool(self.files))
+            has_input = bool(self.files)
+        self.set_run_enabled(has_input)
+
+        # Lot B : maj du hint apres choix d'une operation -- soit on
+        # signale qu'il manque encore des fichiers, soit on efface le
+        # hint (toutes les pre-conditions sont remplies).
+        if self.destination_panel is not None:
+            if not has_input:
+                if self.current_operation == OperationType.IMAGES_TO_PDF:
+                    self.destination_panel.set_hint("⚠ Ajoutez au moins une image.")
+                else:
+                    self.destination_panel.set_hint("⚠ Ajoutez au moins un fichier PDF.")
+            else:
+                self.destination_panel.set_hint("")
 
         self.log_info(f"Opération sélectionnée : {op_info['title']}")
 
@@ -739,6 +761,22 @@ class ToolkitPage(BasePage):
             self.set_run_enabled(True)
         else:
             self.set_run_enabled(False)
+
+        # Lot B : hint dynamique pour expliquer pourquoi Executer reste
+        # grise (cas typique : fichiers ajoutes mais operation pas choisie).
+        if self.destination_panel is not None:
+            has_input = bool(self.image_files if self.current_operation == OperationType.IMAGES_TO_PDF else files)
+            if not has_input:
+                if self.current_operation == OperationType.IMAGES_TO_PDF:
+                    self.destination_panel.set_hint("⚠ Ajoutez au moins une image.")
+                else:
+                    self.destination_panel.set_hint("⚠ Ajoutez au moins un fichier PDF.")
+            elif self.current_operation is None:
+                self.destination_panel.set_hint(
+                    "⚠ Choisissez une opération à exécuter dans la grille à gauche."
+                )
+            else:
+                self.destination_panel.set_hint("")
 
         # If the reorder widget is visible, sync it with the first PDF
         if self.reorder_widget is not None and files:

@@ -37,6 +37,8 @@ class RenamerPage(BasePage):
             run_enabled=bool(getattr(self, "files", [])),
         )
         self.description = "Renommer selon les métadonnées"
+        # Lot B : restaure hint coherent avec l'etat.
+        self._refresh_run_ready()
 
     def _create_widgets(self):
         """Create renamer page widgets."""
@@ -295,8 +297,18 @@ class RenamerPage(BasePage):
         return bool(template)
 
     def _refresh_run_ready(self) -> None:
-        """Recalcule l'etat du bouton Executer (audit RES-6)."""
-        self.set_run_enabled(self._has_required_inputs())
+        """Recalcule l'etat du bouton Executer (audit RES-6 + Lot B)."""
+        ready = self._has_required_inputs()
+        self.set_run_enabled(ready)
+        if self.destination_panel is not None:
+            if not self.files:
+                self.destination_panel.set_hint("⚠ Ajoutez au moins un fichier PDF.")
+            elif not ready:
+                self.destination_panel.set_hint(
+                    "⚠ Saisissez un template de renommage."
+                )
+            else:
+                self.destination_panel.set_hint("")
 
     def _clear_preview(self):
         """Clear preview panel."""

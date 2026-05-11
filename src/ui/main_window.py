@@ -43,7 +43,25 @@ class MainWindow(ctk.CTk):
     """
 
     def __init__(self):
-        """Initialize main window."""
+        """Initialize main window.
+
+        Ordre d'initialisation (audit D-A8 — ne pas modifier sans
+        comprendre l'enchainement) :
+
+          1. ``super().__init__()`` -- crée le root Tk.
+          2. ``tkdnd`` est chargé dans l'interpréteur Tcl (drag&drop).
+          3. ``Theme``/``Config``/``Logger`` -- helpers sans Tk.
+          4. ``_configure_window()`` -- géométrie + protocol.
+          5. ``_create_widgets()`` -- crée sidebar, content, pages.
+             Chaque page binde son propre ``<Destroy>`` ici.
+          6. ``_setup_logging()`` -- attache LogPanel au logger global.
+          7. ``_setup_shortcuts()`` -- ``bind_all`` doit s'exécuter
+             APRES la création des widgets pour que les bindings
+             couvrent la sous-arborescence complète.
+          8. ``after(0, select_page("toolkit"))`` -- on diffère le
+             premier ``select_page`` pour que le layout soit posé
+             avant que la page lise sa géométrie (audit D-A5).
+        """
         super().__init__()
 
         # Wire the TkinterDnD subsystem onto the root window.  CTk
@@ -85,8 +103,13 @@ class MainWindow(ctk.CTk):
         # actually has live widgets to register on.
         self._setup_shortcuts()
 
-        # Select default page
-        self.select_page("toolkit")
+        # Select default page.
+        # Audit D-A5 (Lot E) : différer via ``after(0, ...)`` pour que
+        # Tk ait fini de poser le layout AVANT que la page lise sa
+        # géométrie (winfo_width / winfo_height). Avant cette correction,
+        # une page qui mesurait son parent pendant ``__init__`` voyait
+        # 1 px et tombait sur un layout dégradé au premier affichage.
+        self.after(0, lambda: self.select_page("toolkit"))
 
         self.logger.info("Application démarrée", "Main")
 
@@ -167,19 +190,22 @@ class MainWindow(ctk.CTk):
         def on_ctrl_keypress(event):  # type: ignore[no-untyped-def]
             """Dispatch Ctrl+digit using keysym, regardless of layout.
 
-            Audit T-017..T-020 : on log le keysym DEBUG meme quand
-            aucun match n'est trouve, pour faciliter le diagnostic si
-            une frappe particuliere n'aboutit pas (ex. keyboard layout
-            atypique non-AZERTY/non-QWERTY).
+            Audit T-017..T-020 + Lot A : on log au niveau INFO (et non
+            plus DEBUG) chaque match keysym -- le testeur a conclu "le
+            raccourci ne marche pas" parce qu'aucun signal n'apparaissait
+            dans le LogPanel. Avec un log INFO, la confirmation est
+            immediatement visible.
             """
             target = keysym_to_page.get(event.keysym)
             if target is not None:
-                self.logger.debug(f"Ctrl+keysym={event.keysym!r} -> {target}", "Main")
+                self.logger.info(
+                    f"Raccourci Ctrl+{event.keysym} → {target}",
+                    "Main",
+                )
                 self.select_page(target)
                 return "break"
-            # Pas de match : on log uniquement les keysyms qui ressemblent
-            # a un raccourci (chiffre, symbole AZERTY connu) pour ne pas
-            # spammer (Ctrl+C/V/X/Z etc. passent par ici).
+            # Pas de match : on garde DEBUG (Ctrl+C/V/X/Z etc. ne doivent
+            # pas spammer le log a chaque touche).
             return None
 
         # Catch-all Ctrl+KeyPress -- one bind covers every layout.
@@ -212,10 +238,27 @@ class MainWindow(ctk.CTk):
             self.logger.info("Page actualisee", "Main")
 
     def _cancel_current_operation(self):
-        """Cancel current operation if any."""
-        if self.current_page and hasattr(self.current_page, "cancel_processing"):
-            self.current_page.cancel_processing()
-            self.logger.info("Operation annulee", "Main")
+        """Cancel current operation if any.
+
+        Audit T-023 (Lot D) : log explicite « Annulation demandée via
+        Échap » au lieu du laconique « Operation annulee » -- le but
+        est que l'utilisateur voie dans la console que la touche a
+        bien été captée même si l'annulation effective n'arrive qu'au
+        prochain ``is_cancelled()`` du worker.
+        """
+        cp = self.current_page
+        if cp is None or not hasattr(cp, "cancel_processing"):
+            return
+        if not getattr(cp, "is_processing", False):
+            # Pas de traitement actif -> Échap est une no-op silencieuse,
+            # on ne pollue pas le journal.
+            return
+        try:
+            cp.cancel_processing()
+        except Exception as exc:
+            self.logger.error(f"Échec annulation : {exc}", "Main")
+            return
+        self.logger.info("Annulation demandée via Échap", "Main")
 
     def _open_files(self):
         """Open file dialog for current page."""
@@ -417,25 +460,84 @@ class MainWindow(ctk.CTk):
         self.logger.debug(f"Page affichée: {page_id}", "Main")
 
     def _on_close(self):
-        """Handle window close."""
-        # Save window size
-        self.config.set("window_width", self.winfo_width())
-        self.config.set("window_height", self.winfo_height())
-        self.config.save()
+        """Handle window close.
+
+        Audit D-A7 (Lot D)
+        ==================
+        Avant cette correction, fermer la fenêtre (croix ou Ctrl+Q)
+        détruisait immédiatement Tk -- les WorkerThread étant des
+        threads daemon, ils étaient tués au milieu d'un fichier et
+        pouvaient laisser un PDF de sortie corrompu (write partiel).
+
+        On vérifie maintenant si la page courante a un traitement en
+        cours. Si oui, on affiche un ``askyesnocancel`` :
+
+            * **Oui**  -> annule le traitement, attend 500 ms pour
+                          laisser le worker observer le flag, puis ferme.
+            * **Non**  -> ferme tout de suite (comportement legacy --
+                          assume le risque).
+            * **Cancel** -> ne ferme pas (l'utilisateur a changé d'avis).
+        """
+        # Détection traitement en cours
+        is_processing = False
+        try:
+            cp = self.current_page
+            is_processing = bool(cp is not None and getattr(cp, "is_processing", False))
+        except Exception:
+            is_processing = False
+
+        if is_processing:
+            from tkinter import messagebox
+
+            answer = messagebox.askyesnocancel(
+                "Traitement en cours",
+                "Un traitement est en cours. Voulez-vous l'annuler avant de quitter ?\n\n"
+                "• Oui : annuler proprement puis quitter\n"
+                "• Non : quitter immédiatement (résultats partiels possibles)\n"
+                "• Annuler : ne pas quitter",
+            )
+            if answer is None:
+                # Annuler -> on ne ferme pas, on rend la main à l'utilisateur.
+                return
+            if answer is True:
+                try:
+                    self.current_page.cancel_processing()  # type: ignore[union-attr]
+                except Exception as exc:
+                    self.logger.error(f"Erreur lors de l'annulation : {exc}", "Main")
+                # Laisse 500 ms au worker pour observer le flag et
+                # ranger les fichiers temporaires avant ``destroy``.
+                self.after(500, self._finalize_close)
+                return
+            # answer is False -> on ferme tout de suite (legacy)
+
+        self._finalize_close()
+
+    def _finalize_close(self) -> None:
+        """Persist la geometry + log + destroy. Helper extrait pour
+        être appelé soit immédiatement (cas normal), soit en différé
+        après annulation (cas D-A7)."""
+        try:
+            self.config.set("window_width", self.winfo_width())
+            self.config.set("window_height", self.winfo_height())
+            self.config.save()
+        except Exception as exc:
+            self.logger.error(f"Erreur sauvegarde config : {exc}", "Main")
 
         self.logger.info("Fermeture de l'application", "Main")
         self.destroy()
 
     def _flash_sidebar_item(self, page_id: str) -> None:
-        """Audit T-016 : flash bref de l'entree de sidebar correspondante.
+        """Audit T-016 + Lot A : flash de l'entree de sidebar correspondante.
 
         Donne un signal visuel quand l'utilisateur active un raccourci
-        clavier (Ctrl+1..6) sur la page deja active : sans ce flash,
-        le testeur conclut "le raccourci ne fonctionne pas".
+        clavier (Ctrl+1..6) sur la page deja active. Sans ce flash, le
+        testeur conclut "le raccourci ne fonctionne pas" alors qu'il
+        navigue simplement sur la page deja affichee.
 
-        Mecanisme : on echange brievement la couleur de fond du bouton
-        de sidebar pour un accent_hover (plus clair), puis on restaure
-        l'etat selectionne apres ~180 ms.
+        Lot A : duree etendue 180 -> 350 ms (la perception humaine
+        d'un evenement visuel commence vers 200 ms) et **double-flash**
+        (on -> off -> on -> restore) pour rendre le signal plus
+        difficile a manquer.
         """
         try:
             btn = self.sidebar.buttons.get(page_id)
@@ -443,15 +545,18 @@ class MainWindow(ctk.CTk):
                 return
             tm_get = self.theme.colors  # legacy bridge
             original_fg = btn.cget("fg_color")
-            # Couleur de flash : accent_hover si possible, sinon primary_hover
+            # Couleur de flash : accent_hover si possible, sinon primary_hover.
             try:
                 from .theme import ThemeManager
 
                 flash_color = ThemeManager().get("accent_hover")
             except Exception:
                 flash_color = tm_get.primary_hover
+            # Double flash : on (0) -> off (150 ms) -> on (200 ms) -> restore (350 ms).
             btn.configure(fg_color=flash_color)
-            self.after(180, lambda: btn.configure(fg_color=original_fg))
+            self.after(150, lambda: btn.configure(fg_color=original_fg))
+            self.after(200, lambda: btn.configure(fg_color=flash_color))
+            self.after(350, lambda: btn.configure(fg_color=original_fg))
         except Exception as exc:
             # Ne jamais bloquer la navigation pour un effet visuel
             self.logger.debug(f"flash sidebar skip: {exc}", "Main")

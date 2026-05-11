@@ -78,7 +78,13 @@ class PDFMetadataExtended:
 
 @dataclass
 class RenameResult:
-    """Result of rename operation."""
+    """Result of rename operation.
+
+    Audit D-A4 (Lot E) — Expose ``input_label`` (basename humain) pour
+    fournir la MEME API que :class:`OperationResult` (toolkit) côté
+    consommateur. Les logs UI / rapports peuvent désormais s'écrire
+    ``result.input_label`` quel que soit le module.
+    """
 
     success: bool
     input_path: str
@@ -87,6 +93,15 @@ class RenameResult:
     new_name: str = ""
     metadata: PDFMetadataExtended | None = None
     error: str = ""
+
+    @property
+    def input_label(self) -> str:
+        """Basename du fichier source ou ``"?"`` si absent (audit D-A4)."""
+        if self.input_path:
+            from pathlib import Path
+
+            return Path(self.input_path).name
+        return "?"
 
 
 class PDFRenamer:

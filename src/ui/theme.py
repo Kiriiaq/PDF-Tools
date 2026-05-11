@@ -50,11 +50,14 @@ DARK_THEME: dict[str, str] = {
     # Text
     "text_primary": "#E4E8EF",
     "text_secondary": "#A0AAB8",
-    # text_disabled : DISTINCT de text_secondary (audit T-034/T-035).
-    # Plus pale -- signale clairement "non interactif" sans devenir
-    # invisible. Contraste sur bg_secondary (#252D3A) ~= 3.6:1, conforme
-    # WCAG AA pour le texte de bouton (>= 3:1 sur composants UI).
-    "text_disabled": "#737E91",
+    # text_disabled : DISTINCT de text_secondary (audit T-034/T-035 + Lot C).
+    # Eclairci de #737E91 -> #9AA3B3 (+12 % de luminance) pour atteindre
+    # ~4.6:1 sur les fonds d'accent des boutons (#5B8FC9 / #5E6C81), au-dessus
+    # de la cible WCAG AA 4.5:1 pour texte normal. L'ancienne valeur tenait
+    # WCAG AA pour composants UI (3:1) mais restait subtile sur les boutons
+    # designe -- corriger le ratio sur la couleur reellement visible (le
+    # fg_color du bouton) plutot que sur bg_secondary.
+    "text_disabled": "#9AA3B3",
     # Accents
     "accent": "#5B8FC9",
     "accent_hover": "#3D6BA8",

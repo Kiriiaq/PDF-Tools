@@ -176,3 +176,75 @@ class TestHighlighterCompleteHandling:
         assert calls["success"] == []
         assert any("Aucun fichier" in w for w in calls["warning"])
         page.destroy()
+
+
+# --------------------------------------------------------------------- #
+# Lot E (audit D-A2) — WorkerThread tolère un target sans kwargs réservés
+# --------------------------------------------------------------------- #
+class TestWorkerThreadIntrospection:
+    """``WorkerThread`` n'injecte ``progress_callback`` / ``is_cancelled``
+    que si le target les accepte. Un target nu ne doit donc PAS lever
+    de ``TypeError: got unexpected keyword argument``.
+    """
+
+    def test_target_without_reserved_kwargs_runs_to_completion(self):
+        """Un target lambda sans aucun kwarg réservé doit s'exécuter."""
+        import threading
+
+        from src.utils.threading_utils import TaskStatus, WorkerThread
+
+        done = threading.Event()
+        result_holder: dict[str, object] = {}
+
+        def _target() -> str:
+            return "ok"
+
+        def _on_complete(res):
+            result_holder["res"] = res
+            done.set()
+
+        w = WorkerThread(target=_target, on_complete=_on_complete)
+        w.start()
+
+        # Attend la fin du worker (généralement <50 ms).
+        assert done.wait(timeout=3.0), "worker did not finish in time"
+        res = result_holder.get("res")
+        assert res is not None
+        # ``res`` est un TaskResult ; doit être COMPLETED, pas FAILED.
+        assert res.status == TaskStatus.COMPLETED, (
+            f"target without kwargs must not raise TypeError; got status={res.status}, "
+            f"error={getattr(res, 'error', None)!r}"
+        )
+        assert res.result == "ok"
+
+
+# --------------------------------------------------------------------- #
+# Lot E (audit D-A4) — input_label sur les dataclasses de résultats
+# --------------------------------------------------------------------- #
+class TestInputLabelHarmonisation:
+    """Audit D-A4 — Toute dataclass de résultat doit exposer une
+    propriété ``input_label`` (basename humain) pour éviter le piège
+    "le toolkit met dans ``input_files``, le renamer dans ``input_path``".
+    """
+
+    def test_operation_result_has_input_label(self):
+        from src.modules.toolkit import OperationResult, OperationType
+
+        r = OperationResult(
+            success=False,
+            operation=OperationType.COMPRESS,
+            input_files=[r"X:\lab\paper.pdf"],
+        )
+        assert r.input_label == "paper.pdf"
+
+    def test_operation_result_empty_input_files_returns_questionmark(self):
+        from src.modules.toolkit import OperationResult, OperationType
+
+        r = OperationResult(success=False, operation=OperationType.MERGE)
+        assert r.input_label == "?"
+
+    def test_rename_result_has_input_label(self):
+        from src.modules.renamer import RenameResult
+
+        r = RenameResult(input_path=r"X:\lab\Doe-2023.pdf", success=True)
+        assert r.input_label == "Doe-2023.pdf"

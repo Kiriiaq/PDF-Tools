@@ -199,9 +199,11 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
         )
         self.run_btn.pack(side="left", fill="x", expand=True, padx=(0, 6))
 
-        # Cancel button — audit T-035 : bordure 2px (vs 1px) en accent
-        # secondaire + couleur disabled distincte, sinon fusionne avec le
-        # panel en etat desactive (par defaut au demarrage).
+        # Cancel button — audit T-035 + Lot C D-7 : bordure 2px en **accent**
+        # (et non plus `accent_secondary`) -- l'ancienne couleur fusionnait
+        # avec le panel `bg_secondary` (contraste 3.2:1) ce qui rendait le
+        # bouton invisible a l'etat desactive (etat par defaut au demarrage).
+        # `accent` donne ~4.2:1 et differencie clairement le bouton du panel.
         self.cancel_btn = ctk.CTkButton(
             self.actions_row,
             text="Annuler",
@@ -211,32 +213,61 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
             text_color="#FFFFFF",
             text_color_disabled=tm.get("text_disabled", tm.get("text_secondary")),
             border_width=2,
-            border_color=tm.get("accent_secondary"),
+            border_color=tm.get("accent"),
             font=("Segoe UI", 12, "bold"),
             state="disabled",
             command=self._invoke_cancel,
         )
         self.cancel_btn.pack(side="right", fill="x", expand=True)
 
-        # --- Progress (audit T-036) --------------------------------------
-        # Hauteur portee de 8 a 14 px pour etre reperable au coup d'oeil.
-        # La track utilise bg_elevated (et NON border) pour un delta de
-        # luminance plus marque vs le fond du panel (bg_secondary). Une
-        # bordure 1px en `border` definit clairement le contour de la barre,
-        # meme a 0% de remplissage.
+        # --- Hint zone (Lot B) --------------------------------------------
+        # Ligne dynamique sous les boutons d'action : signale ce qui manque
+        # pour activer "Executer" (au moins 1 fichier + une operation, un
+        # mot, un texte d'annotation, un template de renommage...). Cette
+        # zone est mise a jour via :meth:`set_hint` par chaque page selon
+        # sa propre logique `_refresh_run_ready`. Vide par defaut, ne
+        # consomme aucune place visuelle quand non utilisee.
+        self.hint_label = ctk.CTkLabel(
+            self,
+            text="",
+            font=("Segoe UI", 10),
+            text_color=tm.get("warning"),
+            anchor="w",
+            justify="left",
+            wraplength=380,
+        )
+        self.hint_label.pack(fill="x", padx=12, pady=(0, 6))
+
+        # --- Progress (audit T-036 + Lot C) ------------------------------
+        # 1. Titre "Progression" explicite au-dessus (l'ancienne version
+        #    avait juste un label dynamique "Pret -- 0%" qui ne nommait
+        #    pas la zone -- le testeur disait "je ne sais pas ou elle est").
+        # 2. Hauteur 14 -> 18 px pour augmenter la presence visuelle.
+        # 3. pady (6,4) -> (8,4) pour aerer.
+        # 4. corner_radius pour differencier visuellement du label statique.
+        self.progress_section_label = ctk.CTkLabel(
+            self,
+            text="Progression",
+            font=("Segoe UI", 11, "bold"),
+            text_color=tm.get("text_primary"),
+            anchor="w",
+        )
+        self.progress_section_label.pack(fill="x", padx=12, pady=(0, 2))
+
         self.progress_bar = ctk.CTkProgressBar(
             self,
-            height=14,
+            height=18,
             fg_color=tm.get("bg_elevated"),
             progress_color=tm.get("accent"),
             border_width=1,
             border_color=tm.get("border"),
+            corner_radius=4,
         )
         self.progress_bar.set(0)
-        self.progress_bar.pack(fill="x", padx=12, pady=(6, 4))
+        self.progress_bar.pack(fill="x", padx=12, pady=(8, 4))
 
-        # Le libelle inclut explicitement "0%" pour donner un point
-        # d'ancrage textuel quand la barre seule reste subtile.
+        # Le libelle dynamique inclut explicitement "0%" pour donner un
+        # point d'ancrage textuel quand la barre reste subtile.
         self.progress_label = ctk.CTkLabel(
             self,
             text="Prêt — 0%",
@@ -289,15 +320,15 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
             return
 
         # Labels
-        # Audit RES-3 : progress_label utilise text_primary (et non
-        # text_secondary) pour rester lisible des l'etat initial -- c'est
-        # justement le label "Pret -- 0%" qui doit etre tres visible (cf.
-        # correctif T-036). Avant cette correction, apply_theme degradait
-        # systematiquement le contraste choisi a la construction.
+        # Audit RES-3 + Lot C : progress_label + progress_section_label
+        # utilisent text_primary pour rester lisibles des l'etat initial.
+        # hint_label utilise `warning` pour signaler "il manque qqch".
         for lbl, key in (
             (getattr(self, "dest_label", None), "text_primary"),
+            (getattr(self, "progress_section_label", None), "text_primary"),
             (getattr(self, "progress_label", None), "text_primary"),
             (getattr(self, "selected_label", None), "text_secondary"),
+            (getattr(self, "hint_label", None), "warning"),
         ):
             if lbl is not None:
                 lbl.configure(text_color=tm.get(key))
@@ -337,9 +368,11 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
                 fg_color=tm.get("accent_secondary"),
                 hover_color=tm.get("accent_secondary_hover"),
                 text_color="#FFFFFF",
-                # Audit T-035 : couleur disabled distincte + bordure accent
+                # Audit T-035 + Lot C D-7 : couleur disabled distincte +
+                # bordure en `accent` (et non plus accent_secondary) pour
+                # ressortir sur le panel bg_secondary.
                 text_color_disabled=tm.get("text_disabled", tm.get("text_secondary")),
-                border_color=tm.get("accent_secondary"),
+                border_color=tm.get("accent"),
             )
 
         # Progress bar (audit T-036 : track plus contrastee vs panel bg)
@@ -456,6 +489,20 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
         rendre la barre lisible meme a l'etat zero."""
         self.progress_bar.set(0)
         self.progress_label.configure(text=f"{label} — 0%")
+
+    def set_hint(self, text: str = "") -> None:
+        """Affiche / masque la zone "hint" sous les boutons d'action.
+
+        Lot B : signale a l'utilisateur ce qui manque pour activer
+        Executer (au moins 1 fichier + une operation choisie / un mot
+        a surligner / un texte d'annotation / un template de renommage).
+        Une chaine vide (`""`) masque la zone.
+
+        Le label utilise la couleur `warning` (orange/jaune sombre) pour
+        attirer l'oeil sans crier "erreur".
+        """
+        if hasattr(self, "hint_label"):
+            self.hint_label.configure(text=text or "")
 
     def get_output_dir(self) -> str | None:
         """Return the user-chosen dir or ``None`` for "save in origin"."""

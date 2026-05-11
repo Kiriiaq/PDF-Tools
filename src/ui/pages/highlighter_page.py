@@ -173,6 +173,9 @@ class HighlighterPage(BasePage):
             on_run=self._run_highlighting,
             run_enabled=bool(self.files),
         )
+        # Lot B : restaure hint coherent avec l'etat (publish_actions
+        # vient de l'effacer, _refresh_run_ready le repose si besoin).
+        self._refresh_run_ready()
 
     def _create_widgets(self):
         """Create highlighter page widgets."""
@@ -346,8 +349,26 @@ class HighlighterPage(BasePage):
         return False
 
     def _refresh_run_ready(self) -> None:
-        """Recalcule l'etat du bouton Executer (audit RES-6)."""
-        self.set_run_enabled(self._has_required_inputs())
+        """Recalcule l'etat du bouton Executer (audit RES-6 + Lot B).
+
+        En plus de basculer l'activation du bouton, on affiche un hint
+        explicite dans la zone `DestinationPanel.hint_label` quand des
+        pre-conditions manquent -- sinon le testeur croit que les
+        fichiers n'ont pas ete pris en compte (T-030..T-033).
+        """
+        ready = self._has_required_inputs()
+        self.set_run_enabled(ready)
+        # Hint dynamique : on signale TOUJOURS la condition manquante la
+        # plus probable. Files d'abord (cas le plus frequent), puis mot.
+        if self.destination_panel is not None:
+            if not self.files:
+                self.destination_panel.set_hint("⚠ Ajoutez au moins un fichier PDF.")
+            elif not ready:
+                self.destination_panel.set_hint(
+                    "⚠ Saisissez au moins un mot à surligner."
+                )
+            else:
+                self.destination_panel.set_hint("")
 
     def _get_words_and_colors(self) -> list[tuple[str, str]]:
         """Get words and colors from UI."""
