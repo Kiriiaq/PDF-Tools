@@ -108,11 +108,11 @@ class TestDestinationEntryDisplay:
         assert panel.path_entry.get() == panel.output_dir.get()
         panel.destroy()
 
-    def test_set_via_var_scrolls_to_end(self, ctk_root):
+    def test_set_via_var_redraws_entry(self, ctk_root):
         """Setting a long path via ``output_dir.set`` triggers the
-        write-trace which calls ``_scroll_path_to_end``.  We verify
-        the helper does not raise and the entry text reflects the
-        new value.
+        write-trace which calls ``_force_entry_redraw``. We verify
+        the entry physically displays the new value AND the view is
+        anchored at the END so the trailing folder name is visible.
         """
         from src.ui.components.destination_panel import DestinationPanel
 
@@ -138,7 +138,10 @@ class TestDestinationEntryDisplay:
         panel.update_idletasks()
         assert panel.path_entry.get() == long_path
         # The helper must be safely callable directly (no exception).
-        panel._scroll_path_to_end()
+        panel._force_entry_redraw()
+        # ``_force_entry_redraw`` is idempotent: a second call keeps the
+        # entry content unchanged.
+        assert panel.path_entry.get() == long_path
         panel.destroy()
 
     def test_get_output_dir_returns_value(self, ctk_root):
@@ -153,26 +156,54 @@ class TestDestinationEntryDisplay:
         assert panel.get_output_dir() is None
         panel.destroy()
 
-    def test_confirmation_label_shows_basename(self, ctk_root):
-        """The "📁 <folder>" hint under the entry refreshes on every set.
+    def test_path_entry_displays_browsed_path(self, ctk_root):
+        """Le ``path_entry`` doit afficher RÉELLEMENT la valeur de la
+        ``StringVar`` après un ``output_dir.set(...)``.
 
-        Long paths visually truncate inside the CTkEntry on narrow
-        layouts; the confirmation label is the user's safety net --
-        it always shows the folder basename so the chosen target is
-        unambiguous regardless of any rendering quirk.
+        Régression utilisateur 2026-04-03 : la text box restait vide
+        après un browse via file explorer. CTkEntry ne synchronise
+        pas toujours son affichage interne quand la ``StringVar`` est
+        ``.set()`` programmatiquement. La correction force un
+        ``delete(0, end) + insert(0, path)`` explicite à chaque write
+        de ``output_dir`` via ``_force_entry_redraw``.
+
+        Ce test verrouille la nouvelle invariante : après ``set()``,
+        ``path_entry.get()`` doit retourner le chemin choisi.
         """
         from src.ui.components.destination_panel import DestinationPanel
 
         panel = DestinationPanel(ctk_root)
-        panel.output_dir.set(r"D:\some\where\my-output")
+        target = r"D:\some\where\my-output"
+        panel.output_dir.set(target)
         panel.update_idletasks()
-        assert "my-output" in panel.selected_label.cget("text")
+        # L'entry doit physiquement contenir le chemin choisi.
+        assert panel.path_entry.get() == target, (
+            f"path_entry should display the browsed path verbatim; got {panel.path_entry.get()!r}"
+        )
+        # Le ``selected_label`` (libellé "📁 <basename>") a été retiré
+        # depuis que le chemin est correctement affiché dans l'entry.
+        assert not hasattr(panel, "selected_label"), (
+            "selected_label has been removed -- path_entry now shows the full path itself"
+        )
+        panel.destroy()
 
-        # When the user toggles "Sauvegarder dans le dossier d'origine"
-        # the label switches to a different unambiguous message.
-        panel.save_in_origin.set(True)
+    def test_path_entry_redraw_works_while_disabled(self, ctk_root):
+        """Le redraw doit fonctionner même quand l'entry est en
+        ``state="disabled"`` (cas du toggle "Sauvegarder dans le
+        dossier d'origine" qui désactive le champ).
+        """
+        from src.ui.components.destination_panel import DestinationPanel
+
+        panel = DestinationPanel(ctk_root)
+        panel.path_entry.configure(state="disabled")
+        panel.output_dir.set(r"E:\disabled-test")
         panel.update_idletasks()
-        assert "À côté" in panel.selected_label.cget("text")
+        # Même désactivée, l'entry doit avoir absorbé le nouveau texte
+        # (le redraw flip momentanément l'état pour pouvoir insérer).
+        assert panel.path_entry.get() == r"E:\disabled-test"
+        # Et le state final reste bien "disabled" (on ne casse pas le
+        # comportement "Save in origin").
+        assert str(panel.path_entry.cget("state")) == "disabled"
         panel.destroy()
 
 

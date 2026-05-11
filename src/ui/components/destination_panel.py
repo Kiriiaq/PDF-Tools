@@ -88,22 +88,30 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
         self.output_dir = ctk.StringVar(value=str(Path.home() / "Documents"))
         self.save_in_origin = ctk.BooleanVar(value=False)
 
+        # Recursion guard for the entry <-> StringVar sync: when we
+        # delete()+insert() on the entry to force a redraw, the
+        # textvariable binding fires the trace, which would re-call
+        # _on_path_changed and loop. The flag short-circuits the inner
+        # call so the redraw happens exactly once.
+        self._sync_in_progress = False
+
         self._build_widgets()
         self._wire_save_in_origin_toggle()
-        # On every output_dir write:
-        #   1. Scroll the entry to end so long paths show their
-        #      trailing segment instead of being clipped at the
-        #      drive letter.
-        #   2. Refresh the confirmation label so the user always
-        #      sees a "📁 <folder>" line even when the entry view
-        #      hasn't caught up yet.
+        # On every output_dir write, force the entry to redraw with the
+        # current StringVar value. CTkEntry binds a ``textvariable`` to
+        # its inner ``tk.Entry`` but on some builds the displayed text
+        # doesn't refresh when ``.set()`` is called programmatically
+        # (the user-reported "champ texte vide après browse" bug).
+        # Explicit ``delete(0,end) + insert(0,path)`` on the entry is
+        # the only reliable way to guarantee the visible text matches
+        # the StringVar value.
         self.output_dir.trace_add("write", lambda *_: self._on_path_changed())
         # Final apply_theme: re-reads everything (idempotent), in case
         # ctk applied default colors after super().__init__ above.
         self.apply_theme()
-        # Force the initial scroll AFTER the widget has been laid out
-        # so the default path (e.g. ~/Documents) shows its tail too.
-        self.after(0, self._scroll_path_to_end)
+        # Force the initial paint AFTER the widget has been laid out so
+        # the default path (e.g. ~/Documents) is shown right at startup.
+        self.after(0, self._force_entry_redraw)
 
     # ------------------------------------------------------------------
     # Build
@@ -153,19 +161,10 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
         )
         self.browse_btn.pack(side="right")
 
-        # Confirmation label: shows the BASENAME of the chosen folder
-        # (e.g. "📁 my-output") right under the path entry. The entry
-        # itself may visually truncate very long paths to their drive
-        # prefix; this label guarantees the user sees the folder they
-        # actually picked even when the entry's xview falls behind.
-        self.selected_label = ctk.CTkLabel(
-            self,
-            text=self._format_selected(self.output_dir.get()),
-            font=("Segoe UI", 10),
-            text_color=tm.get("text_secondary"),
-            anchor="w",
-        )
-        self.selected_label.pack(fill="x", padx=12, pady=(2, 0))
+        # NB : le "selected_label" (un libellé "📁 <basename>" sous
+        # l'entry) a été retiré -- le path_entry affiche désormais
+        # vraiment le chemin choisi (via _force_entry_redraw) donc le
+        # rappel sous le champ n'a plus de raison d'exister.
 
         self.origin_switch = ctk.CTkSwitch(
             self,
@@ -278,23 +277,13 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
         self.progress_label.pack(fill="x", padx=12, pady=(0, 10))
 
     def _wire_save_in_origin_toggle(self) -> None:
-        """Disable the entry + browse button when "save in origin" is on
-        and rewrite the confirmation label so the active behaviour is
-        unambiguous to the user.
-        """
+        """Disable the entry + browse button when "save in origin" is on."""
 
         def _on_toggle(*_a) -> None:
             on = self.save_in_origin.get()
             state = "disabled" if on else "normal"
             self.path_entry.configure(state=state)
             self.browse_btn.configure(state=state)
-            # Surface the actual write target on the confirmation line.
-            label = getattr(self, "selected_label", None)
-            if label is not None:
-                if on:
-                    label.configure(text="📁 À côté de chaque fichier source")
-                else:
-                    label.configure(text=self._format_selected(self.output_dir.get()))
 
         self.save_in_origin.trace_add("write", _on_toggle)
 
@@ -327,7 +316,6 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
             (getattr(self, "dest_label", None), "text_primary"),
             (getattr(self, "progress_section_label", None), "text_primary"),
             (getattr(self, "progress_label", None), "text_primary"),
-            (getattr(self, "selected_label", None), "text_secondary"),
             (getattr(self, "hint_label", None), "warning"),
         ):
             if lbl is not None:
@@ -394,57 +382,64 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
             initialdir=self.output_dir.get() or str(Path.home()),
         )
         if path:
-            # ``output_dir.set`` fires the write-trace which scrolls
-            # the entry to its end (see ``_scroll_path_to_end``); we
-            # don't need to repeat the xview call here.
+            # ``output_dir.set`` fires the write-trace which calls
+            # ``_force_entry_redraw`` and physically pushes the chosen
+            # path into the entry display.
             self.output_dir.set(path)
 
-    def _scroll_path_to_end(self) -> None:
-        """Anchor the entry view to the END of the current path.
-
-        Long destination paths used to display as
-        ``C:/Users/longname/...`` truncated at the visible width,
-        hiding the actual chosen folder name.  Scrolling to the end
-        flips the visible window so the trailing segment (the most
-        informative part) is what the user reads.
-
-        Safe to call at any time -- swallows the rare case where the
-        entry widget has been destroyed or hasn't been laid out yet.
-        """
-        try:
-            self.path_entry.icursor("end")
-            self.path_entry.xview_moveto(1.0)
-        except Exception:
-            pass
-
     def _on_path_changed(self) -> None:
-        """Refresh both the entry view and the confirmation label."""
-        self._scroll_path_to_end()
-        self._refresh_selected_label()
+        """React to a ``output_dir`` write -- repaint the entry display.
 
-    def _refresh_selected_label(self) -> None:
-        """Update the "📁 <folder>" hint under the entry."""
-        try:
-            label = getattr(self, "selected_label", None)
-            if label is not None:
-                label.configure(text=self._format_selected(self.output_dir.get()))
-        except Exception:
-            pass
+        CTkEntry's ``textvariable`` binding has a known limitation: when
+        the StringVar is updated programmatically (``output_dir.set(...)``
+        from ``_browse`` or from external code), the inner ``tk.Entry``
+        does not always refresh its displayed text. This produced the
+        "champ texte vide après browse" symptom the user reported.
 
-    @staticmethod
-    def _format_selected(path: str) -> str:
-        """Build the "📁 <basename>" line shown under the entry.
-
-        Returns a placeholder hint when the path is empty so the row
-        always carries some visible cue.
+        The reliable workaround is to perform ``delete(0, end)`` +
+        ``insert(0, path)`` directly on the CTkEntry. That mutates the
+        widget's visible text AND keeps the textvariable consistent
+        (the binding propagates either direction).
         """
-        if not path:
-            return "Aucun dossier sélectionné"
+        self._force_entry_redraw()
+
+    def _force_entry_redraw(self) -> None:
+        """Force ``path_entry`` to display ``output_dir`` verbatim.
+
+        Guarded against re-entrancy: the explicit ``insert`` would
+        re-fire the trace, which would recurse into this method --
+        ``_sync_in_progress`` short-circuits the inner call.
+        """
+        if getattr(self, "_sync_in_progress", False):
+            return
+        self._sync_in_progress = True
         try:
-            name = Path(path).name or path
+            entry = self.path_entry
+            path = self.output_dir.get()
+            # CTkEntry refuses ``insert`` while disabled; flip to normal
+            # for the duration of the mutation and restore the original
+            # state at the end so the user-visible behaviour stays the
+            # same (e.g. when "Save in origin folder" is checked).
+            was_disabled = str(entry.cget("state")) == "disabled"
+            if was_disabled:
+                entry.configure(state="normal")
+            try:
+                entry.delete(0, "end")
+                if path:
+                    entry.insert(0, path)
+                # Anchor the view at the END so long paths display the
+                # trailing folder name (the most informative segment)
+                # instead of the drive letter.
+                entry.icursor("end")
+                entry.xview_moveto(1.0)
+            finally:
+                if was_disabled:
+                    entry.configure(state="disabled")
         except Exception:
-            name = path
-        return f"📁 {name}"
+            # Entry destroyed / not yet built -- swallow silently.
+            pass
+        finally:
+            self._sync_in_progress = False
 
     # ------------------------------------------------------------------
     # Public API
