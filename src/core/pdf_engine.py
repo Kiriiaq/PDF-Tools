@@ -921,17 +921,20 @@ class PDFEngine:
                     else:
                         point = fitz.Point(rect.width / 2, rect.height * 3 / 4)
 
-                    # PyMuPDF >= 1.18 takes ``fill_opacity`` (and
-                    # ``stroke_opacity``) on ``Page.insert_text``, NOT
-                    # a bare ``opacity=`` kwarg. Using the wrong name
-                    # raises ``TypeError: Page.insert_text() got an
-                    # unexpected keyword argument 'opacity'`` and
-                    # cancels the whole watermark run.
+                    # PyMuPDF's ``Page.insert_text`` accepts:
+                    #   - rotate: int multiple of 90 (0/90/180/270);
+                    #     ``45`` raises ``bad rotate value``.
+                    #   - fill_opacity / stroke_opacity (NOT a bare
+                    #     ``opacity=`` kwarg, which raises a TypeError).
+                    # We round the user-supplied rotation to the
+                    # nearest valid step so callers can keep passing
+                    # 45 without crashing the run.
+                    safe_rotate = int(round(float(rotation) / 90.0) * 90) % 360
                     page.insert_text(
                         point,
                         text,
                         fontsize=font_size,
-                        rotate=rotation,
+                        rotate=safe_rotate,
                         color=(0.5, 0.5, 0.5),
                         fill_opacity=opacity,
                         stroke_opacity=opacity,
