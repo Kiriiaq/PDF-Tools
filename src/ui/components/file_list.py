@@ -376,7 +376,13 @@ class FileListPanel(Themeable, ctk.CTkFrame):
             self.on_files_changed(self.files)
 
     def clear(self):
-        """Clear all files."""
+        """Clear all files.
+
+        Audit RES-1 : on resync le toggle "Tout/Aucun" apres vidage de
+        ``selected_files`` et ``file_items`` pour qu'il revienne a "Tout"
+        (etat "rien-coche") plutot que de conserver l'ancien etat
+        "Aucun" issu d'un select-all anterieur.
+        """
         for item in self.file_items.values():
             item["frame"].destroy()
 
@@ -385,6 +391,8 @@ class FileListPanel(Themeable, ctk.CTkFrame):
         self.selected_files.clear()
 
         self._update_count()
+        # Resync du toggle apres reset de selected_files / file_items.
+        self._sync_select_all_label()
         self.empty_label.pack(expand=True, pady=40)
 
         if self.on_files_changed:

@@ -47,11 +47,17 @@ class WordHighlightRow(ctk.CTkFrame):
          any pending ``<KeyRelease>`` events are flushed.
     """
 
-    def __init__(self, master, on_delete=None, **kwargs):
-        """Initialize row."""
+    def __init__(self, master, on_delete=None, on_change=None, **kwargs):
+        """Initialize row.
+
+        Audit RES-6 : ``on_change`` permet a la page parente de
+        re-evaluer l'etat du bouton Executer quand l'utilisateur edite
+        un mot (sinon, Executer reste actif/inactif a contre-temps).
+        """
         super().__init__(master, fg_color="transparent", **kwargs)
 
         self.on_delete = on_delete
+        self.on_change = on_change
         self._create_widgets()
 
     def _create_widgets(self):
@@ -67,6 +73,10 @@ class WordHighlightRow(ctk.CTkFrame):
             font=("Segoe UI", 11),
         )
         self.word_entry.pack(side="left", padx=(0, 8))
+        # Audit RES-6 : remonte chaque frappe au parent pour
+        # synchroniser l'etat du bouton Executer.
+        if self.on_change is not None:
+            self.word_entry.bind("<KeyRelease>", lambda _e: self.on_change())
 
         # Color dropdown
         self.color_var = ctk.StringVar(value="Jaune")
@@ -218,16 +228,29 @@ class HighlighterPage(BasePage):
         self._add_word_row()
 
     def _add_word_row(self):
-        """Add a new word row."""
-        row = WordHighlightRow(self.words_container, on_delete=self._remove_word_row)
+        """Add a new word row.
+
+        Audit RES-6 : on_change=self._refresh_run_ready garantit que
+        l'etat du bouton Executer se met a jour a chaque frappe dans
+        un mot a surligner.
+        """
+        row = WordHighlightRow(
+            self.words_container,
+            on_delete=self._remove_word_row,
+            on_change=self._refresh_run_ready,
+        )
         row.pack(fill="x", pady=4)
         self.word_rows.append(row)
+        # Re-evalue immediatement (le rang vient d'etre cree, vide).
+        self._refresh_run_ready()
 
     def _remove_word_row(self, row: WordHighlightRow):
         """Remove a word row."""
         if len(self.word_rows) > 1:
             row.destroy()
             self.word_rows.remove(row)
+            # Audit RES-6 : la suppression peut faire retomber a 0 mot.
+            self._refresh_run_ready()
 
     def _create_options(self):
         """Create options panel."""
@@ -297,10 +320,34 @@ class HighlighterPage(BasePage):
         ).pack(anchor="w")
 
     def _on_files_changed(self, files: list[str]):
-        """Handle files changed."""
+        """Handle files changed.
+
+        Audit RES-6 : Executer ne s'active que si TOUTES les
+        pre-conditions sont satisfaites (fichiers + au moins 1 mot saisi).
+        """
         self.files = files
-        self.set_run_enabled(bool(files))
+        self._refresh_run_ready()
         self.log_info(f"{len(files)} fichier(s) sélectionné(s)")
+
+    def _has_required_inputs(self) -> bool:
+        """Audit RES-6 : pre-conditions Surlignage.
+
+        Au moins 1 fichier + au moins 1 mot non-vide dans les rangs.
+        """
+        if not self.files:
+            return False
+        try:
+            for row in self.word_rows:
+                word, _color = row.get_data()
+                if word and word.strip():
+                    return True
+        except Exception:
+            pass
+        return False
+
+    def _refresh_run_ready(self) -> None:
+        """Recalcule l'etat du bouton Executer (audit RES-6)."""
+        self.set_run_enabled(self._has_required_inputs())
 
     def _get_words_and_colors(self) -> list[tuple[str, str]]:
         """Get words and colors from UI."""

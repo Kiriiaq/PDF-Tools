@@ -289,9 +289,14 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
             return
 
         # Labels
+        # Audit RES-3 : progress_label utilise text_primary (et non
+        # text_secondary) pour rester lisible des l'etat initial -- c'est
+        # justement le label "Pret -- 0%" qui doit etre tres visible (cf.
+        # correctif T-036). Avant cette correction, apply_theme degradait
+        # systematiquement le contraste choisi a la construction.
         for lbl, key in (
             (getattr(self, "dest_label", None), "text_primary"),
-            (getattr(self, "progress_label", None), "text_secondary"),
+            (getattr(self, "progress_label", None), "text_primary"),
             (getattr(self, "selected_label", None), "text_secondary"),
         ):
             if lbl is not None:

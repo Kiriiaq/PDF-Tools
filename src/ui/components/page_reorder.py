@@ -231,6 +231,10 @@ class PageReorderPanel(Themeable, ctk.CTkFrame):
         )
         self.title_label.pack(side="left")
 
+        # Audit RES-4 : text_color_disabled distinct pour que l'etat
+        # desactive soit visuellement different du normal (cf. correctif
+        # T-034/T-035). Sans cela, CTk applique un dim default mal lisible
+        # sur le surface fonce.
         self.reset_btn = ctk.CTkButton(
             header,
             text="Réinitialiser",
@@ -238,6 +242,8 @@ class PageReorderPanel(Themeable, ctk.CTkFrame):
             height=24,
             fg_color=self.colors.surface,
             hover_color=self.colors.surface_hover,
+            text_color=self.colors.text_primary,
+            text_color_disabled=getattr(self.colors, "text_disabled", self.colors.text_secondary),
             font=("Segoe UI", 10),
             command=self.reset_order,
             state="disabled",

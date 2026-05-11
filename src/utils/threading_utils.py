@@ -3,6 +3,7 @@ Threading utilities for PDF Tools Pro.
 Unified worker pattern for background processing.
 """
 
+import inspect
 import logging
 import threading
 import time
@@ -14,6 +15,27 @@ from enum import Enum
 from typing import Any
 
 logger = logging.getLogger(__name__)
+
+
+def _target_accepts_kwarg(target: Callable, name: str) -> bool:
+    """Audit RES-5 : verifie qu'un target accepte ``name`` en kwarg.
+
+    Retourne True si la signature inspectable de ``target`` declare
+    ``name`` (ou un **kwargs catch-all). Si l'introspection echoue
+    (callable C, lambda exotique...), retourne True par defaut pour
+    ne pas casser le comportement historique.
+    """
+    try:
+        sig = inspect.signature(target)
+    except (TypeError, ValueError):
+        # Built-in / C-extension : on suppose acceptant (comportement
+        # historique pre-RES-5).
+        return True
+    params = sig.parameters
+    if name in params:
+        return True
+    # **kwargs catch-all
+    return any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values())
 
 
 class TaskStatus(Enum):
@@ -69,12 +91,18 @@ class WorkerThread(threading.Thread):
         start_time = time.time()
 
         try:
-            # Inject progress callback into kwargs if function accepts it
-            if self._on_progress:
+            # Audit RES-5 : on n'injecte progress_callback / is_cancelled
+            # que si le target les accepte (signature inspectable). Avant
+            # cette correction, l'injection systematique levait un
+            # TypeError pour tout target ne supportant pas ces kwargs.
+            # Les pages metier passent toutes par un wrapper acceptant
+            # ces deux kwargs, donc le comportement reste inchange a
+            # l'usage normal.
+            if self._on_progress and _target_accepts_kwarg(self._target, "progress_callback"):
                 self._kwargs["progress_callback"] = self._report_progress
 
-            # Inject cancel check
-            self._kwargs["is_cancelled"] = lambda: self._cancelled.is_set()
+            if _target_accepts_kwarg(self._target, "is_cancelled"):
+                self._kwargs["is_cancelled"] = lambda: self._cancelled.is_set()
 
             result = self._target(*self._args, **self._kwargs)
 

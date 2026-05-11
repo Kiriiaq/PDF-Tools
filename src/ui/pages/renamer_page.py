@@ -119,6 +119,14 @@ class RenamerPage(BasePage):
         content.pack(fill="x", padx=12, pady=(0, 12))
 
         self.template = ctk.StringVar(value="{YYYY} - {A3etal} - {T}")
+        # Audit RES-6 : sync etat bouton Executer a chaque edition.
+        # ``hasattr`` car la trace est demandee avant que la methode
+        # _refresh_run_ready ne soit accessible si on est dans une
+        # construction prematuree -- mais en pratique elle l'est.
+        self.template.trace_add(
+            "write",
+            lambda *_: self._refresh_run_ready() if hasattr(self, "files") else None,
+        )
         template_entry = ctk.CTkEntry(
             content,
             textvariable=self.template,
@@ -260,14 +268,35 @@ class RenamerPage(BasePage):
         self.max_length.trace_add("write", lambda *_: self.length_label.configure(text=str(self.max_length.get())))
 
     def _on_files_changed(self, files: list[str]):
-        """Handle files changed."""
+        """Handle files changed.
+
+        Audit RES-6 : Executer ne s'active que si TOUTES les
+        pre-conditions sont satisfaites (fichiers + template non-vide).
+        """
         self.files = files
-        self.set_run_enabled(bool(files))
+        self._refresh_run_ready()
         if files:
             self._refresh_preview()
         else:
             self._clear_preview()
         self.log_info(f"{len(files)} fichier(s) sélectionné(s)")
+
+    def _has_required_inputs(self) -> bool:
+        """Audit RES-6 : pre-conditions Renommeur.
+
+        Au moins 1 fichier + un template non-vide.
+        """
+        if not self.files:
+            return False
+        try:
+            template = self.template.get().strip()
+        except Exception:
+            return False
+        return bool(template)
+
+    def _refresh_run_ready(self) -> None:
+        """Recalcule l'etat du bouton Executer (audit RES-6)."""
+        self.set_run_enabled(self._has_required_inputs())
 
     def _clear_preview(self):
         """Clear preview panel."""

@@ -878,7 +878,10 @@ class ToolkitPage(BasePage):
         opts = options or {}
 
         if current_op in _BATCH_OPS:
-            return self._execute_batch_op(current_op, files, image_files, output_dir, opts, progress_callback)
+            return self._execute_batch_op(
+                current_op, files, image_files, output_dir, opts,
+                progress_callback, is_cancelled,
+            )
 
         return self._execute_per_file_loop(
             current_op,
@@ -899,17 +902,33 @@ class ToolkitPage(BasePage):
         output_dir: str,
         options: dict[str, Any],
         progress_callback: Callable[[float, str], None] | None,
+        is_cancelled: Callable[[], bool] | None = None,
     ) -> list[OperationResult]:
-        """Single-call ops: IMAGES_TO_PDF, MERGE, WEB_TO_PDF."""
+        """Single-call ops: IMAGES_TO_PDF, MERGE, WEB_TO_PDF.
+
+        Audit RES-2 : on transmet ``is_cancelled`` aux toolkits qui le
+        supportent (aujourd'hui : merge_pdfs). Le pre-check D-5 dans
+        merge_pdfs devient ainsi actif et T-220 (Escape avant
+        lancement engine) tient bien la promesse.
+        """
         if progress_callback:
             progress_callback(10.0, "Démarrage...")
+        # Pre-check rapide avant tout appel engine.
+        if is_cancelled and is_cancelled():
+            self.log_info("Operation batch annulee avant lancement")
+            return []
         try:
             if op is OperationType.IMAGES_TO_PDF:
                 output_path = os.path.join(output_dir, "images.pdf")
+                # images_to_pdf n'accepte pas is_cancelled aujourd'hui
+                # (op typiquement rapide). Pas de wiring necessaire.
                 result = self.toolkit.images_to_pdf(list(image_files), output_path)
             elif op is OperationType.MERGE:
                 output_path = os.path.join(output_dir, "merged.pdf")
-                result = self.toolkit.merge_pdfs(files, output_path)
+                # Wiring du pre-check D-5 effectif (audit RES-2).
+                result = self.toolkit.merge_pdfs(
+                    files, output_path, is_cancelled=is_cancelled,
+                )
             elif op is OperationType.WEB_TO_PDF:
                 url = options.get("web_url", "")
                 output_path = os.path.join(output_dir, "webpage.pdf")

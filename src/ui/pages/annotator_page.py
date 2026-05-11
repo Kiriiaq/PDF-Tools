@@ -92,6 +92,9 @@ class AnnotatorPage(BasePage):
         self.annotation_text.configure(text_color=self.colors.text_muted)
         self.annotation_text.bind("<FocusIn>", self._on_annot_focus_in)
         self.annotation_text.bind("<FocusOut>", self._on_annot_focus_out)
+        # Audit RES-6 : re-evaluer l'etat du bouton Executer a chaque
+        # frappe (le texte d'annotation est une pre-condition).
+        self.annotation_text.bind("<KeyRelease>", lambda _e: self._refresh_run_ready())
 
     def _create_options(self):
         """Create options panel."""
@@ -267,6 +270,9 @@ class AnnotatorPage(BasePage):
             self.annotation_text.delete("1.0", "end")
             self.annotation_text.configure(text_color=self.colors.text_primary)
             self._annot_placeholder_active = False
+        # Audit RES-6 : etat du run button re-evalue (placeholder vient
+        # de disparaitre -- mais le texte est toujours vide).
+        self._refresh_run_ready()
 
     def _on_annot_focus_out(self, _event=None):
         """Restore placeholder if empty."""
@@ -274,6 +280,9 @@ class AnnotatorPage(BasePage):
             self.annotation_text.insert("1.0", self._annot_placeholder)
             self.annotation_text.configure(text_color=self.colors.text_muted)
             self._annot_placeholder_active = True
+        # Audit RES-6 : etat du run button re-evalue (placeholder a pu
+        # etre re-active si le champ est vide).
+        self._refresh_run_ready()
 
     def _select_color(self, color: str):
         """Select annotation color."""
@@ -282,10 +291,35 @@ class AnnotatorPage(BasePage):
         self.annotation_color.set(color)
 
     def _on_files_changed(self, files: list[str]):
-        """Handle files changed."""
+        """Handle files changed.
+
+        Audit RES-6 : le bouton Executer ne s'active que si TOUTES les
+        pre-conditions metier sont satisfaites (fichiers + texte
+        d'annotation saisi, non-placeholder).
+        """
         self.files = files
-        self.set_run_enabled(bool(files))
+        self._refresh_run_ready()
         self.log_info(f"{len(files)} fichier(s) sélectionné(s)")
+
+    def _has_required_inputs(self) -> bool:
+        """Audit RES-6 : pre-conditions pour activer Executer.
+
+        Pour Annotateur : au moins 1 fichier ET un texte d'annotation
+        non-vide non-placeholder.
+        """
+        if not self.files:
+            return False
+        if getattr(self, "_annot_placeholder_active", False):
+            return False
+        try:
+            text = self.annotation_text.get("1.0", "end").strip()
+        except Exception:
+            return False
+        return bool(text)
+
+    def _refresh_run_ready(self) -> None:
+        """Recalcule l'etat du bouton Executer (audit RES-6)."""
+        self.set_run_enabled(self._has_required_inputs())
 
     def _parse_pages(self, pages_str: str) -> list[int]:
         """Parse page string to list."""
