@@ -81,15 +81,28 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
         self._run_handler: Callable[[], None] | None = None
         self._cancel_handler: Callable[[], None] | None = None
 
-        # Default output path (per-page override via set_output_dir)
+        # Default output path (per-page override via set_output_dir).
+        # Use a Documents subfolder so the default value is meaningful;
+        # the empty-string + placeholder combo confused CTk on some
+        # platforms and the path was invisible even after browse.
         self.output_dir = ctk.StringVar(value=str(Path.home() / "Documents"))
         self.save_in_origin = ctk.BooleanVar(value=False)
 
         self._build_widgets()
         self._wire_save_in_origin_toggle()
+        # Auto-scroll the entry to end on every path change so long
+        # paths show their TRAILING segment (the actual folder name)
+        # instead of being clipped at the drive letter.  The user
+        # complaint "le chemin n'apparait pas dans la text box" was
+        # always a long-path truncation -- the value WAS bound, but
+        # the visible window was anchored at offset 0.
+        self.output_dir.trace_add("write", lambda *_: self._scroll_path_to_end())
         # Final apply_theme: re-reads everything (idempotent), in case
         # ctk applied default colors after super().__init__ above.
         self.apply_theme()
+        # Force the initial scroll AFTER the widget has been laid out
+        # so the default path (e.g. ~/Documents) shows its tail too.
+        self.after(0, self._scroll_path_to_end)
 
     # ------------------------------------------------------------------
     # Build
@@ -110,10 +123,13 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
         self.entry_row = ctk.CTkFrame(self, fg_color="transparent")
         self.entry_row.pack(fill="x", padx=12)
 
+        # NB: placeholder_text intentionally omitted -- the StringVar
+        # has a sensible default and CTk's placeholder overlays
+        # confused users who couldn't tell whether the field was
+        # empty or just visually clipped at the prefix.
         self.path_entry = ctk.CTkEntry(
             self.entry_row,
             textvariable=self.output_dir,
-            placeholder_text="Sélectionne ou saisis un chemin...",
             font=("Segoe UI", 11),
             fg_color=tm.get("bg_elevated"),
             border_color=tm.get("border"),
@@ -314,17 +330,28 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
             initialdir=self.output_dir.get() or str(Path.home()),
         )
         if path:
+            # ``output_dir.set`` fires the write-trace which scrolls
+            # the entry to its end (see ``_scroll_path_to_end``); we
+            # don't need to repeat the xview call here.
             self.output_dir.set(path)
-            # Scroll the entry so the trailing part of the path (the
-            # most informative segment, e.g. the actual folder name)
-            # is visible. Fixes the user complaint "on n'a pas le
-            # chemin qui s'affiche" -- before, only the start of long
-            # paths was visible and the chosen folder name was cut off.
-            try:
-                self.path_entry.icursor("end")
-                self.path_entry.xview_moveto(1.0)
-            except Exception:
-                pass
+
+    def _scroll_path_to_end(self) -> None:
+        """Anchor the entry view to the END of the current path.
+
+        Long destination paths used to display as
+        ``C:/Users/longname/...`` truncated at the visible width,
+        hiding the actual chosen folder name.  Scrolling to the end
+        flips the visible window so the trailing segment (the most
+        informative part) is what the user reads.
+
+        Safe to call at any time -- swallows the rare case where the
+        entry widget has been destroyed or hasn't been laid out yet.
+        """
+        try:
+            self.path_entry.icursor("end")
+            self.path_entry.xview_moveto(1.0)
+        except Exception:
+            pass
 
     # ------------------------------------------------------------------
     # Public API

@@ -921,8 +921,20 @@ class PDFEngine:
                     else:
                         point = fitz.Point(rect.width / 2, rect.height * 3 / 4)
 
+                    # PyMuPDF >= 1.18 takes ``fill_opacity`` (and
+                    # ``stroke_opacity``) on ``Page.insert_text``, NOT
+                    # a bare ``opacity=`` kwarg. Using the wrong name
+                    # raises ``TypeError: Page.insert_text() got an
+                    # unexpected keyword argument 'opacity'`` and
+                    # cancels the whole watermark run.
                     page.insert_text(
-                        point, text, fontsize=font_size, rotate=rotation, color=(0.5, 0.5, 0.5), opacity=opacity
+                        point,
+                        text,
+                        fontsize=font_size,
+                        rotate=rotation,
+                        color=(0.5, 0.5, 0.5),
+                        fill_opacity=opacity,
+                        stroke_opacity=opacity,
                     )
 
                 elif image_path and os.path.exists(image_path):

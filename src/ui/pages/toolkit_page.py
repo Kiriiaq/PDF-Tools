@@ -49,6 +49,25 @@ class _OpContext:
     options: dict[str, Any] = field(default_factory=dict)
 
 
+def _input_label(result: Any) -> str:
+    """Return a printable filename for a failure log line.
+
+    The toolkit's :class:`OperationResult` stores its source paths in
+    ``input_files`` (list[str]), while page-level result dataclasses
+    (highlighter / annotator / extractor) expose a flat ``input_path``.
+    To keep the failure log honest across both shapes, walk through
+    every plausible attribute and fall back to ``"?"`` only as a last
+    resort.
+    """
+    files = getattr(result, "input_files", None)
+    if files:
+        return Path(files[0]).name
+    single = getattr(result, "input_path", None)
+    if single:
+        return Path(single).name
+    return "?"
+
+
 # Operations that consume the entire batch as a single call (no per-file loop).
 _BATCH_OPS = frozenset(
     {
@@ -1181,7 +1200,12 @@ class ToolkitPage(BasePage):
         failures = [r for r in data if r and not getattr(r, "success", True)]
 
         for failure in failures:
-            input_name = Path(getattr(failure, "input_path", "?")).name
+            # OperationResult uses ``input_files`` (list), not
+            # ``input_path`` like the page-specific result dataclasses
+            # (HighlightResult / AnnotationResult / ...).  Fall back
+            # through every plausible attribute so the failure log
+            # surfaces a real filename instead of "?".
+            input_name = _input_label(failure)
             self.log_error(f"Échec sur {input_name}: {getattr(failure, 'error', 'erreur inconnue')}")
 
         if success_results:

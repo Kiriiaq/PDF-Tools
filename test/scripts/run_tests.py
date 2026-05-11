@@ -33,7 +33,7 @@ sys.path.insert(0, str(ROOT))
 
 from src.core.pdf_engine import CompressionLevel  # noqa: E402
 from src.modules.extractor import PDFExtractor  # noqa: E402
-from src.modules.highlighter import PDFHighlighter  # noqa: E402
+from src.modules.highlighter import HighlightWord, PDFHighlighter  # noqa: E402
 from src.modules.toolkit import PDFToolkit  # noqa: E402
 
 INPUTS = ROOT / "test" / "inputs"
@@ -114,6 +114,14 @@ def _t074_extract_json() -> Path:
     return out
 
 
+_HIGHLIGHT_KEYWORDS = ["test", "page", "validation", "qualite", "PDF"]
+
+
+def _make_highlight_words() -> list[HighlightWord]:
+    """Construit la liste de HighlightWord pour les tests highlight."""
+    return [HighlightWord(word=w, color="#FFFF00") for w in _HIGHLIGHT_KEYWORDS]
+
+
 def _t075_highlight() -> Path:
     """T-075 : surlignage non destructif (5 mots-cles)."""
     h = PDFHighlighter()
@@ -121,7 +129,7 @@ def _t075_highlight() -> Path:
     if not src.exists():
         raise FileNotFoundError(src)
     out = OUTPUTS / "T-075_highlight.pdf"
-    res = h.highlight_words(str(src), str(out), ["test", "page", "validation", "qualite", "PDF"])
+    res = h.highlight_words(str(src), str(out), _make_highlight_words())
     if not res.success:
         raise RuntimeError(f"highlight failed: {res.error}")
     return out
@@ -132,7 +140,7 @@ def _t090_reg_highlight() -> Path:
     h = PDFHighlighter()
     src = INPUTS / "input_nominal.pdf"
     out = OUTPUTS / "T-090_highlight.pdf"
-    res = h.highlight_words(str(src), str(out), ["test", "page", "validation", "qualite", "PDF"])
+    res = h.highlight_words(str(src), str(out), _make_highlight_words())
     if not res.success:
         raise RuntimeError(f"highlight (reg) failed: {res.error}")
     return out

@@ -1,0 +1,81 @@
+{
+  "results": [
+    {
+      "id": "T-070",
+      "real": "D:\\#Bureau\\PDF Tools\\test\\outputs_reels\\T-070_merge.pdf",
+      "reference": "D:\\#Bureau\\PDF Tools\\test\\outputs_reference\\ref_T-070_merge.pdf",
+      "status": "OK",
+      "diffs": [],
+      "real_size": 7433,
+      "ref_size": 7433
+    },
+    {
+      "id": "T-071",
+      "real": "D:\\#Bureau\\PDF Tools\\test\\outputs_reels\\T-071_compress.pdf",
+      "reference": "D:\\#Bureau\\PDF Tools\\test\\outputs_reference\\ref_T-071_compress.pdf",
+      "status": "OK",
+      "diffs": [],
+      "real_size": 3498,
+      "ref_size": 3498
+    },
+    {
+      "id": "T-072",
+      "real": "D:\\#Bureau\\PDF Tools\\test\\outputs_reels\\T-072_extract.xlsx",
+      "reference": "D:\\#Bureau\\PDF Tools\\test\\outputs_reference\\ref_T-072_extract.xlsx",
+      "status": "OK",
+      "diffs": []
+    },
+    {
+      "id": "T-073",
+      "real": "D:\\#Bureau\\PDF Tools\\test\\outputs_reels\\T-073_extract.csv",
+      "reference": "D:\\#Bureau\\PDF Tools\\test\\outputs_reference\\ref_T-073_extract.csv",
+      "status": "OK",
+      "diffs": []
+    },
+    {
+      "id": "T-074",
+      "real": "D:\\#Bureau\\PDF Tools\\test\\outputs_reels\\T-074_extract.json",
+      "reference": "D:\\#Bureau\\PDF Tools\\test\\outputs_reference\\ref_T-074_extract.json",
+      "status": "OK",
+      "diffs": []
+    },
+    {
+      "id": "T-075",
+      "real": "D:\\#Bureau\\PDF Tools\\test\\outputs_reels\\T-075_highlight.pdf",
+      "reference": "D:\\#Bureau\\PDF Tools\\test\\outputs_reference\\ref_T-075_highlight.pdf",
+      "status": "OK",
+      "diffs": [],
+      "real_size": 28618,
+      "ref_size": 28618
+    },
+    {
+      "id": "T-090",
+      "real": "D:\\#Bureau\\PDF Tools\\test\\outputs_reels\\T-090_highlight.pdf",
+      "reference": "D:\\#Bureau\\PDF Tools\\test\\outputs_reference\\ref_T-090_highlight.pdf",
+      "status": "OK",
+      "diffs": [],
+      "real_size": 28618,
+      "ref_size": 28618
+    },
+    {
+      "id": "T-091",
+      "real": "D:\\#Bureau\\PDF Tools\\test\\outputs_reels\\T-091_merge.pdf",
+      "reference": "D:\\#Bureau\\PDF Tools\\test\\outputs_reference\\ref_T-091_merge.pdf",
+      "status": "OK",
+      "diffs": [],
+      "real_size": 7433,
+      "ref_size": 7433
+    },
+    {
+      "id": "T-092",
+      "real": "D:\\#Bureau\\PDF Tools\\test\\outputs_reels\\T-092_compress.pdf",
+      "reference": "D:\\#Bureau\\PDF Tools\\test\\outputs_reference\\ref_T-092_compress.pdf",
+      "status": "OK",
+      "diffs": [],
+      "real_size": 3498,
+      "ref_size": 3498
+    }
+  ],
+  "tolerance": 0.05,
+  "overall_ok": true
+}

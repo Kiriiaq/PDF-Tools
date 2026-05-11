@@ -5,21 +5,21 @@
       "label": "Merge nominal (output reference)",
       "status": "OK",
       "output": "D:\\#Bureau\\PDF Tools\\test\\outputs_reels\\T-070_merge.pdf",
-      "elapsed_s": 0.005
+      "elapsed_s": 0.011
     },
     {
       "id": "T-071",
       "label": "Compression effective",
       "status": "OK",
       "output": "D:\\#Bureau\\PDF Tools\\test\\outputs_reels\\T-071_compress.pdf",
-      "elapsed_s": 0.007
+      "elapsed_s": 0.011
     },
     {
       "id": "T-072",
       "label": "Extraction annotations -> xlsx",
       "status": "OK",
       "output": "D:\\#Bureau\\PDF Tools\\test\\outputs_reels\\T-072_extract.xlsx",
-      "elapsed_s": 0.027
+      "elapsed_s": 0.024
     },
     {
       "id": "T-073",
@@ -33,42 +33,40 @@
       "label": "Extraction annotations -> json",
       "status": "OK",
       "output": "D:\\#Bureau\\PDF Tools\\test\\outputs_reels\\T-074_extract.json",
-      "elapsed_s": 0.0
+      "elapsed_s": 0.001
     },
     {
       "id": "T-075",
       "label": "Surlignage non destructif",
-      "status": "FAIL",
-      "error": "highlight failed: Erreur de surlignage : 'str' object has no attribute 'word'",
-      "traceback": "Traceback (most recent call last):\n  File \"D:\\#Bureau\\PDF Tools\\test\\scripts\\run_tests.py\", line 240, in run_one\n    out = fn()\n          ^^^^\n  File \"D:\\#Bureau\\PDF Tools\\test\\scripts\\run_tests.py\", line 126, in _t075_highlight\n    raise RuntimeError(f\"highlight failed: {res.error}\")\nRuntimeError: highlight failed: Erreur de surlignage : 'str' object has no attribute 'word'\n",
-      "elapsed_s": 0.001
+      "status": "OK",
+      "output": "D:\\#Bureau\\PDF Tools\\test\\outputs_reels\\T-075_highlight.pdf",
+      "elapsed_s": 0.173
     },
     {
       "id": "T-090",
       "label": "Non-reg highlight (vs ref)",
-      "status": "FAIL",
-      "error": "highlight (reg) failed: Erreur de surlignage : 'str' object has no attribute 'word'",
-      "traceback": "Traceback (most recent call last):\n  File \"D:\\#Bureau\\PDF Tools\\test\\scripts\\run_tests.py\", line 240, in run_one\n    out = fn()\n          ^^^^\n  File \"D:\\#Bureau\\PDF Tools\\test\\scripts\\run_tests.py\", line 137, in _t090_reg_highlight\n    raise RuntimeError(f\"highlight (reg) failed: {res.error}\")\nRuntimeError: highlight (reg) failed: Erreur de surlignage : 'str' object has no attribute 'word'\n",
-      "elapsed_s": 0.001
+      "status": "OK",
+      "output": "D:\\#Bureau\\PDF Tools\\test\\outputs_reels\\T-090_highlight.pdf",
+      "elapsed_s": 0.152
     },
     {
       "id": "T-091",
       "label": "Non-reg merge (vs ref)",
       "status": "OK",
       "output": "D:\\#Bureau\\PDF Tools\\test\\outputs_reels\\T-091_merge.pdf",
-      "elapsed_s": 0.003
+      "elapsed_s": 0.006
     },
     {
       "id": "T-092",
       "label": "Non-reg compress (vs ref)",
       "status": "OK",
       "output": "D:\\#Bureau\\PDF Tools\\test\\outputs_reels\\T-092_compress.pdf",
-      "elapsed_s": 0.005
+      "elapsed_s": 0.008
     }
   ],
   "summary": {
-    "ok": 7,
-    "ko": 2,
+    "ok": 9,
+    "ko": 0,
     "skip": 0
   }
 }
