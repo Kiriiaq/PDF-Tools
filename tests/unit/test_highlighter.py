@@ -1,13 +1,13 @@
 """
 Unit tests for src.modules.highlighter -- public API coverage.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
 
 import fitz
 import pytest
-
 from src.modules.highlighter import (
     COLOR_PALETTES,
     HighlightWord,
@@ -51,7 +51,8 @@ class TestHighlightWithPatterns:
     def test_literal_word(self, hl: PDFHighlighter, qa_inputs: Path, tmp_out: Path):
         out = tmp_out / "patterns.pdf"
         result = hl.highlight_with_patterns(
-            str(qa_inputs / "input_nominal.pdf"), str(out),
+            str(qa_inputs / "input_nominal.pdf"),
+            str(out),
             patterns={"page": "yellow"},
             use_regex=False,
         )
@@ -61,7 +62,8 @@ class TestHighlightWithPatterns:
     def test_regex_pattern(self, hl: PDFHighlighter, qa_inputs: Path, tmp_out: Path):
         out = tmp_out / "regex.pdf"
         result = hl.highlight_with_patterns(
-            str(qa_inputs / "input_nominal.pdf"), str(out),
+            str(qa_inputs / "input_nominal.pdf"),
+            str(out),
             patterns={r"Page\s+\d+": "red"},
             use_regex=True,
         )
@@ -72,7 +74,8 @@ class TestHighlightWithPatterns:
     def test_multi_patterns(self, hl: PDFHighlighter, qa_inputs: Path, tmp_out: Path):
         out = tmp_out / "multi.pdf"
         result = hl.highlight_with_patterns(
-            str(qa_inputs / "input_nominal.pdf"), str(out),
+            str(qa_inputs / "input_nominal.pdf"),
+            str(out),
             patterns={"page": "yellow", "Test": "green"},
             use_regex=False,
         )
@@ -84,7 +87,8 @@ class TestHighlightWithPatterns:
     def test_pattern_not_found(self, hl: PDFHighlighter, qa_inputs: Path, tmp_out: Path):
         out = tmp_out / "nomatch.pdf"
         result = hl.highlight_with_patterns(
-            str(qa_inputs / "input_nominal.pdf"), str(out),
+            str(qa_inputs / "input_nominal.pdf"),
+            str(out),
             patterns={"definitely_not_in_the_doc_xyz123": "blue"},
             use_regex=False,
         )
@@ -99,22 +103,24 @@ class TestHighlightModes:
         out = tmp_out / "sub.pdf"
         # "Test" matches inside "Testing" (substring)
         result = hl.highlight_words(
-            str(qa_inputs / "input_nominal.pdf"), str(out),
+            str(qa_inputs / "input_nominal.pdf"),
+            str(out),
             [HighlightWord(word="Test", whole_word=False, case_sensitive=False)],
         )
         assert result.success
         assert result.total_highlights >= 1
 
-    def test_whole_word_does_not_match_substring(self, hl: PDFHighlighter,
-                                                    qa_inputs: Path, tmp_out: Path):
+    def test_whole_word_does_not_match_substring(self, hl: PDFHighlighter, qa_inputs: Path, tmp_out: Path):
         """``whole_word=True`` must skip "Testing" but match "Test."."""
         out = tmp_out / "ww.pdf"
         full = hl.highlight_words(
-            str(qa_inputs / "input_nominal.pdf"), str(out),
+            str(qa_inputs / "input_nominal.pdf"),
+            str(out),
             [HighlightWord(word="Test", whole_word=True, case_sensitive=True)],
         )
         sub = hl.highlight_words(
-            str(qa_inputs / "input_nominal.pdf"), str(tmp_out / "ww_sub.pdf"),
+            str(qa_inputs / "input_nominal.pdf"),
+            str(tmp_out / "ww_sub.pdf"),
             [HighlightWord(word="Test", whole_word=False, case_sensitive=True)],
         )
         # Whole-word count must be <= substring count for the same query.
@@ -126,7 +132,8 @@ class TestHighlightFromList:
     def test_simple_list(self, hl: PDFHighlighter, qa_inputs: Path, tmp_out: Path):
         out = tmp_out / "from_list.pdf"
         result = hl.highlight_from_list(
-            str(qa_inputs / "input_nominal.pdf"), str(out),
+            str(qa_inputs / "input_nominal.pdf"),
+            str(out),
             words_colors=[("page", "yellow"), ("Test", "green")],
         )
         assert result.success
@@ -159,12 +166,12 @@ class TestSummaryAndRemove:
         assert summary["pages_with_highlights"] == 0
         assert summary["colors_used"] == {}
 
-    def test_get_highlight_summary_with_existing(self, hl: PDFHighlighter,
-                                                    qa_inputs: Path, tmp_out: Path):
+    def test_get_highlight_summary_with_existing(self, hl: PDFHighlighter, qa_inputs: Path, tmp_out: Path):
         # First add highlights, then summarize the produced file.
         hl_pdf = tmp_out / "hl.pdf"
         hl.highlight_words(
-            str(qa_inputs / "input_nominal.pdf"), str(hl_pdf),
+            str(qa_inputs / "input_nominal.pdf"),
+            str(hl_pdf),
             [HighlightWord(word="Page", color="yellow")],
         )
         summary = hl.get_highlight_summary(str(hl_pdf))
@@ -177,7 +184,8 @@ class TestSummaryAndRemove:
         clean = tmp_out / "no_hl.pdf"
 
         hl.highlight_words(
-            str(qa_inputs / "input_nominal.pdf"), str(hl_pdf),
+            str(qa_inputs / "input_nominal.pdf"),
+            str(hl_pdf),
             [HighlightWord(word="Page")],
         )
         ok = hl.remove_highlights(str(hl_pdf), str(clean))
@@ -195,7 +203,8 @@ class TestHighlightErrors:
     def test_empty_word_list(self, hl: PDFHighlighter, qa_inputs: Path, tmp_out: Path):
         out = tmp_out / "empty.pdf"
         result = hl.highlight_words(
-            str(qa_inputs / "input_nominal.pdf"), str(out),
+            str(qa_inputs / "input_nominal.pdf"),
+            str(out),
             words=[],
         )
         assert result.success is False

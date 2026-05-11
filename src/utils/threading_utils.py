@@ -3,13 +3,17 @@ Threading utilities for PDF Tools Pro.
 Unified worker pattern for background processing.
 """
 
+import logging
 import threading
 import time
+import traceback
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 
 class TaskStatus(Enum):
@@ -81,10 +85,29 @@ class WorkerThread(threading.Thread):
                 self._on_complete(self._result)
 
         except Exception as e:
+            # Audit D-8 : journaliser la stack complete -- avant cette
+            # correction, str(e) seul perdait toute la traceback et
+            # rendait le diagnostic des crashs metier impossible.
             elapsed = time.time() - start_time
             error_msg = str(e)
+            tb = traceback.format_exc()
+            logger.exception(
+                "WorkerThread target %r raised: %s",
+                getattr(self._target, "__name__", self._target),
+                error_msg,
+            )
 
-            self._result = TaskResult(status=TaskStatus.FAILED, error=error_msg, elapsed_time=elapsed)
+            self._result = TaskResult(
+                status=TaskStatus.FAILED,
+                error=error_msg,
+                elapsed_time=elapsed,
+            )
+            # On expose la traceback en attribut pour les callers qui
+            # veulent l'afficher dans les logs UI (option, non-breaking).
+            try:
+                self._result.traceback = tb  # type: ignore[attr-defined]
+            except Exception:
+                pass
 
             if self._on_error:
                 self._on_error(error_msg)

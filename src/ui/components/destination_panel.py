@@ -150,6 +150,8 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
         self.actions_row = ctk.CTkFrame(self, fg_color="transparent")
         self.actions_row.pack(fill="x", padx=12, pady=(0, 8))
 
+        # Run button — audit T-034 : couleur de texte disabled distincte
+        # + bordure renforcee pour rester reperable a l'etat desactive.
         self.run_btn = ctk.CTkButton(
             self.actions_row,
             text="Exécuter",
@@ -157,12 +159,18 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
             fg_color=tm.get("accent"),
             hover_color=tm.get("accent_hover"),
             text_color="#FFFFFF",
+            text_color_disabled=tm.get("text_disabled", tm.get("text_secondary")),
+            border_width=2,
+            border_color=tm.get("accent"),
             font=("Segoe UI", 13, "bold"),
             state="disabled",
             command=self._invoke_run,
         )
         self.run_btn.pack(side="left", fill="x", expand=True, padx=(0, 6))
 
+        # Cancel button — audit T-035 : bordure 2px (vs 1px) en accent
+        # secondaire + couleur disabled distincte, sinon fusionne avec le
+        # panel en etat desactive (par defaut au demarrage).
         self.cancel_btn = ctk.CTkButton(
             self.actions_row,
             text="Annuler",
@@ -170,29 +178,39 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
             fg_color=tm.get("accent_secondary"),
             hover_color=tm.get("accent_secondary_hover"),
             text_color="#FFFFFF",
-            border_width=1,
-            border_color=tm.get("border"),
-            font=("Segoe UI", 12),
+            text_color_disabled=tm.get("text_disabled", tm.get("text_secondary")),
+            border_width=2,
+            border_color=tm.get("accent_secondary"),
+            font=("Segoe UI", 12, "bold"),
             state="disabled",
             command=self._invoke_cancel,
         )
         self.cancel_btn.pack(side="right", fill="x", expand=True)
 
-        # --- Progress -----------------------------------------------------
+        # --- Progress (audit T-036) --------------------------------------
+        # Hauteur portee de 8 a 14 px pour etre reperable au coup d'oeil.
+        # La track utilise bg_elevated (et NON border) pour un delta de
+        # luminance plus marque vs le fond du panel (bg_secondary). Une
+        # bordure 1px en `border` definit clairement le contour de la barre,
+        # meme a 0% de remplissage.
         self.progress_bar = ctk.CTkProgressBar(
             self,
-            height=8,
-            fg_color=tm.get("border"),
+            height=14,
+            fg_color=tm.get("bg_elevated"),
             progress_color=tm.get("accent"),
+            border_width=1,
+            border_color=tm.get("border"),
         )
         self.progress_bar.set(0)
-        self.progress_bar.pack(fill="x", padx=12, pady=(4, 4))
+        self.progress_bar.pack(fill="x", padx=12, pady=(6, 4))
 
+        # Le libelle inclut explicitement "0%" pour donner un point
+        # d'ancrage textuel quand la barre seule reste subtile.
         self.progress_label = ctk.CTkLabel(
             self,
-            text="Prêt",
-            font=("Segoe UI", 10),
-            text_color=tm.get("text_secondary"),
+            text="Prêt — 0%",
+            font=("Segoe UI", 11, "bold"),
+            text_color=tm.get("text_primary"),
             anchor="w",
         )
         self.progress_label.pack(fill="x", padx=12, pady=(0, 10))
@@ -263,20 +281,26 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
                 fg_color=tm.get("accent"),
                 hover_color=tm.get("accent_hover"),
                 text_color="#FFFFFF",
+                # Audit T-034 : couleur disabled distincte
+                text_color_disabled=tm.get("text_disabled", tm.get("text_secondary")),
+                border_color=tm.get("accent"),
             )
         if hasattr(self, "cancel_btn"):
             self.cancel_btn.configure(
                 fg_color=tm.get("accent_secondary"),
                 hover_color=tm.get("accent_secondary_hover"),
                 text_color="#FFFFFF",
-                border_color=tm.get("border"),
+                # Audit T-035 : couleur disabled distincte + bordure accent
+                text_color_disabled=tm.get("text_disabled", tm.get("text_secondary")),
+                border_color=tm.get("accent_secondary"),
             )
 
-        # Progress bar
+        # Progress bar (audit T-036 : track plus contrastee vs panel bg)
         if hasattr(self, "progress_bar"):
             self.progress_bar.configure(
-                fg_color=tm.get("border"),
+                fg_color=tm.get("bg_elevated"),
                 progress_color=tm.get("accent"),
+                border_color=tm.get("border"),
             )
 
     # ------------------------------------------------------------------
@@ -291,6 +315,16 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
         )
         if path:
             self.output_dir.set(path)
+            # Scroll the entry so the trailing part of the path (the
+            # most informative segment, e.g. the actual folder name)
+            # is visible. Fixes the user complaint "on n'a pas le
+            # chemin qui s'affiche" -- before, only the start of long
+            # paths was visible and the chosen folder name was cut off.
+            try:
+                self.path_entry.icursor("end")
+                self.path_entry.xview_moveto(1.0)
+            except Exception:
+                pass
 
     # ------------------------------------------------------------------
     # Public API
@@ -315,14 +349,26 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
         self.cancel_btn.configure(state="normal" if enabled else "disabled")
 
     def set_progress(self, percent: float, message: str = "") -> None:
-        """Update the progress bar (0..100) and the status label."""
-        self.progress_bar.set(max(0.0, min(1.0, percent / 100.0)))
+        """Update the progress bar (0..100) and the status label.
+
+        Audit T-036 : le pourcentage est systematiquement injecte dans
+        le libelle quand un message est fourni (et meme sans message)
+        pour que la barre reste lisible meme quand elle est subtile.
+        """
+        clamped = max(0.0, min(100.0, percent))
+        self.progress_bar.set(clamped / 100.0)
+        # Affiche "<message> - X%" ou juste "X%" si pas de message.
         if message:
-            self.progress_label.configure(text=message)
+            display = f"{message} — {int(clamped)}%"
+        else:
+            display = f"{int(clamped)}%"
+        self.progress_label.configure(text=display)
 
     def reset_progress(self, label: str = "Prêt") -> None:
+        """Audit T-036 : libelle initial integre toujours "0%" pour
+        rendre la barre lisible meme a l'etat zero."""
         self.progress_bar.set(0)
-        self.progress_label.configure(text=label)
+        self.progress_label.configure(text=f"{label} — 0%")
 
     def get_output_dir(self) -> str | None:
         """Return the user-chosen dir or ``None`` for "save in origin"."""

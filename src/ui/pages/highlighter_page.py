@@ -14,6 +14,7 @@ from ...modules.highlighter import (
     HighlightWord,
     PDFHighlighter,
 )
+from ...utils.threading_utils import TaskResult, TaskStatus
 from ..components.options_panel import OptionDefinition
 from ..components.workflow import WorkflowStep
 from .base_page import BasePage
@@ -25,7 +26,26 @@ COLOR_PALETTE: dict[str, str] = {display: COLOR_PALETTES[key] for display, key i
 
 
 class WordHighlightRow(ctk.CTkFrame):
-    """Row for word/color pair entry."""
+    """Row for word/color pair entry.
+
+    v1.0.x word-capture fix
+    =======================
+    The previous version relied solely on the ``StringVar`` to surface
+    the typed word back to the parent page. On some Tk builds the var
+    isn't refreshed synchronously on key events (the value is only
+    pushed when focus leaves the entry), which produced the
+    "il faut rentrer un deuxième mot" symptom: clicking *Surligner*
+    while focus was still in the entry returned an empty string and
+    the page falsely concluded that no word was defined.
+
+    The fix is twofold:
+
+      1. Read the live content via ``self.word_entry.get()`` (which
+         goes through Tk's ``-textvariable`` proxy) AND fall back to
+         the underlying ``StringVar``; whichever is non-empty wins.
+      2. Force ``update_idletasks()`` on the parent before reading so
+         any pending ``<KeyRelease>`` events are flushed.
+    """
 
     def __init__(self, master, on_delete=None, **kwargs):
         """Initialize row."""
@@ -42,7 +62,7 @@ class WordHighlightRow(ctk.CTkFrame):
             self,
             textvariable=self.word_var,
             placeholder_text="ex: resultat, conclusion, p<0.05",
-            width=200,
+            width=220,
             height=36,
             font=("Segoe UI", 11),
         )
@@ -93,8 +113,30 @@ class WordHighlightRow(ctk.CTkFrame):
             self.on_delete(self)
 
     def get_data(self) -> tuple[str, str]:
-        """Get word and color."""
-        word = self.word_var.get().strip()
+        """Return ``(word, color)`` for this row.
+
+        Reads BOTH ``self.word_entry.get()`` and ``self.word_var.get()``
+        and picks whichever is non-empty. See class docstring for the
+        rationale (mismatched updates on certain Tk builds).
+        """
+        # Flush any pending key events so the entry's internal state
+        # matches what the user typed.
+        try:
+            self.update_idletasks()
+        except Exception:
+            pass
+
+        live = ""
+        try:
+            live = self.word_entry.get()
+        except Exception:
+            live = ""
+        var_value = self.word_var.get() or ""
+
+        # Prefer the entry's live content; fall back to the StringVar
+        # if the entry returned empty.
+        word = live.strip() or var_value.strip()
+
         color = COLOR_PALETTE.get(self.color_var.get(), "#FFFF00")
         return word, color
 
@@ -117,7 +159,7 @@ class HighlighterPage(BasePage):
         """Bind the shared destination panel each time the page is shown."""
         super().on_show()
         self.publish_actions(
-            run_label="Surligner les PDFs",
+            run_label="Exécuter",
             on_run=self._run_highlighting,
             run_enabled=bool(self.files),
         )
@@ -125,16 +167,15 @@ class HighlighterPage(BasePage):
     def _create_widgets(self):
         """Create highlighter page widgets."""
         # Left panel: Files + Words
-        # Files panel
         self.file_panel = self.create_file_list_panel(self.left_panel)
         self.file_panel.pack(fill="both", expand=True, pady=(0, 15))
 
         # Words panel
         self._create_words_panel()
 
-        # Right panel: Options + Actions
+        # Right panel: Options only (the run/cancel/progress widgets
+        # live on the shared DestinationPanel since v1.0.x).
         self._create_options()
-        self._create_actions()
 
     def _create_words_panel(self):
         """Create words configuration panel."""
@@ -152,7 +193,7 @@ class HighlighterPage(BasePage):
         header.pack(fill="x", padx=12, pady=8)
 
         ctk.CTkLabel(
-            header, text="Mots a surligner", font=("Segoe UI", 14, "bold"), text_color=self.colors.text_primary
+            header, text="Mots à surligner", font=("Segoe UI", 14, "bold"), text_color=self.colors.text_primary
         ).pack(side="left")
 
         # Add word button
@@ -170,7 +211,7 @@ class HighlighterPage(BasePage):
         add_btn.pack(side="right")
 
         # Words container
-        self.words_container = ctk.CTkScrollableFrame(words_frame, fg_color="transparent", height=150)
+        self.words_container = ctk.CTkScrollableFrame(words_frame, fg_color="transparent", height=180)
         self.words_container.pack(fill="x", padx=12, pady=(0, 12))
 
         # Add initial row
@@ -190,7 +231,6 @@ class HighlighterPage(BasePage):
 
     def _create_options(self):
         """Create options panel."""
-        # Scrollable: see annotator_page rationale.
         options_frame = ctk.CTkScrollableFrame(
             self.right_panel,
             fg_color=self.colors.bg_medium,
@@ -198,7 +238,7 @@ class HighlighterPage(BasePage):
             border_width=1,
             border_color=self.colors.border,
         )
-        options_frame.pack(fill="x", pady=(0, 15))
+        options_frame.pack(fill="both", expand=True)
 
         # Header
         header = ctk.CTkFrame(options_frame, fg_color="transparent")
@@ -216,7 +256,7 @@ class HighlighterPage(BasePage):
         self.case_sensitive = ctk.BooleanVar(value=False)
         ctk.CTkCheckBox(
             content,
-            text="Sensible a la casse",
+            text="Sensible à la casse",
             variable=self.case_sensitive,
             fg_color=self.colors.primary,
             font=("Segoe UI", 12),
@@ -251,112 +291,29 @@ class HighlighterPage(BasePage):
 
         ctk.CTkLabel(
             content,
-            text="Suffixe ajoute au nom : document.pdf -> document_highlighted.pdf",
+            text="document.pdf → document_highlighted.pdf",
             font=("Segoe UI", 10),
             text_color=self.colors.text_muted,
-        ).pack(anchor="w", pady=(0, 12))
-
-        # Output directory
-        ctk.CTkLabel(
-            content, text="Dossier de sortie", font=("Segoe UI", 12), text_color=self.colors.text_primary
-        ).pack(anchor="w", pady=(0, 4))
-
-        out_frame = ctk.CTkFrame(content, fg_color="transparent")
-        out_frame.pack(fill="x")
-
-        self.output_dir = ctk.StringVar(value="")
-        self.output_entry = ctk.CTkEntry(
-            out_frame,
-            textvariable=self.output_dir,
-            fg_color=self.colors.bg_light,
-            border_color=self.colors.border,
-            text_color=self.colors.text_primary,
-            font=("Segoe UI", 11),
-            placeholder_text="Meme dossier que l'original",
-        )
-        self.output_entry.pack(side="left", fill="x", expand=True, padx=(0, 8))
-
-        browse_btn = ctk.CTkButton(
-            out_frame,
-            text="...",
-            width=40,
-            fg_color=self.colors.surface,
-            hover_color=self.colors.surface_hover,
-            command=self._browse_output,
-        )
-        browse_btn.pack(side="right")
-
-    def _create_actions(self):
-        """Create action buttons."""
-        action_frame = ctk.CTkFrame(self.right_panel, fg_color="transparent")
-        action_frame.pack(fill="x")
-
-        # Run button
-        self.run_btn = ctk.CTkButton(
-            action_frame,
-            text="Surligner les PDFs",
-            height=48,
-            fg_color=self.colors.primary,
-            hover_color=self.colors.primary_hover,
-            text_color=self.colors.text_on_accent,
-            font=("Segoe UI", 14, "bold"),
-            state="disabled",
-            command=self._run_highlighting,
-        )
-        self.run_btn.pack(fill="x", pady=(0, 8))
-
-        # Cancel button
-        self.cancel_btn = ctk.CTkButton(
-            action_frame,
-            text="Annuler",
-            height=40,
-            fg_color=self.colors.surface,
-            hover_color=self.colors.error,
-            border_width=1,
-            border_color=self.colors.border,
-            font=("Segoe UI", 12),
-            state="disabled",
-            command=self.cancel_processing,
-        )
-        self.cancel_btn.pack(fill="x")
-
-        # Progress
-        self.progress_frame = ctk.CTkFrame(self.right_panel, fg_color="transparent")
-        self.progress_frame.pack(fill="x", pady=(15, 0))
-
-        self.progress_bar = ctk.CTkProgressBar(
-            self.progress_frame, fg_color=self.colors.bg_light, progress_color=self.colors.primary, height=8
-        )
-        self.progress_bar.pack(fill="x")
-        self.progress_bar.set(0)
-
-        self.progress_label = ctk.CTkLabel(
-            self.progress_frame, text="", font=("Segoe UI", 11), text_color=self.colors.text_muted
-        )
-        self.progress_label.pack(pady=(4, 0))
-
-    def _browse_output(self):
-        """Browse for output directory."""
-        from tkinter import filedialog
-
-        path = filedialog.askdirectory(title="Dossier de sortie")
-        if path:
-            self.output_dir.set(path)
+        ).pack(anchor="w")
 
     def _on_files_changed(self, files: list[str]):
         """Handle files changed."""
         self.files = files
-
-        if files:
-            self.run_btn.configure(state="normal")
-        else:
-            self.run_btn.configure(state="disabled")
-
-        self.log_info(f"{len(files)} fichier(s) selectionne(s)")
+        self.set_run_enabled(bool(files))
+        self.log_info(f"{len(files)} fichier(s) sélectionné(s)")
 
     def _get_words_and_colors(self) -> list[tuple[str, str]]:
         """Get words and colors from UI."""
-        words_colors = []
+        # Flush all pending key events so every row's entry reflects
+        # the user's latest input.  Calling on the page rather than
+        # each row catches text in BOTH the entry's internal Tk state
+        # and the StringVar.
+        try:
+            self.update_idletasks()
+        except Exception:
+            pass
+
+        words_colors: list[tuple[str, str]] = []
         for row in self.word_rows:
             word, color = row.get_data()
             if word:
@@ -364,8 +321,15 @@ class HighlighterPage(BasePage):
         return words_colors
 
     def _run_highlighting(self):
-        """Run highlighting operation."""
+        """Run highlighting operation.
+
+        v1.0.x: every Tk variable is snapshotted HERE on the UI thread
+        before ``start_processing`` spawns the worker -- accessing
+        them from the worker is what previously raised
+        "main thread is not in main loop".
+        """
         if not self.files:
+            self.log_warning("Aucun fichier sélectionné")
             return
 
         words_colors = self._get_words_and_colors()
@@ -373,33 +337,45 @@ class HighlighterPage(BasePage):
             self.log_warning("Aucun mot à surligner défini")
             return
 
-        # Snapshot the destination dir on the UI thread (the worker
-        # cannot read Tk vars). ``None`` means "save next to source"
-        # (the destination_panel's "save in origin folder" switch).
-        dest_dir = (
-            self.destination_panel.get_output_dir()
-            if self.destination_panel is not None
-            else (self.output_dir.get().strip() or None)
-        )
+        # ------ Tk var snapshots (must happen on the UI thread) ----------
+        case_sensitive = bool(self.case_sensitive.get())
+        whole_word = bool(self.whole_word.get())
+        suffix = self.output_suffix.get() or "_highlighted"
+        dest_dir = self.destination_panel.get_output_dir() if self.destination_panel is not None else None
+        files_snapshot = list(self.files)
 
-        self.run_btn.configure(state="disabled")
-        self.cancel_btn.configure(state="normal")
-        self.progress_bar.set(0)
+        # Build HighlightWord objects here too, so the worker receives
+        # plain dataclasses and never has to touch a Tk widget.
+        highlight_words: list[HighlightWord] = [
+            HighlightWord(
+                word=w,
+                color=c,
+                case_sensitive=case_sensitive,
+                whole_word=whole_word,
+            )
+            for w, c in words_colors
+        ]
 
         self.start_processing(
             self._execute_highlighting,
-            words_colors=words_colors,
+            highlight_words=highlight_words,
+            files=files_snapshot,
+            suffix=suffix,
             output_dir=dest_dir,
         )
 
     def _execute_highlighting(
         self,
-        words_colors: list[tuple[str, str]],
-        output_dir: str | None = None,
+        highlight_words: list[HighlightWord],
+        files: list[str],
+        suffix: str,
+        output_dir: str | None,
         progress_callback=None,
         is_cancelled=None,
     ):
         """Execute highlighting in background.
+
+        All inputs are plain Python values -- no Tk vars touched here.
 
         Args:
             output_dir: snapshot of the user-chosen output dir, or
@@ -407,36 +383,16 @@ class HighlighterPage(BasePage):
                 (``Path(input).parent``).
         """
         results = []
-        total = len(self.files)
-        suffix = self.output_suffix.get() or "_highlighted"
+        total = len(files)
 
-        case_sensitive = self.case_sensitive.get()
-        whole_word = self.whole_word.get()
-
-        # Convert UI tuples to HighlightWord instances. The backend performs
-        # TRUE word-boundary matching when whole_word=True (via PyMuPDF's
-        # get_text("words") layout + punctuation stripping) — no string
-        # approximation at the UI layer.
-        highlight_words: list[HighlightWord] = [
-            HighlightWord(
-                word=word,
-                color=color,
-                case_sensitive=case_sensitive,
-                whole_word=whole_word,
-            )
-            for word, color in words_colors
-            if word
-        ]
-
-        if not highlight_words:
+        if total == 0 or not highlight_words:
             return results
 
-        for i, file_path in enumerate(self.files):
+        for i, file_path in enumerate(files):
             if is_cancelled and is_cancelled():
                 break
 
             base_name = Path(file_path).stem
-
             if progress_callback:
                 progress_callback((i + 1) / total * 100, f"Traitement de {base_name}")
 
@@ -447,7 +403,7 @@ class HighlighterPage(BasePage):
                 parent_dir = Path(file_path).parent
                 output_path = os.path.join(parent_dir, f"{base_name}{suffix}.pdf")
 
-            # Process file (backend signature: highlight_words(input, output, words, progress_cb, is_cancelled))
+            # Process file
             result = self.highlighter.highlight_words(
                 file_path,
                 output_path,
@@ -458,34 +414,53 @@ class HighlighterPage(BasePage):
 
         return results
 
-    def _update_progress(self, progress: float, message: str):
-        """Update progress in UI."""
-        self.progress_bar.set(progress / 100)
-        self.progress_label.configure(text=message)
+    def _handle_complete(self, result: TaskResult):
+        """Handle highlighting complete.
 
-    def _handle_complete(self, result):
-        """Handle highlighting complete."""
-        self.run_btn.configure(state="normal")
-        self.cancel_btn.configure(state="disabled")
-        self.progress_bar.set(1)
+        v1.0.x fix: distinguish between "task succeeded but nothing
+        was processed" and "task succeeded with results". The previous
+        version fired the SUCCESS log unconditionally in the ``else``
+        branch which produced "Surlignage terminé" right after an
+        actual error.
+        """
+        if result.status != TaskStatus.COMPLETED:
+            # _on_error already logged the exception; just keep the
+            # destination_panel label sensible.
+            if self.destination_panel is not None:
+                self.destination_panel.set_progress(0, "Échec")
+            return
 
-        data = getattr(result, "result", None)
-        if data:
-            success_count = sum(1 for r in data if r and r.success)
-            # HighlightResult exposes the counter as `total_highlights`, not `highlight_count`
-            total_highlights = sum(getattr(r, "total_highlights", 0) for r in data if r and r.success)
-            self.progress_label.configure(
-                text=f"Termine - {total_highlights} occurrence(s) surlignee(s) dans {success_count} fichier(s)"
+        data = getattr(result, "result", None) or []
+        if not data:
+            # No PDFs were actually processed (e.g. the words list was
+            # empty after dedup, or every file was cancelled).
+            if self.destination_panel is not None:
+                self.destination_panel.set_progress(0, "Aucun fichier traité")
+            self.log_warning("Aucun fichier n'a été traité")
+            return
+
+        success_results = [r for r in data if r and r.success]
+        failures = [r for r in data if r and not r.success]
+        total_highlights = sum(getattr(r, "total_highlights", 0) for r in success_results)
+
+        # Failure logs first, before the summary, so the user reads
+        # them in chronological order.
+        for failure in failures:
+            self.log_error(f"Échec sur {Path(failure.input_path).name}: {failure.error or 'erreur inconnue'}")
+
+        if success_results:
+            if self.destination_panel is not None:
+                self.destination_panel.set_progress(
+                    100,
+                    f"Terminé — {total_highlights} occurrence(s) dans {len(success_results)} fichier(s)",
+                )
+            self.log_success(
+                f"Surlignage terminé : {total_highlights} occurrence(s) dans {len(success_results)} fichier(s)"
             )
-            self.log_success(f"Surlignage termine: {total_highlights} occurrences")
-
-            # Report failures, if any
-            failures = [r for r in data if r and not r.success]
-            for failure in failures:
-                self.log_error(f"Echec sur {Path(failure.input_path).name}: {failure.error or 'erreur inconnue'}")
         else:
-            self.progress_label.configure(text="Termine")
-            self.log_success("Surlignage termine")
+            if self.destination_panel is not None:
+                self.destination_panel.set_progress(0, f"Échec sur {len(failures)} fichier(s)")
+            self.log_error(f"Surlignage échoué pour les {len(failures)} fichier(s)")
 
     def _get_workflow_steps(self) -> list[WorkflowStep]:
         """Get workflow steps."""

@@ -3,6 +3,7 @@ File list panel component for PDF Tools Pro.
 Manages file selection and display.
 """
 
+import logging
 import os
 from collections.abc import Callable
 from pathlib import Path
@@ -11,6 +12,8 @@ import customtkinter as ctk
 
 from ...utils.file_utils import FileUtils
 from ..theme import Theme, Themeable, _walk_and_recolor
+
+logger = logging.getLogger(__name__)
 
 
 class FileListPanel(Themeable, ctk.CTkFrame):
@@ -32,12 +35,17 @@ class FileListPanel(Themeable, ctk.CTkFrame):
         self._create_widgets()
 
     def apply_theme(self) -> None:
-        """Re-color via the recursive walker (BasePage-style)."""
+        """Re-color via the recursive walker (BasePage-style).
+
+        Audit D-7 : on log en debug toute exception du walker au lieu
+        de l'ignorer silencieusement. Le walker est no-op en v1.0.x
+        (dark only) mais l'eventuelle exception reste tracable.
+        """
         self.colors = self.theme.colors  # legacy bridge sync
         try:
             _walk_and_recolor(self)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("apply_theme walker skipped: %s", exc)
 
     def _create_widgets(self):
         """Create file list widgets."""
@@ -162,10 +170,68 @@ class FileListPanel(Themeable, ctk.CTkFrame):
         self._setup_drag_drop()
 
     def _setup_drag_drop(self):
-        """Setup drag and drop functionality."""
-        # Note: Full drag-drop requires tkinterdnd2 which may not be available
-        # This is a placeholder for the visual feedback
-        pass
+        """Setup drag and drop functionality (real, via tkinterdnd2).
+
+        Strategy
+        ========
+        ``tkinterdnd2`` exposes ``drop_target_register`` /
+        ``dnd_bind`` on any widget once the ``tkdnd`` Tcl package has
+        been loaded into the interpreter (done by :class:`MainWindow`
+        on startup).  We attach a drop handler to:
+
+            * the outer panel (``self``)
+            * the inner scrollable frame (``self.file_list``)
+            * the empty-state label (``self.empty_label``)
+
+        so the user can drop on any visible area, not just the precise
+        listbox.  Filenames returned by tkdnd come as a space-separated
+        Tcl-list string with brace-quoted paths when they contain
+        spaces; we parse it via the Tcl interpreter itself for
+        correctness.
+        """
+        # tkinterdnd2 is optional; fail silently if it isn't installed.
+        try:
+            from tkinterdnd2 import DND_FILES  # type: ignore
+        except Exception:
+            return
+
+        def _parse_files(payload: str) -> list[str]:
+            """Convert tkdnd's space-separated Tcl-list into a Python list."""
+            # ``splitlist`` is the canonical way to parse a Tcl list and
+            # correctly handles paths with spaces, accents, etc.
+            try:
+                items = self.tk.splitlist(payload)
+                return [str(item) for item in items]
+            except Exception:
+                # Fallback: very naive split (last-resort -- shouldn't
+                # hit this branch with a healthy tkdnd).
+                return [p for p in payload.split(" ") if p]
+
+        def _on_drop(event):
+            files = _parse_files(event.data or "")
+            # Filter for PDFs (file_list panel is the PDF picker) when
+            # the panel is configured strictly for PDFs.  We keep ALL
+            # files when the panel was created with accept_folders=True
+            # since the user may drop a directory.
+            pdfs: list[str] = []
+            for raw in files:
+                p = Path(raw)
+                if p.is_dir():
+                    pdfs.extend(FileUtils.get_pdf_files(str(p)))
+                elif p.suffix.lower() == ".pdf":
+                    pdfs.append(str(p))
+            if pdfs:
+                self.add_files(pdfs)
+
+        # Register every relevant widget as a drop target.  Wrapping
+        # each call in its own try/except so a single widget failure
+        # never blocks the others.
+        for target in (self, self.file_list, self.empty_label):
+            try:
+                target.drop_target_register(DND_FILES)  # type: ignore[attr-defined]
+                target.dnd_bind("<<Drop>>", _on_drop)  # type: ignore[attr-defined]
+            except Exception:
+                continue
 
     def _add_files(self):
         """Add files via dialog."""
@@ -205,6 +271,8 @@ class FileListPanel(Themeable, ctk.CTkFrame):
                 self._add_file_item(file_path)
 
         self._update_count()
+        # Audit D-6 : resync du label "Tout/Aucun"
+        self._sync_select_all_label()
 
         if self.on_files_changed:
             self.on_files_changed(self.files)
@@ -247,13 +315,42 @@ class FileListPanel(Themeable, ctk.CTkFrame):
         self.file_items[file_path] = {"frame": item, "checkbox": checkbox, "var": var}
 
     def _on_item_select(self, file_path: str):
-        """Handle item selection."""
+        """Handle item selection.
+
+        Audit D-6 : on synchronise le libelle du bouton "Tout/Aucun"
+        en se basant sur le nombre reel de fichiers selectionnes vs
+        nombre total. Avant cette correction, le bouton pouvait
+        afficher "Aucun" alors qu'aucune case n'etait cochee (etat
+        ``_all_selected`` perime).
+        """
         if file_path in self.file_items:
             var = self.file_items[file_path]["var"]
             if var.get():
                 self.selected_files.add(file_path)
             else:
                 self.selected_files.discard(file_path)
+        # Sync du toggle global avec l'etat reel.
+        self._sync_select_all_label()
+
+    def _sync_select_all_label(self) -> None:
+        """Met a jour le libelle/etat de la bascule "Tout/Aucun".
+
+        Helper extrait pour etre appele depuis _on_item_select, add_files
+        et remove_files (cf. audit D-6).
+        """
+        total = len(self.file_items)
+        selected = len(self.selected_files)
+        new_all_selected = total > 0 and selected == total
+        if new_all_selected == self._all_selected:
+            return
+        self._all_selected = new_all_selected
+        try:
+            if new_all_selected:
+                self.select_all_btn.configure(text="☐ Aucun")
+            else:
+                self.select_all_btn.configure(text="☑ Tout")
+        except Exception:
+            pass
 
     def remove_files(self, files: list[str]):
         """Remove files from the list."""
@@ -268,6 +365,8 @@ class FileListPanel(Themeable, ctk.CTkFrame):
             self.selected_files.discard(file_path)
 
         self._update_count()
+        # Audit D-6 : resync du label "Tout/Aucun"
+        self._sync_select_all_label()
 
         # Show empty label if no files
         if not self.files:

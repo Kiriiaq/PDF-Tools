@@ -13,6 +13,7 @@ from ...modules.annotator import (
     AnnotationType,
     PDFAnnotator,
 )
+from ...utils.threading_utils import TaskResult, TaskStatus
 from ..components.options_panel import OptionDefinition
 from ..components.workflow import WorkflowStep
 from .base_page import BasePage
@@ -34,7 +35,7 @@ class AnnotatorPage(BasePage):
         """Bind the shared destination panel each time the page is shown."""
         super().on_show()
         self.publish_actions(
-            run_label="Annoter les PDFs",
+            run_label="Exécuter",
             on_run=self._run_annotation,
             run_enabled=bool(getattr(self, "files", [])),
         )
@@ -49,9 +50,9 @@ class AnnotatorPage(BasePage):
         # Annotation text panel
         self._create_annotation_panel()
 
-        # Right panel: Options + Actions
+        # Right panel: Options only (run/cancel/progress are on the
+        # shared DestinationPanel since v1.0.x).
         self._create_options()
-        self._create_actions()
 
     def _create_annotation_panel(self):
         """Create annotation text panel."""
@@ -85,7 +86,7 @@ class AnnotatorPage(BasePage):
         self.annotation_text.pack(fill="x", padx=12, pady=(0, 12))
 
         # Placeholder behavior
-        self._annot_placeholder = "ex: Confidentiel - Ne pas diffuser\nex: Revision 3 - Approuve le 01/01/2025"
+        self._annot_placeholder = "ex: Confidentiel - Ne pas diffuser\nex: Révision 3 - Approuvé le 01/01/2025"
         self._annot_placeholder_active = True
         self.annotation_text.insert("1.0", self._annot_placeholder)
         self.annotation_text.configure(text_color=self.colors.text_muted)
@@ -94,10 +95,6 @@ class AnnotatorPage(BasePage):
 
     def _create_options(self):
         """Create options panel."""
-        # Scrollable so all options remain reachable when the right
-        # panel is shorter than the content -- prevents the user from
-        # missing options that fall under the fold (Phase v1.0.x UX
-        # request).
         options_frame = ctk.CTkScrollableFrame(
             self.right_panel,
             fg_color=self.colors.bg_medium,
@@ -105,7 +102,7 @@ class AnnotatorPage(BasePage):
             border_width=1,
             border_color=self.colors.border,
         )
-        options_frame.pack(fill="x", pady=(0, 15))
+        options_frame.pack(fill="both", expand=True)
 
         # Header
         header = ctk.CTkFrame(options_frame, fg_color="transparent")
@@ -152,7 +149,6 @@ class AnnotatorPage(BasePage):
             placeholder_text="0-800",
         ).pack(side="left", padx=(4, 0))
 
-        # Visible hint below (placeholder hidden when default value is set)
         ctk.CTkLabel(
             content,
             text="Astuce : X entre 0 et 600, Y entre 0 et 800 (points PDF)",
@@ -169,15 +165,14 @@ class AnnotatorPage(BasePage):
         size_frame.pack(fill="x", pady=(0, 12))
 
         self.font_size = ctk.IntVar(value=12)
-        font_slider = ctk.CTkSlider(
+        ctk.CTkSlider(
             size_frame,
             from_=8,
             to=24,
             variable=self.font_size,
             fg_color=self.colors.bg_light,
             progress_color=self.colors.primary,
-        )
-        font_slider.pack(side="left", fill="x", expand=True, padx=(0, 8))
+        ).pack(side="left", fill="x", expand=True, padx=(0, 8))
 
         self.font_label = ctk.CTkLabel(
             size_frame, text="12pt", font=("Segoe UI", 11), text_color=self.colors.text_secondary, width=40
@@ -218,7 +213,7 @@ class AnnotatorPage(BasePage):
         self.color_buttons["#FFFF00"].configure(border_color=self.colors.text_primary)
 
         # Opacity
-        ctk.CTkLabel(content, text="Opacite", font=("Segoe UI", 12), text_color=self.colors.text_primary).pack(
+        ctk.CTkLabel(content, text="Opacité", font=("Segoe UI", 12), text_color=self.colors.text_primary).pack(
             anchor="w", pady=(0, 4)
         )
 
@@ -226,15 +221,14 @@ class AnnotatorPage(BasePage):
         opacity_frame.pack(fill="x", pady=(0, 12))
 
         self.opacity = ctk.DoubleVar(value=0.8)
-        opacity_slider = ctk.CTkSlider(
+        ctk.CTkSlider(
             opacity_frame,
             from_=0.1,
             to=1.0,
             variable=self.opacity,
             fg_color=self.colors.bg_light,
             progress_color=self.colors.primary,
-        )
-        opacity_slider.pack(side="left", fill="x", expand=True, padx=(0, 8))
+        ).pack(side="left", fill="x", expand=True, padx=(0, 8))
 
         self.opacity_label = ctk.CTkLabel(
             opacity_frame, text="80%", font=("Segoe UI", 11), text_color=self.colors.text_secondary, width=40
@@ -260,7 +254,6 @@ class AnnotatorPage(BasePage):
             placeholder_text="ex: 1,3,5-10 ou 'all'",
         ).pack(fill="x")
 
-        # Visible hint (placeholder is hidden when default value is present)
         ctk.CTkLabel(
             content,
             text="Syntaxe : '1', '1,3,5', '1-10', ou 'all' pour toutes",
@@ -268,14 +261,14 @@ class AnnotatorPage(BasePage):
             text_color=self.colors.text_muted,
         ).pack(anchor="w", pady=(4, 0))
 
-    def _on_annot_focus_in(self, event=None):
+    def _on_annot_focus_in(self, _event=None):
         """Clear placeholder on focus."""
         if self._annot_placeholder_active:
             self.annotation_text.delete("1.0", "end")
             self.annotation_text.configure(text_color=self.colors.text_primary)
             self._annot_placeholder_active = False
 
-    def _on_annot_focus_out(self, event=None):
+    def _on_annot_focus_out(self, _event=None):
         """Restore placeholder if empty."""
         if not self.annotation_text.get("1.0", "end").strip():
             self.annotation_text.insert("1.0", self._annot_placeholder)
@@ -288,65 +281,11 @@ class AnnotatorPage(BasePage):
             btn.configure(border_color=self.colors.text_primary if c == color else c)
         self.annotation_color.set(color)
 
-    def _create_actions(self):
-        """Create action buttons."""
-        action_frame = ctk.CTkFrame(self.right_panel, fg_color="transparent")
-        action_frame.pack(fill="x")
-
-        # Run button
-        self.run_btn = ctk.CTkButton(
-            action_frame,
-            text="Annoter les PDFs",
-            height=48,
-            fg_color=self.colors.primary,
-            hover_color=self.colors.primary_hover,
-            text_color=self.colors.text_on_accent,
-            font=("Segoe UI", 14, "bold"),
-            state="disabled",
-            command=self._run_annotation,
-        )
-        self.run_btn.pack(fill="x", pady=(0, 8))
-
-        # Cancel button
-        self.cancel_btn = ctk.CTkButton(
-            action_frame,
-            text="Annuler",
-            height=40,
-            fg_color=self.colors.surface,
-            hover_color=self.colors.error,
-            border_width=1,
-            border_color=self.colors.border,
-            font=("Segoe UI", 12),
-            state="disabled",
-            command=self.cancel_processing,
-        )
-        self.cancel_btn.pack(fill="x")
-
-        # Progress
-        self.progress_frame = ctk.CTkFrame(self.right_panel, fg_color="transparent")
-        self.progress_frame.pack(fill="x", pady=(15, 0))
-
-        self.progress_bar = ctk.CTkProgressBar(
-            self.progress_frame, fg_color=self.colors.bg_light, progress_color=self.colors.primary, height=8
-        )
-        self.progress_bar.pack(fill="x")
-        self.progress_bar.set(0)
-
-        self.progress_label = ctk.CTkLabel(
-            self.progress_frame, text="", font=("Segoe UI", 11), text_color=self.colors.text_muted
-        )
-        self.progress_label.pack(pady=(4, 0))
-
     def _on_files_changed(self, files: list[str]):
         """Handle files changed."""
         self.files = files
-
-        if files:
-            self.run_btn.configure(state="normal")
-        else:
-            self.run_btn.configure(state="disabled")
-
-        self.log_info(f"{len(files)} fichier(s) selectionne(s)")
+        self.set_run_enabled(bool(files))
+        self.log_info(f"{len(files)} fichier(s) sélectionné(s)")
 
     def _parse_pages(self, pages_str: str) -> list[int]:
         """Parse page string to list."""
@@ -366,59 +305,86 @@ class AnnotatorPage(BasePage):
         return pages
 
     def _run_annotation(self):
-        """Run annotation operation."""
+        """Run annotation operation.
+
+        v1.0.x: every Tk variable is snapshotted on the UI thread
+        BEFORE start_processing spawns the worker. The worker only
+        ever sees plain Python primitives.
+        """
         if not self.files:
+            self.log_warning("Aucun fichier sélectionné")
             return
 
+        # Flush pending key events.
+        try:
+            self.update_idletasks()
+        except Exception:
+            pass
+
+        # Pull the text BEFORE the placeholder check so the user typing
+        # immediately before clicking Run sees their text captured.
         text = self.annotation_text.get("1.0", "end").strip()
         if not text or self._annot_placeholder_active:
-            self.log_warning("Aucun texte d'annotation defini")
+            self.log_warning("Aucun texte d'annotation défini")
             return
 
-        self.run_btn.configure(state="disabled")
-        self.cancel_btn.configure(state="normal")
-        self.progress_bar.set(0)
-
-        self.start_processing(self._execute_annotation, text=text)
-
-    def _execute_annotation(self, text: str, progress_callback=None, is_cancelled=None):
-        """Execute annotation in background.
-
-        For ``pages=all`` we delegate to ``PDFAnnotator.add_annotation_to_pages``
-        which opens the PDF exactly once (enumerating the full page range inside
-        its own document handle) instead of the old pattern where the UI first
-        opened the file to count pages and the backend then reopened it to
-        perform the write.
-        """
-        results = []
-        total = len(self.files)
-
-        # Style shared by every annotation created in this run.
-        # Snapshot all Tk variables here, in the worker thread entry, to avoid
-        # touching them once background iteration begins.
+        # ------ Tk var snapshots --------------------------------------
         style = AnnotationStyle(
             color=self.annotation_color.get(),
-            opacity=self.opacity.get(),
-            font_size=self.font_size.get(),
+            opacity=float(self.opacity.get()),
+            font_size=int(self.font_size.get()),
+        )
+        x = int(self.pos_x.get())
+        y = int(self.pos_y.get())
+        requested_pages = self._parse_pages(self.pages.get())
+        pages_arg = requested_pages if requested_pages else None
+        dest_dir = self.destination_panel.get_output_dir() if self.destination_panel is not None else None
+        files_snapshot = list(self.files)
+
+        self.start_processing(
+            self._execute_annotation,
+            text=text,
+            x=x,
+            y=y,
+            pages_arg=pages_arg,
+            style=style,
+            files=files_snapshot,
+            output_dir=dest_dir,
         )
 
-        x = self.pos_x.get()
-        y = self.pos_y.get()
-        requested_pages = self._parse_pages(self.pages.get())
-        # None => "all" (backend will resolve via its own fitz.Document)
-        pages_arg = requested_pages if requested_pages else None
+    def _execute_annotation(
+        self,
+        text: str,
+        x: int,
+        y: int,
+        pages_arg: list[int] | None,
+        style: AnnotationStyle,
+        files: list[str],
+        output_dir: str | None,
+        progress_callback=None,
+        is_cancelled=None,
+    ):
+        """Execute annotation in background.
 
-        for i, file_path in enumerate(self.files):
+        All inputs are plain Python values (no Tk vars).
+        """
+        results = []
+        total = len(files)
+
+        for i, file_path in enumerate(files):
             if is_cancelled and is_cancelled():
                 break
 
             base_name = Path(file_path).stem
-
             if progress_callback:
                 progress_callback((i + 1) / total * 100, f"Annotation de {base_name}")
 
-            parent_dir = Path(file_path).parent
-            output_path = os.path.join(parent_dir, f"{base_name}_annotated.pdf")
+            # Per-file output path: explicit dest_dir, else next to source.
+            if output_dir:
+                output_path = os.path.join(output_dir, f"{base_name}_annotated.pdf")
+            else:
+                parent_dir = Path(file_path).parent
+                output_path = os.path.join(parent_dir, f"{base_name}_annotated.pdf")
 
             result = self.annotator.add_annotation_to_pages(
                 input_path=file_path,
@@ -436,33 +402,40 @@ class AnnotatorPage(BasePage):
 
         return results
 
-    def _update_progress(self, progress: float, message: str):
-        """Update progress in UI."""
-        self.progress_bar.set(progress / 100)
-        self.progress_label.configure(text=message)
+    def _handle_complete(self, result: TaskResult):
+        """Handle annotation complete (success / failure parity)."""
+        if result.status != TaskStatus.COMPLETED:
+            if self.destination_panel is not None:
+                self.destination_panel.set_progress(0, "Échec")
+            return
 
-    def _handle_complete(self, result):
-        """Handle annotation complete."""
-        self.run_btn.configure(state="normal")
-        self.cancel_btn.configure(state="disabled")
-        self.progress_bar.set(1)
+        data = getattr(result, "result", None) or []
+        if not data:
+            if self.destination_panel is not None:
+                self.destination_panel.set_progress(0, "Aucun fichier traité")
+            self.log_warning("Aucun fichier n'a été traité")
+            return
 
-        data = getattr(result, "result", None)
-        if data:
-            success_count = sum(1 for r in data if r and r.success)
-            total_annotations = sum(getattr(r, "annotations_added", 0) for r in data if r and r.success)
-            self.progress_label.configure(
-                text=f"Termine - {success_count} fichier(s), {total_annotations} annotation(s)"
+        success_results = [r for r in data if r and r.success]
+        failures = [r for r in data if r and not r.success]
+        total_annotations = sum(getattr(r, "annotations_added", 0) for r in success_results)
+
+        for failure in failures:
+            self.log_error(f"Échec sur {Path(failure.input_path).name}: {failure.error or 'erreur inconnue'}")
+
+        if success_results:
+            if self.destination_panel is not None:
+                self.destination_panel.set_progress(
+                    100,
+                    f"Terminé — {len(success_results)} fichier(s), {total_annotations} annotation(s)",
+                )
+            self.log_success(
+                f"Annotation terminée : {len(success_results)} fichier(s), {total_annotations} annotation(s)"
             )
-            self.log_success(f"Annotation terminee: {success_count} fichier(s), {total_annotations} annotation(s)")
-
-            # Report failures, if any
-            failures = [r for r in data if r and not r.success]
-            for failure in failures:
-                self.log_error(f"Echec sur {Path(failure.input_path).name}: {failure.error or 'erreur inconnue'}")
         else:
-            self.progress_label.configure(text="Termine")
-            self.log_success("Annotation terminee")
+            if self.destination_panel is not None:
+                self.destination_panel.set_progress(0, f"Échec sur {len(failures)} fichier(s)")
+            self.log_error(f"Annotation échouée pour les {len(failures)} fichier(s)")
 
     def _get_workflow_steps(self) -> list[WorkflowStep]:
         """Get workflow steps."""

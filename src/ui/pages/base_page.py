@@ -11,24 +11,31 @@ import customtkinter as ctk
 
 from ...core.config import Config
 from ...core.logger import LogLevel
-from ...utils.threading_utils import TaskResult, WorkerThread
+from ...utils.threading_utils import TaskResult, TaskStatus, WorkerThread
 from ..components.file_list import FileListPanel
 from ..components.options_panel import OptionDefinition, OptionsPanel
 from ..components.workflow import WorkflowPanel, WorkflowStep
-from ..theme import Theme, Themeable, _walk_and_recolor
+from ..theme import Theme
 
 if TYPE_CHECKING:
     from ..components.destination_panel import DestinationPanel
 
 
-class BasePage(Themeable, ctk.CTkFrame, ABC):
+class BasePage(ctk.CTkFrame, ABC):
     """Base class for all module pages.
 
-    Themeable: every concrete page benefits from live re-coloring on
-    theme switch via :meth:`apply_theme`, which delegates to the
-    recursive walker :func:`_walk_and_recolor`. Pages that need finer
-    control may override ``apply_theme`` and either call ``super()``
-    or do the walk themselves.
+    Architecture (v1.0.x)
+    =====================
+    * Each page owns its **page-specific** options (file list, options
+      panel, workflow steps).
+    * The shared :class:`DestinationPanel` (owned by MainWindow) drives
+      run / cancel / progress.  Pages call :meth:`publish_actions` in
+      :meth:`on_show` to wire it.
+    * Per-page ``run_btn`` / ``cancel_btn`` / ``progress_bar`` were
+      removed in v1.0.x to avoid duplicating the shared panel.  The
+      old attributes are intentionally NOT recreated -- pages that
+      need to enable/disable the run button now call
+      ``self.destination_panel.set_run_enabled(...)``.
     """
 
     def __init__(self, master, log_callback: Callable[[LogLevel, str, str], None] | None = None, **kwargs):
@@ -46,6 +53,12 @@ class BasePage(Themeable, ctk.CTkFrame, ABC):
 
         self._worker: WorkerThread | None = None
         self._is_processing = False
+        # Worker threads must not touch any Tk widget directly. They
+        # report progress/errors via ``self.after(0, ...)``. The
+        # ``_alive`` flag lets ``_on_complete`` decide whether the page
+        # widget is still mapped (the user may have closed the window
+        # mid-run, in which case any after() call would crash).
+        self._alive = True
 
         # Shared destination + actions panel, owned by MainWindow and
         # injected via :meth:`set_destination_panel` after construction.
@@ -53,9 +66,17 @@ class BasePage(Themeable, ctk.CTkFrame, ABC):
         # progress; the panel survives page switches.
         self.destination_panel: DestinationPanel | None = None
 
+        # Track destruction so worker-thread callbacks know whether
+        # they can still schedule UI work.
+        self.bind("<Destroy>", self._on_destroy, add="+")
+
         self._create_layout()
         self._create_widgets()
         self._load_settings()
+
+    def _on_destroy(self, _event):
+        """Mark the page as unmappable so background callbacks bail out."""
+        self._alive = False
 
     def _create_layout(self):
         """Create page layout structure."""
@@ -90,38 +111,16 @@ class BasePage(Themeable, ctk.CTkFrame, ABC):
         """Save settings to config."""
         pass
 
-    def apply_theme(self) -> None:
-        """Re-color every captured palette color on a theme switch.
-
-        Default implementation walks the page subtree and remaps any
-        widget whose ``_fg_color`` / ``_text_color`` / etc. matches a
-        value from the off-mode palette to the equivalent value in the
-        active palette. This catches every widget built via
-        ``self.colors.X`` (the legacy bridge) so a page-level migration
-        no longer needs a per-widget rewrite.
-
-        Subclasses may override for finer control but should call
-        ``super().apply_theme()`` to keep the walker firing on
-        descendants.
-        """
-        # Sync the legacy bridge so any later self.colors access reads
-        # the active palette.
-        self.colors = self.theme.colors
-        try:
-            _walk_and_recolor(self)
-        except Exception:
-            # The walker should never crash the UI; on rare CTk version
-            # mismatches we silently skip so the rest of the app keeps
-            # working.
-            pass
+    def apply_theme(self) -> None:  # pragma: no cover -- no-op (dark only)
+        """No-op since the light theme was removed in v1.0.x."""
+        return None
 
     def on_show(self):
         """Called when page is shown.
 
         Subclasses that use the shared destination panel should
         override and re-bind their action handlers via
-        ``self.destination_panel.bind_actions(self._run_xxx,
-        self.cancel_processing)`` so the panel always points at the
+        :meth:`publish_actions` so the panel always points at the
         currently visible page.
         """
         pass
@@ -152,18 +151,12 @@ class BasePage(Themeable, ctk.CTkFrame, ABC):
     ) -> None:
         """Wire the destination panel to this page's actions.
 
-        Convenience helper that the page's :meth:`on_show` typically
-        calls so the shared bottom panel reflects the right run-button
-        label, the right run handler, and binds Cancel back to
-        :meth:`cancel_processing`.
-
         Args:
-            run_label: caption for the Run button (e.g. "Surligner").
+            run_label: caption for the Run button (always "Exécuter"
+                in v1.0.x for visual consistency, but kept as an arg
+                so individual pages can override if needed).
             on_run: callable invoked when the user clicks Run.
-            run_enabled: whether to enable the button immediately
-                (typically False until at least one input file is
-                selected; the page toggles via
-                ``self.destination_panel.set_run_enabled(...)`` later).
+            run_enabled: whether to enable the button immediately.
         """
         if self.destination_panel is None:
             return
@@ -172,6 +165,16 @@ class BasePage(Themeable, ctk.CTkFrame, ABC):
         self.destination_panel.set_run_enabled(run_enabled)
         self.destination_panel.set_cancel_enabled(False)
         self.destination_panel.reset_progress("Prêt")
+
+    def set_run_enabled(self, enabled: bool) -> None:
+        """Convenience: update the shared run button only if the
+        destination panel was injected.
+
+        Pages call this from their ``_on_files_changed`` instead of
+        configuring a local ``self.run_btn`` (which no longer exists).
+        """
+        if self.destination_panel is not None:
+            self.destination_panel.set_run_enabled(enabled)
 
     def log(self, level: LogLevel, message: str):
         """Log a message."""
@@ -199,12 +202,27 @@ class BasePage(Themeable, ctk.CTkFrame, ABC):
         self.log(LogLevel.DEBUG, message)
 
     def start_processing(self, target: Callable, *args, **kwargs):
-        """Start background processing."""
+        """Start background processing.
+
+        IMPORTANT: callers must snapshot any Tk variable values they
+        need on the **UI thread** before invoking this method, and
+        pass them as ``args``/``kwargs``.  The worker runs in a
+        background thread; accessing a Tk var from there raises
+        "main thread is not in main loop" on certain Tk builds.
+
+        Audit D-3 : garde anti-double-clic renforcee. Le flag
+        ``_is_processing`` est positionne en PREMIERE ligne avant tout
+        appel UI / creation de worker, ce qui ferme la fenetre de
+        race condition (clic + clic en moins de 50 ms).
+        """
+        # Audit D-3 : garde atomique en tete -- un second clic durant
+        # la latence "self.run_btn.configure(state=disabled)" est neutralise
+        # immediatement par cette verif.
         if self._is_processing:
             self.log_warning("Traitement déjà en cours")
             return
-
         self._is_processing = True
+
         # Mirror the run/cancel state on the shared destination panel.
         if self.destination_panel is not None:
             self.destination_panel.set_run_enabled(False)
@@ -222,16 +240,44 @@ class BasePage(Themeable, ctk.CTkFrame, ABC):
         self._worker.start()
 
     def cancel_processing(self):
-        """Cancel current processing."""
+        """Cancel current processing.
+
+        Audit T-023 : signal visuel renforce (log warning + libelle
+        explicite de la barre de progression) en plus de l'envoi du
+        flag ``is_cancelled`` au worker. Le bouton Annuler est
+        immediatement desactive pour eviter le double-cancel
+        (correspond au comportement attendu de T-220).
+        """
         if self._worker and self._is_processing:
             self._worker.cancel()
-            self.log_warning("Traitement annulé")
+            self.log_warning("Annulation demandée — arrêt en cours...")
             if self.destination_panel is not None:
                 self.destination_panel.set_cancel_enabled(False)
+                # Signal visuel immediat : libelle "Annulation..." dans le
+                # progress label, sans toucher au pourcentage en cours.
+                try:
+                    current_pct = float(self.destination_panel.progress_bar.get()) * 100.0
+                except Exception:
+                    current_pct = 0.0
+                try:
+                    self.destination_panel.set_progress(current_pct, "Annulation en cours")
+                except Exception:
+                    pass
+
+    def _safe_after(self, callback: Callable[[], None]) -> None:
+        """Schedule ``callback`` on the UI thread, gracefully no-op if
+        the page widget was destroyed in the meantime."""
+        if not self._alive:
+            return
+        try:
+            self.after(0, callback)
+        except Exception:
+            # Widget gone between the check and the after() call.
+            pass
 
     def _on_progress(self, progress: float, message: str):
-        """Handle progress update."""
-        self.after(0, lambda: self._update_progress(progress, message))
+        """Handle progress update (worker thread -> UI thread)."""
+        self._safe_after(lambda: self._update_progress(progress, message))
 
     def _update_progress(self, progress: float, message: str):
         """Update progress in UI thread.
@@ -246,20 +292,31 @@ class BasePage(Themeable, ctk.CTkFrame, ABC):
             self.destination_panel.set_progress(progress, message)
 
     def _on_complete(self, result: TaskResult):
-        """Handle processing complete."""
+        """Handle processing complete (worker thread -> UI thread)."""
         self._is_processing = False
-        if self.destination_panel is not None:
-            # Re-enable the run button and freeze the cancel button.
-            # ``after(0, ...)`` so the state change happens on the UI
-            # thread (the WorkerThread callback runs off-thread).
-            def _reset_panel() -> None:
-                if self.destination_panel is not None:
-                    self.destination_panel.set_run_enabled(True)
-                    self.destination_panel.set_cancel_enabled(False)
-                    self.destination_panel.set_progress(100, "Terminé")
 
-            self.after(0, _reset_panel)
-        self.after(0, lambda: self._handle_complete(result))
+        def _ui_complete() -> None:
+            # Re-enable the run button and freeze the cancel button.
+            if self.destination_panel is not None:
+                self.destination_panel.set_run_enabled(True)
+                self.destination_panel.set_cancel_enabled(False)
+                # Don't claim 100% / "Terminé" on a failed task -- the
+                # per-page _handle_complete will override the label
+                # based on actual success/failure counts.
+                if result.status == TaskStatus.COMPLETED:
+                    self.destination_panel.set_progress(100, "Terminé")
+                elif result.status == TaskStatus.FAILED:
+                    self.destination_panel.set_progress(0, "Échec")
+                elif result.status == TaskStatus.CANCELLED:
+                    self.destination_panel.set_progress(0, "Annulé")
+
+            # Per-page hook for richer success/failure handling.
+            try:
+                self._handle_complete(result)
+            except Exception as exc:  # pragma: no cover -- defensive
+                self.log_error(f"Erreur post-traitement : {exc}")
+
+        self._safe_after(_ui_complete)
 
     def _handle_complete(self, result: TaskResult):
         """Handle complete in UI thread."""
@@ -267,9 +324,15 @@ class BasePage(Themeable, ctk.CTkFrame, ABC):
         pass
 
     def _on_error(self, error: str):
-        """Handle processing error."""
+        """Handle processing error (worker thread -> UI thread).
+
+        Note: WorkerThread invokes BOTH ``on_error`` AND ``on_complete``
+        when the target raises, so we only log here -- the panel reset
+        + UI cleanup happen in ``_on_complete`` (which sees a FAILED
+        status and acts accordingly).
+        """
         self._is_processing = False
-        self.after(0, lambda: self.log_error(f"Erreur: {error}"))
+        self._safe_after(lambda: self.log_error(f"Erreur: {error}"))
 
     @property
     def is_processing(self) -> bool:
@@ -281,9 +344,41 @@ class BasePage(Themeable, ctk.CTkFrame, ABC):
         return FileListPanel(parent, on_files_changed=self._on_files_changed)
 
     def _on_files_changed(self, files: list[str]):
-        """Handle files changed."""
-        # Override in subclass
-        pass
+        """Handle files changed.
+
+        Default implementation syncs the SHARED DestinationPanel run-button
+        state automatically (audit T-030..T-035 + D-1).
+
+        Subclasses override for extra side-effects (UI legacy buttons,
+        operation-specific gating) but should call
+        ``super()._on_files_changed(files)`` to keep the shared panel
+        in sync. Failing to do so re-introduces the dual-UI bug where
+        the visible "Exécuter" button stays disabled even though files
+        have been added.
+        """
+        self._sync_destination_from_files(files)
+
+    def _sync_destination_from_files(self, files: list[str]) -> None:
+        """Reflect the current file selection on the shared destination panel.
+
+        Centralisation pour eviter que chaque page (re)code sa propre
+        logique d'activation/desactivation. Si la page utilise une
+        condition specifique (ex. toolkit qui exige aussi qu'une
+        operation soit selectionnee), elle DOIT override
+        ``_on_files_changed`` et appeler ``self.destination_panel
+        .set_run_enabled(...)`` directement avec le bon predicat.
+
+        Audit T-030..T-035 : avant cette correction, _on_files_changed
+        de chaque page ne touchait que le run_btn legacy local et
+        oubliait completement le DestinationPanel partage qui est le
+        bouton REELLEMENT visible et clique par l'utilisateur.
+        """
+        if self.destination_panel is None:
+            return
+        try:
+            self.destination_panel.set_run_enabled(bool(files))
+        except Exception as exc:
+            self.log_debug(f"sync destination skip: {exc}")
 
     def create_workflow_panel(self, parent, steps: list[WorkflowStep]) -> WorkflowPanel:
         """Create a workflow panel."""

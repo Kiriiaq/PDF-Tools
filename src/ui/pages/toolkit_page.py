@@ -7,13 +7,15 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import customtkinter as ctk
 
 from ...core.pdf_engine import CompressionLevel, ImageFormat
 from ...modules.toolkit import OperationResult, OperationType, PDFToolkit
+from ...utils.threading_utils import TaskResult, TaskStatus
 from ..components.options_panel import OptionDefinition
 from ..components.page_reorder import PageReorderPanel
 from ..components.tooltip import ToolTip
@@ -32,6 +34,11 @@ class _OpContext:
     once for the whole batch (batch ops).  Tk variables MUST already be
     snapshotted on the UI thread by ``_run_operation`` -- handlers may not
     touch the Tk world.
+
+    ``options`` holds a frozen snapshot of every Tk variable the active
+    operation may read; ``_snapshot_options`` builds it on the UI thread
+    before the worker starts so the worker only ever sees plain Python
+    primitives.
     """
 
     file_path: str
@@ -39,6 +46,7 @@ class _OpContext:
     output_dir: str
     file_index: int
     reorder_snapshot: list[int] | None = None
+    options: dict[str, Any] = field(default_factory=dict)
 
 
 # Operations that consume the entire batch as a single call (no per-file loop).
@@ -77,18 +85,8 @@ class ToolkitPage(BasePage):
         self.description = "Opérations PDF avancées"
 
     def on_show(self) -> None:
-        """Bind the shared destination panel each time the page is shown.
-
-        The Toolkit run-button label is left generic ("Exécuter")
-        because the actual operation is chosen lazily via the per-card
-        selection inside the page; the destination panel doesn't know
-        which op is active. Pages that prefer a more specific label
-        could re-publish on selection.
-        """
+        """Bind the shared destination panel each time the page is shown."""
         super().on_show()
-        # Pull the latest destination dir into our hidden mirror so
-        # _execute_operation reads the user's most recent choice.
-        self._sync_output_dir_from_destination()
         has_input = bool(getattr(self, "files", []) or getattr(self, "image_files", []))
         self.publish_actions(
             run_label="Exécuter",
@@ -208,7 +206,12 @@ class ToolkitPage(BasePage):
                 tab.grid_columnconfigure(c, weight=1)
 
     def _create_right_panel(self):
-        """Create right panel with options and actions."""
+        """Create right panel with operation info and dynamic options.
+
+        v1.0.x: the run / cancel / progress widgets were removed from
+        the page; the shared :class:`DestinationPanel` at the bottom
+        of the window handles all three.
+        """
         # Selected operation info
         self.op_info_frame = ctk.CTkFrame(
             self.right_panel,
@@ -247,89 +250,12 @@ class ToolkitPage(BasePage):
             label_font=("Segoe UI", 13, "bold"),
             label_fg_color=self.colors.surface,
         )
-        self.options_frame.pack(fill="both", expand=True, pady=(0, 15))
+        self.options_frame.pack(fill="both", expand=True)
 
-        # Output options
-        self._create_output_options()
-
-        # Action buttons
-        action_frame = ctk.CTkFrame(self.right_panel, fg_color="transparent")
-        action_frame.pack(fill="x")
-
-        self.run_btn = ctk.CTkButton(
-            action_frame,
-            text="Exécuter",
-            height=48,
-            fg_color=self.colors.primary,
-            hover_color=self.colors.primary_hover,
-            text_color=self.colors.text_on_accent,
-            font=("Segoe UI", 14, "bold"),
-            state="disabled",
-            command=self._run_operation,
-        )
-        self.run_btn.pack(fill="x", pady=(0, 8))
-
-        self.cancel_btn = ctk.CTkButton(
-            action_frame,
-            text="Annuler",
-            height=40,
-            fg_color=self.colors.surface,
-            hover_color=self.colors.error,
-            border_width=1,
-            border_color=self.colors.border,
-            font=("Segoe UI", 12),
-            state="disabled",
-            command=self.cancel_processing,
-        )
-        self.cancel_btn.pack(fill="x")
-
-        # Progress
-        self.progress_frame = ctk.CTkFrame(self.right_panel, fg_color="transparent")
-        self.progress_frame.pack(fill="x", pady=(15, 0))
-
-        self.progress_bar = ctk.CTkProgressBar(
-            self.progress_frame, fg_color=self.colors.bg_light, progress_color=self.colors.primary, height=8
-        )
-        self.progress_bar.pack(fill="x")
-        self.progress_bar.set(0)
-
-        self.progress_label = ctk.CTkLabel(
-            self.progress_frame, text="", font=("Segoe UI", 11), text_color=self.colors.text_muted
-        )
-        self.progress_label.pack(pady=(4, 0))
-
-    def _create_output_options(self):
-        """Create output configuration options.
-
-        Note: the destination directory selector used to live here as a
-        per-page widget. Since v1.0.x the destination is owned by the
-        shared :class:`DestinationPanel` at the bottom-right of the
-        window so the user always finds it in the same spot. We keep
-        a hidden ``self.output_dir`` Tk var on the page so legacy
-        ``_run_operation`` code continues to read it; ``on_show``
-        mirrors the destination panel's value into it.
-        """
-        # Hidden mirror of the destination_panel.output_dir; legacy
-        # _execute_* code reads from this. Refreshed via on_show().
-        self.output_dir = ctk.StringVar(value=os.path.expanduser("~/Desktop"))
-
-        # Operation-specific options container (the only thing left in
-        # this section now that the destination dir moved out).
+        # Operation-specific options container (populated by
+        # _update_operation_options when the user picks an op).
         self.specific_options_frame = ctk.CTkFrame(self.options_frame, fg_color="transparent")
         self.specific_options_frame.pack(fill="both", expand=True, padx=8, pady=8)
-
-    def _sync_output_dir_from_destination(self) -> None:
-        """Pull the destination panel's path into ``self.output_dir``.
-
-        Called from :meth:`on_show` so ``_run_operation`` and the
-        per-op ``_handle_*`` see the user's latest choice without
-        having to know about the shared panel.
-        """
-        if self.destination_panel is None:
-            return
-        dest = self.destination_panel.get_output_dir()
-        if dest:
-            self.output_dir.set(dest)
 
     def _select_operation(self, op_id: str):
         """Select an operation."""
@@ -376,14 +302,12 @@ class ToolkitPage(BasePage):
         # Update options
         self._update_operation_options(op_id)
 
-        # Enable run button based on the per-operation input requirement:
-        # IMAGES_TO_PDF needs images (not PDFs); everything else needs a PDF list.
+        # Enable run button on the shared destination panel based on
+        # the per-operation input requirement.
         if self.current_operation == OperationType.IMAGES_TO_PDF:
-            self.run_btn.configure(state="normal" if self.image_files else "disabled")
-        elif self.files:
-            self.run_btn.configure(state="normal")
+            self.set_run_enabled(bool(self.image_files))
         else:
-            self.run_btn.configure(state="disabled")
+            self.set_run_enabled(bool(self.files))
 
         self.log_info(f"Opération sélectionnée : {op_info['title']}")
 
@@ -788,17 +712,14 @@ class ToolkitPage(BasePage):
         """Handle files changed."""
         self.files = files
 
-        # Enable/disable run button
-        # Special case: IMAGES_TO_PDF uses ``self.image_files`` instead of ``self.files``.
+        # Enable/disable run button on the shared destination panel.
+        # Special case: IMAGES_TO_PDF uses ``self.image_files``.
         if self.current_operation == OperationType.IMAGES_TO_PDF:
-            if self.image_files:
-                self.run_btn.configure(state="normal")
-            else:
-                self.run_btn.configure(state="disabled")
+            self.set_run_enabled(bool(self.image_files))
         elif files and self.current_operation:
-            self.run_btn.configure(state="normal")
+            self.set_run_enabled(True)
         else:
-            self.run_btn.configure(state="disabled")
+            self.set_run_enabled(False)
 
         # If the reorder widget is visible, sync it with the first PDF
         if self.reorder_widget is not None and files:
@@ -811,8 +732,72 @@ class ToolkitPage(BasePage):
 
         self.log_info(f"{len(files)} fichier(s) sélectionné(s)")
 
+    def _snapshot_options(self) -> dict[str, Any]:
+        """Read every Tk variable the active op may need, on the UI thread.
+
+        Returned dict is consumed by the worker via ``ctx.options``.
+        Missing keys (e.g. ``compress_level`` when the user picks
+        ``rotate``) are simply absent; handlers default sensibly via
+        ``.get(key, fallback)``.
+        """
+        opts: dict[str, Any] = {}
+
+        def grab(name: str, cast: Callable[[Any], Any] | None = None) -> None:
+            var = getattr(self, name, None)
+            if var is None:
+                return
+            try:
+                value = var.get()
+            except Exception:
+                return
+            opts[name] = cast(value) if cast is not None else value
+
+        # Compress
+        grab("compress_level")
+        grab("image_quality", int)
+        # Split
+        grab("pages_per_file", int)
+        # Rotate
+        grab("rotation")
+        grab("rotate_pages")
+        # Pages selection (extract / remove)
+        grab("selected_pages")
+        # Protect
+        grab("user_password")
+        grab("owner_password")
+        # Unlock
+        grab("current_password")
+        # Watermark
+        grab("watermark_text")
+        grab("watermark_opacity", float)
+        # PDF -> images
+        grab("image_format")
+        grab("dpi", int)
+        # Form fields / pdf info
+        grab("form_export_format")
+        grab("info_export_format")
+        # Web -> PDF
+        grab("web_url")
+
+        # Metadata: read every var inside the metadata_vars dict.
+        meta_vars = getattr(self, "metadata_vars", None) or {}
+        if meta_vars:
+            meta_snapshot: dict[str, str] = {}
+            for key, var in meta_vars.items():
+                try:
+                    meta_snapshot[key] = var.get()
+                except Exception:
+                    pass
+            opts["metadata"] = meta_snapshot
+
+        return opts
+
     def _run_operation(self):
-        """Run the selected operation."""
+        """Run the selected operation.
+
+        v1.0.x: every Tk variable the op may read is snapshotted here
+        on the UI thread. The worker only sees plain dicts/lists/strs.
+        """
         if not self.current_operation:
             return
 
@@ -824,63 +809,64 @@ class ToolkitPage(BasePage):
         elif not self.files:
             return
 
-        self.run_btn.configure(state="disabled")
-        self.cancel_btn.configure(state="normal")
-        self.progress_bar.set(0)
-        self.progress_label.configure(text="Démarrage...")
+        # Resolve destination directory from the shared panel. ``None``
+        # (user toggled "save in origin folder") falls back to the
+        # Desktop for the toolkit -- most toolkit outputs need a real
+        # target dir (especially MERGE / IMAGES_TO_PDF / WEB_TO_PDF).
+        dest_dir: str | None = None
+        if self.destination_panel is not None:
+            dest_dir = self.destination_panel.get_output_dir()
+        if not dest_dir:
+            dest_dir = os.path.expanduser("~/Desktop")
 
-        # Pull the latest path from the shared destination panel.
-        # ``None`` (when the user toggled "save in origin folder")
-        # falls back to the input file's parent dir per file.
-        self._sync_output_dir_from_destination()
-        output_dir = self.output_dir.get()
-
-        # Snapshot interactive widget state in the UI thread before the
-        # worker starts (Tk widgets cannot be safely read from a thread).
+        # Snapshot interactive widget state and Tk vars in the UI
+        # thread before the worker starts.
         reorder_snapshot: list[int] | None = None
         if self.current_operation == OperationType.REORDER and self.reorder_widget is not None:
             reorder_snapshot = self.reorder_widget.get_new_order()
 
-        # Start operation in background
+        options = self._snapshot_options()
+        files_snapshot = list(self.files)
+        image_files_snapshot = list(self.image_files)
+        current_op = self.current_operation
+
         self.start_processing(
             self._execute_operation,
-            output_dir=output_dir,
+            current_op=current_op,
+            files=files_snapshot,
+            image_files=image_files_snapshot,
+            output_dir=dest_dir,
             reorder_snapshot=reorder_snapshot,
+            options=options,
         )
 
     def _execute_operation(
         self,
+        current_op: OperationType,
+        files: list[str],
+        image_files: list[str],
         output_dir: str,
         reorder_snapshot: list[int] | None = None,
+        options: dict[str, Any] | None = None,
         progress_callback: Callable[[float, str], None] | None = None,
         is_cancelled: Callable[[], bool] | None = None,
     ) -> list[OperationResult]:
         """Execute the selected operation in a worker thread.
 
-        Top-level orchestrator: dispatches to a batch handler (single call
-        for the whole batch) or iterates the per-file handlers from
-        :attr:`_PER_FILE_HANDLERS`.
-
-        Args:
-            output_dir: destination directory for generated files.
-            reorder_snapshot: for REORDER, the user-chosen page order captured
-                on the UI thread before this worker started. ``None`` for every
-                other operation.
-            progress_callback: receives ``(percent, message)`` updates.
-            is_cancelled: called regularly to support user cancellation.
+        All inputs are plain Python values (no Tk vars).
         """
         os.makedirs(output_dir, exist_ok=True)
-        op = self.current_operation
-        if op is None:
-            return []
+        opts = options or {}
 
-        if op in _BATCH_OPS:
-            return self._execute_batch_op(op, output_dir, progress_callback)
+        if current_op in _BATCH_OPS:
+            return self._execute_batch_op(current_op, files, image_files, output_dir, opts, progress_callback)
 
         return self._execute_per_file_loop(
-            op,
+            current_op,
+            files,
             output_dir,
             reorder_snapshot,
+            opts,
             progress_callback,
             is_cancelled,
         )
@@ -889,26 +875,32 @@ class ToolkitPage(BasePage):
     def _execute_batch_op(
         self,
         op: OperationType,
+        files: list[str],
+        image_files: list[str],
         output_dir: str,
+        options: dict[str, Any],
         progress_callback: Callable[[float, str], None] | None,
     ) -> list[OperationResult]:
         """Single-call ops: IMAGES_TO_PDF, MERGE, WEB_TO_PDF."""
         if progress_callback:
-            progress_callback(10.0, "Demarrage...")
+            progress_callback(10.0, "Démarrage...")
         try:
             if op is OperationType.IMAGES_TO_PDF:
                 output_path = os.path.join(output_dir, "images.pdf")
-                result = self.toolkit.images_to_pdf(list(self.image_files), output_path)
+                result = self.toolkit.images_to_pdf(list(image_files), output_path)
             elif op is OperationType.MERGE:
                 output_path = os.path.join(output_dir, "merged.pdf")
-                result = self.toolkit.merge_pdfs(self.files, output_path)
+                result = self.toolkit.merge_pdfs(files, output_path)
             elif op is OperationType.WEB_TO_PDF:
-                url = self.web_url.get() if hasattr(self, "web_url") else ""
+                url = options.get("web_url", "")
                 output_path = os.path.join(output_dir, "webpage.pdf")
                 result = self.toolkit.web_to_pdf(url, output_path)
             else:
                 return []
         except Exception as exc:
+            # Logging from the worker thread itself is safe because
+            # log_callback ultimately routes through ``self.after(0,
+            # ...)``  inside MainWindow._on_log_entry.
             self.log_error(f"Erreur lors de l'opération: {exc}")
             return []
 
@@ -920,8 +912,10 @@ class ToolkitPage(BasePage):
     def _execute_per_file_loop(
         self,
         op: OperationType,
+        files: list[str],
         output_dir: str,
         reorder_snapshot: list[int] | None,
+        options: dict[str, Any],
         progress_callback: Callable[[float, str], None] | None,
         is_cancelled: Callable[[], bool] | None,
     ) -> list[OperationResult]:
@@ -931,8 +925,8 @@ class ToolkitPage(BasePage):
             return []
 
         results: list[OperationResult] = []
-        total = len(self.files)
-        for i, file_path in enumerate(self.files):
+        total = len(files)
+        for i, file_path in enumerate(files):
             if is_cancelled and is_cancelled():
                 break
             if progress_callback:
@@ -944,6 +938,7 @@ class ToolkitPage(BasePage):
                 output_dir=output_dir,
                 file_index=i,
                 reorder_snapshot=reorder_snapshot,
+                options=options,
             )
             try:
                 result = handler(ctx)
@@ -987,31 +982,33 @@ class ToolkitPage(BasePage):
         }
 
     # -- Per-file handlers (one each) -----------------------------------
+    # Each handler reads its inputs from ``ctx.options`` (a frozen dict
+    # built on the UI thread) and never touches a Tk variable.
     def _handle_compress(self, ctx: _OpContext) -> OperationResult:
         level_map = {"Faible": CompressionLevel.LOW, "Moyen": CompressionLevel.MEDIUM, "Fort": CompressionLevel.HIGH}
-        level = level_map.get(self.compress_level.get(), CompressionLevel.MEDIUM)
+        level = level_map.get(ctx.options.get("compress_level", "Moyen"), CompressionLevel.MEDIUM)
         output_path = os.path.join(ctx.output_dir, f"{ctx.base_name}_compressed.pdf")
         return self.toolkit.compress_pdf(
             ctx.file_path,
             output_path,
             level=level,
-            image_quality=self.image_quality.get(),
+            image_quality=int(ctx.options.get("image_quality", 85)),
         )
 
     def _handle_split(self, ctx: _OpContext) -> OperationResult:
         return self.toolkit.split_pdf(
             ctx.file_path,
             ctx.output_dir,
-            pages_per_file=self.pages_per_file.get(),
+            pages_per_file=int(ctx.options.get("pages_per_file", 1)),
         )
 
     def _handle_pdf_to_images(self, ctx: _OpContext) -> OperationResult:
-        fmt = ImageFormat.PNG if self.image_format.get() == "PNG" else ImageFormat.JPEG
+        fmt = ImageFormat.PNG if ctx.options.get("image_format", "PNG") == "PNG" else ImageFormat.JPEG
         return self.toolkit.pdf_to_images(
             ctx.file_path,
             ctx.output_dir,
             format=fmt,
-            dpi=self.dpi.get(),
+            dpi=int(ctx.options.get("dpi", 150)),
         )
 
     def _handle_extract_text(self, ctx: _OpContext) -> OperationResult:
@@ -1033,32 +1030,32 @@ class ToolkitPage(BasePage):
         return self.toolkit.protect_pdf(
             ctx.file_path,
             os.path.join(ctx.output_dir, f"{ctx.base_name}_protected.pdf"),
-            user_password=self.user_password.get(),
-            owner_password=self.owner_password.get(),
+            user_password=ctx.options.get("user_password", ""),
+            owner_password=ctx.options.get("owner_password", ""),
         )
 
     def _handle_unlock(self, ctx: _OpContext) -> OperationResult:
         return self.toolkit.unlock_pdf(
             ctx.file_path,
             os.path.join(ctx.output_dir, f"{ctx.base_name}_unlocked.pdf"),
-            password=self.current_password.get(),
+            password=ctx.options.get("current_password", ""),
         )
 
     def _handle_watermark(self, ctx: _OpContext) -> OperationResult:
         return self.toolkit.add_watermark(
             ctx.file_path,
             os.path.join(ctx.output_dir, f"{ctx.base_name}_watermarked.pdf"),
-            text=self.watermark_text.get(),
-            opacity=self.watermark_opacity.get(),
+            text=ctx.options.get("watermark_text", "CONFIDENTIEL"),
+            opacity=float(ctx.options.get("watermark_opacity", 0.3)),
         )
 
     def _handle_rotate(self, ctx: _OpContext) -> OperationResult:
-        pages = self._parse_pages(self.rotate_pages.get())
+        pages = self._parse_pages(ctx.options.get("rotate_pages", "all"))
         return self.toolkit.rotate_pages(
             ctx.file_path,
             os.path.join(ctx.output_dir, f"{ctx.base_name}_rotated.pdf"),
             pages=pages,
-            rotation=int(self.rotation.get()),
+            rotation=int(ctx.options.get("rotation", "90")),
         )
 
     def _handle_pdf_to_word(self, ctx: _OpContext) -> OperationResult:
@@ -1080,7 +1077,7 @@ class ToolkitPage(BasePage):
         )
 
     def _handle_extract_form_fields(self, ctx: _OpContext) -> OperationResult:
-        fmt = self.form_export_format.get() if hasattr(self, "form_export_format") else "json"
+        fmt = ctx.options.get("form_export_format", "json")
         return self.toolkit.extract_form_fields(
             ctx.file_path,
             os.path.join(ctx.output_dir, f"{ctx.base_name}_forms.{fmt}"),
@@ -1088,7 +1085,7 @@ class ToolkitPage(BasePage):
         )
 
     def _handle_pdf_info(self, ctx: _OpContext) -> OperationResult:
-        fmt = self.info_export_format.get() if hasattr(self, "info_export_format") else "json"
+        fmt = ctx.options.get("info_export_format", "json")
         return self.toolkit.export_pdf_info(
             ctx.file_path,
             os.path.join(ctx.output_dir, f"{ctx.base_name}_info.{fmt}"),
@@ -1096,7 +1093,7 @@ class ToolkitPage(BasePage):
         )
 
     def _handle_extract_pages(self, ctx: _OpContext) -> OperationResult | None:
-        pages = self._parse_pages(self.selected_pages.get())
+        pages = self._parse_pages(ctx.options.get("selected_pages", ""))
         if not pages:
             self.log_warning(f"Aucune page valide pour {ctx.base_name}")
             return None
@@ -1107,7 +1104,7 @@ class ToolkitPage(BasePage):
         )
 
     def _handle_remove_pages(self, ctx: _OpContext) -> OperationResult | None:
-        pages = self._parse_pages(self.selected_pages.get())
+        pages = self._parse_pages(ctx.options.get("selected_pages", ""))
         if not pages:
             self.log_warning(f"Aucune page valide pour {ctx.base_name}")
             return None
@@ -1118,9 +1115,8 @@ class ToolkitPage(BasePage):
         )
 
     def _handle_metadata(self, ctx: _OpContext) -> OperationResult | None:
-        metadata = {
-            key: var.get() for key, var in (getattr(self, "metadata_vars", {}) or {}).items() if var.get().strip()
-        }
+        meta_snapshot = ctx.options.get("metadata", {}) or {}
+        metadata = {key: value for key, value in meta_snapshot.items() if value and value.strip()}
         if not metadata:
             self.log_warning("Aucune métadonnée à modifier")
             return None
@@ -1164,24 +1160,38 @@ class ToolkitPage(BasePage):
 
         return pages
 
-    def _update_progress(self, progress: float, message: str):
-        """Update progress in UI."""
-        self.progress_bar.set(progress / 100)
-        self.progress_label.configure(text=message)
+    def _handle_complete(self, result: TaskResult):
+        """Handle operation complete -- delegates progress / button reset
+        to :class:`BasePage._on_complete` and only fills in the per-op log
+        summary here. Distinguishes successful-but-empty from real success.
+        """
+        if result.status != TaskStatus.COMPLETED:
+            if self.destination_panel is not None:
+                self.destination_panel.set_progress(0, "Échec")
+            return
 
-    def _handle_complete(self, result):
-        """Handle operation complete."""
-        self.run_btn.configure(state="normal")
-        self.cancel_btn.configure(state="disabled")
-        self.progress_bar.set(1)
+        data = getattr(result, "result", None) or []
+        if not data:
+            if self.destination_panel is not None:
+                self.destination_panel.set_progress(0, "Aucun fichier traité")
+            self.log_warning("Aucun fichier n'a été traité")
+            return
 
-        if result.result:
-            success_count = sum(1 for r in result.result if r and r.success)
-            self.progress_label.configure(text=f"Terminé — {success_count} fichier(s) traité(s)")
-            self.log_success(f"Opération terminée : {success_count} fichier(s)")
+        success_results = [r for r in data if r and getattr(r, "success", False)]
+        failures = [r for r in data if r and not getattr(r, "success", True)]
+
+        for failure in failures:
+            input_name = Path(getattr(failure, "input_path", "?")).name
+            self.log_error(f"Échec sur {input_name}: {getattr(failure, 'error', 'erreur inconnue')}")
+
+        if success_results:
+            if self.destination_panel is not None:
+                self.destination_panel.set_progress(100, f"Terminé — {len(success_results)} fichier(s) traité(s)")
+            self.log_success(f"Opération terminée : {len(success_results)} fichier(s)")
         else:
-            self.progress_label.configure(text="Terminé")
-            self.log_success("Opération terminée")
+            if self.destination_panel is not None:
+                self.destination_panel.set_progress(0, f"Échec sur {len(failures)} fichier(s)")
+            self.log_error(f"Opération échouée pour les {len(failures)} fichier(s)")
 
     def _create_web_to_pdf_options(self):
         """Create web to PDF options."""
@@ -1391,11 +1401,12 @@ class ToolkitPage(BasePage):
                     command=lambda p=path: self._remove_image(p),
                 ).pack(side="right")
 
-        self.images_count_label.configure(text=f"{len(self.image_files)} image(s) selectionnee(s)")
-        # Enable the main run button as soon as the user has images loaded,
-        # even if no PDF is selected in the left panel.
+        self.images_count_label.configure(text=f"{len(self.image_files)} image(s) sélectionnée(s)")
+        # Enable the main run button (on the shared destination panel)
+        # as soon as the user has images loaded, even if no PDF is
+        # selected in the left panel.
         if self.current_operation == OperationType.IMAGES_TO_PDF and self.image_files:
-            self.run_btn.configure(state="normal")
+            self.set_run_enabled(True)
 
     def _create_reorder_options(self):
         """Interactive drag-and-drop page reorder widget."""

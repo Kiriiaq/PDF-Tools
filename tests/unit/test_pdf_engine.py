@@ -3,13 +3,13 @@ Unit tests for src.core.pdf_engine -- the core PDF engine wrapper.
 
 Exercises the lower-level helpers used by every other module.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
 
 import fitz
 import pytest
-
 from src.core.pdf_engine import (
     CompressionLevel,
     ImageFormat,
@@ -59,10 +59,19 @@ class TestMetadata:
         md = eng.get_metadata(str(qa_inputs / "input_nominal.pdf"))
         d = md.to_dict()
         assert isinstance(d, dict)
-        for key in ("title", "author", "subject", "keywords",
-                     "creator", "producer", "creation_date",
-                     "modification_date", "page_count",
-                     "file_size", "encrypted"):
+        for key in (
+            "title",
+            "author",
+            "subject",
+            "keywords",
+            "creator",
+            "producer",
+            "creation_date",
+            "modification_date",
+            "page_count",
+            "file_size",
+            "encrypted",
+        ):
             assert key in d
 
 
@@ -115,8 +124,7 @@ class TestMergeSplit:
     def test_merge_pdfs(self, eng: PDFEngine, qa_inputs: Path, tmp_out: Path):
         out = tmp_out / "merged.pdf"
         ok = eng.merge_pdfs(
-            [str(qa_inputs / "input_nominal.pdf"),
-             str(qa_inputs / "input_annotations.pdf")],
+            [str(qa_inputs / "input_nominal.pdf"), str(qa_inputs / "input_annotations.pdf")],
             str(out),
         )
         assert ok
@@ -127,8 +135,7 @@ class TestMergeSplit:
 
     def test_split_pdf(self, eng: PDFEngine, qa_inputs: Path, tmp_out: Path):
         # Engine signature uses ``pages_per_split`` (not ``pages_per_file``)
-        files = eng.split_pdf(str(qa_inputs / "input_nominal.pdf"),
-                                str(tmp_out), pages_per_split=1)
+        files = eng.split_pdf(str(qa_inputs / "input_nominal.pdf"), str(tmp_out), pages_per_split=1)
         assert len(files) == 3
         for f in files:
             assert Path(f).exists()
@@ -144,14 +151,12 @@ class TestExtract:
         assert "Page" in text or "Document" in text
 
     def test_extract_text_specific_page(self, eng: PDFEngine, qa_inputs: Path):
-        text = eng.extract_text(str(qa_inputs / "input_nominal.pdf"),
-                                   pages=[0])
+        text = eng.extract_text(str(qa_inputs / "input_nominal.pdf"), pages=[0])
         assert isinstance(text, str)
 
     def test_extract_pages_subset(self, eng: PDFEngine, qa_inputs: Path, tmp_out: Path):
         out = tmp_out / "subset.pdf"
-        ok = eng.extract_pages(str(qa_inputs / "input_nominal.pdf"),
-                                  pages=[0, 2], output_path=str(out))
+        ok = eng.extract_pages(str(qa_inputs / "input_nominal.pdf"), pages=[0, 2], output_path=str(out))
         assert ok
         doc = fitz.open(str(out))
         assert doc.page_count == 2
@@ -162,18 +167,16 @@ class TestExtract:
 class TestCompressRotate:
     def test_compress(self, eng: PDFEngine, qa_inputs: Path, tmp_out: Path):
         out = tmp_out / "c.pdf"
-        ok = eng.compress_pdf(str(qa_inputs / "input_volumineux.pdf"),
-                                 str(out), level=CompressionLevel.MEDIUM,
-                                 image_quality=70)
+        ok = eng.compress_pdf(
+            str(qa_inputs / "input_volumineux.pdf"), str(out), level=CompressionLevel.MEDIUM, image_quality=70
+        )
         assert ok
         assert out.exists()
 
     def test_rotate(self, eng: PDFEngine, qa_inputs: Path, tmp_out: Path):
         out = tmp_out / "r.pdf"
         # Engine signature: rotate_pages(path, pages, rotation, output_path)
-        ok = eng.rotate_pages(str(qa_inputs / "input_nominal.pdf"),
-                                 pages=[0, 1, 2], rotation=90,
-                                 output_path=str(out))
+        ok = eng.rotate_pages(str(qa_inputs / "input_nominal.pdf"), pages=[0, 1, 2], rotation=90, output_path=str(out))
         assert ok
 
 
@@ -192,8 +195,10 @@ class TestProtectUnlock:
         protected = tmp_out / "p.pdf"
         unlocked = tmp_out / "u.pdf"
         assert eng.protect_pdf(
-            str(qa_inputs / "input_nominal.pdf"), str(protected),
-            user_password="hello", owner_password="hello",
+            str(qa_inputs / "input_nominal.pdf"),
+            str(protected),
+            user_password="hello",
+            owner_password="hello",
         )
         # Verify needs_pass on protected
         d = fitz.open(str(protected))
@@ -211,8 +216,10 @@ class TestProtectUnlock:
 class TestImageOps:
     def test_pdf_to_images_jpeg(self, eng: PDFEngine, qa_inputs: Path, tmp_out: Path):
         files = eng.pdf_to_images(
-            str(qa_inputs / "input_nominal.pdf"), str(tmp_out),
-            format=ImageFormat.JPEG, dpi=72,
+            str(qa_inputs / "input_nominal.pdf"),
+            str(tmp_out),
+            format=ImageFormat.JPEG,
+            dpi=72,
         )
         assert len(files) == 3
         for f in files:

@@ -5,13 +5,13 @@ Each operation is exercised with real fixtures from ``test/inputs/`` so the
 tests double as integration smoke tests.  Coverage target on this module
 alone: 60%+.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
 
 import fitz
 import pytest
-
 from src.core.pdf_engine import CompressionLevel, ImageFormat
 from src.modules.toolkit import OperationType, PDFToolkit
 
@@ -26,8 +26,7 @@ class TestMerge:
     def test_two_files(self, tk: PDFToolkit, qa_inputs: Path, tmp_out: Path):
         out = tmp_out / "merge.pdf"
         res = tk.merge_pdfs(
-            [str(qa_inputs / "input_nominal.pdf"),
-             str(qa_inputs / "input_annotations.pdf")],
+            [str(qa_inputs / "input_nominal.pdf"), str(qa_inputs / "input_annotations.pdf")],
             str(out),
         )
         assert res.success
@@ -54,8 +53,7 @@ class TestSplit:
         assert len(files) == 3
 
     def test_two_per_file(self, tk: PDFToolkit, qa_inputs: Path, tmp_out: Path):
-        res = tk.split_pdf(str(qa_inputs / "input_nominal.pdf"),
-                            str(tmp_out), pages_per_file=2)
+        res = tk.split_pdf(str(qa_inputs / "input_nominal.pdf"), str(tmp_out), pages_per_file=2)
         assert res.success
         files = sorted(tmp_out.glob("*.pdf"))
         # 3 pages / 2 per file -> 2 files (2p + 1p)
@@ -66,8 +64,7 @@ class TestSplit:
 class TestCompress:
     def test_volumineux_lossless_metadata(self, tk: PDFToolkit, qa_inputs: Path, tmp_out: Path):
         out = tmp_out / "compressed.pdf"
-        res = tk.compress_pdf(str(qa_inputs / "input_volumineux.pdf"),
-                                str(out), level=CompressionLevel.MEDIUM)
+        res = tk.compress_pdf(str(qa_inputs / "input_volumineux.pdf"), str(out), level=CompressionLevel.MEDIUM)
         assert res.success
         assert out.exists()
         # Compression should not lose pages
@@ -78,8 +75,7 @@ class TestCompress:
     def test_three_levels_all_succeed(self, tk: PDFToolkit, qa_inputs: Path, tmp_out: Path):
         for level in (CompressionLevel.LOW, CompressionLevel.MEDIUM, CompressionLevel.HIGH):
             out = tmp_out / f"c_{level.value}.pdf"
-            res = tk.compress_pdf(str(qa_inputs / "input_nominal.pdf"),
-                                    str(out), level=level)
+            res = tk.compress_pdf(str(qa_inputs / "input_nominal.pdf"), str(out), level=level)
             assert res.success, f"compress level={level.value} failed: {res.error}"
 
 
@@ -87,8 +83,7 @@ class TestCompress:
 class TestPageOps:
     def test_extract_pages(self, tk: PDFToolkit, qa_inputs: Path, tmp_out: Path):
         out = tmp_out / "extracted.pdf"
-        res = tk.extract_pages(str(qa_inputs / "input_nominal.pdf"),
-                                str(out), pages=[0, 2])
+        res = tk.extract_pages(str(qa_inputs / "input_nominal.pdf"), str(out), pages=[0, 2])
         assert res.success
         doc = fitz.open(str(out))
         assert doc.page_count == 2
@@ -96,8 +91,7 @@ class TestPageOps:
 
     def test_remove_pages(self, tk: PDFToolkit, qa_inputs: Path, tmp_out: Path):
         out = tmp_out / "cleaned.pdf"
-        res = tk.remove_pages(str(qa_inputs / "input_nominal.pdf"),
-                                str(out), pages=[1])  # remove middle page
+        res = tk.remove_pages(str(qa_inputs / "input_nominal.pdf"), str(out), pages=[1])  # remove middle page
         assert res.success
         doc = fitz.open(str(out))
         assert doc.page_count == 2
@@ -108,8 +102,7 @@ class TestPageOps:
 class TestRotate:
     def test_rotate_all_pages_90(self, tk: PDFToolkit, qa_inputs: Path, tmp_out: Path):
         out = tmp_out / "rotated.pdf"
-        res = tk.rotate_pages(str(qa_inputs / "input_nominal.pdf"),
-                                str(out), pages=[0, 1, 2], rotation=90)
+        res = tk.rotate_pages(str(qa_inputs / "input_nominal.pdf"), str(out), pages=[0, 1, 2], rotation=90)
         assert res.success
         # We can't easily assert rotation visually, but the operation must complete.
         assert out.exists()
@@ -118,8 +111,7 @@ class TestRotate:
 # -- pdf_to_images / images_to_pdf -----------------------------------
 class TestImageOps:
     def test_pdf_to_images_png(self, tk: PDFToolkit, qa_inputs: Path, tmp_out: Path):
-        res = tk.pdf_to_images(str(qa_inputs / "input_nominal.pdf"),
-                                str(tmp_out), format=ImageFormat.PNG, dpi=72)
+        res = tk.pdf_to_images(str(qa_inputs / "input_nominal.pdf"), str(tmp_out), format=ImageFormat.PNG, dpi=72)
         assert res.success
         pngs = list(tmp_out.glob("*.png"))
         assert len(pngs) == 3
@@ -127,8 +119,7 @@ class TestImageOps:
     def test_images_to_pdf_round_trip(self, tk: PDFToolkit, qa_inputs: Path, tmp_out: Path):
         out = tmp_out / "from_images.pdf"
         res = tk.images_to_pdf(
-            [str(qa_inputs / "input_nominal.png"),
-             str(qa_inputs / "input_nominal.jpg")],
+            [str(qa_inputs / "input_nominal.png"), str(qa_inputs / "input_nominal.jpg")],
             str(out),
         )
         assert res.success
@@ -153,9 +144,9 @@ class TestProtectUnlock:
         protected = tmp_out / "p.pdf"
         unlocked = tmp_out / "u.pdf"
 
-        r1 = tk.protect_pdf(str(qa_inputs / "input_nominal.pdf"),
-                             str(protected),
-                             user_password="hello", owner_password="world")
+        r1 = tk.protect_pdf(
+            str(qa_inputs / "input_nominal.pdf"), str(protected), user_password="hello", owner_password="world"
+        )
         assert r1.success
         assert protected.exists()
 
@@ -178,7 +169,8 @@ class TestMetadata:
     def test_set_metadata(self, tk: PDFToolkit, qa_inputs: Path, tmp_out: Path):
         out = tmp_out / "with_meta.pdf"
         res = tk.set_metadata(
-            str(qa_inputs / "input_nominal.pdf"), str(out),
+            str(qa_inputs / "input_nominal.pdf"),
+            str(out),
             {"title": "Audit Test", "author": "QA Team"},
         )
         assert res.success
@@ -198,14 +190,13 @@ class TestMetadata:
 class TestWatermark:
     @pytest.mark.xfail(
         reason="D1-EXTRA-01: add_watermark passes opacity= to Page.insert_text "
-                "which PyMuPDF >= 1.23 rejects. Open issue, fix planned for the "
-                "next refactor cycle.",
+        "which PyMuPDF >= 1.23 rejects. Open issue, fix planned for the "
+        "next refactor cycle.",
         strict=False,
     )
     def test_text_watermark(self, tk: PDFToolkit, qa_inputs: Path, tmp_out: Path):
         out = tmp_out / "wm.pdf"
-        res = tk.add_watermark(str(qa_inputs / "input_nominal.pdf"),
-                                 str(out), text="DRAFT", opacity=0.3)
+        res = tk.add_watermark(str(qa_inputs / "input_nominal.pdf"), str(out), text="DRAFT", opacity=0.3)
         assert res.success
         doc = fitz.open(str(out))
         assert doc.page_count == 3
@@ -216,8 +207,7 @@ class TestWatermark:
 class TestReorder:
     def test_reverse_order(self, tk: PDFToolkit, qa_inputs: Path, tmp_out: Path):
         out = tmp_out / "reversed.pdf"
-        res = tk.reorder_pages(str(qa_inputs / "input_nominal.pdf"),
-                                 str(out), [2, 1, 0])
+        res = tk.reorder_pages(str(qa_inputs / "input_nominal.pdf"), str(out), [2, 1, 0])
         assert res.success
         doc = fitz.open(str(out))
         assert doc.page_count == 3
@@ -254,8 +244,7 @@ class TestPdfInfoExport:
     @pytest.mark.parametrize("fmt", ["json", "txt"])
     def test_export_formats(self, tk: PDFToolkit, qa_inputs: Path, tmp_out: Path, fmt: str):
         out = tmp_out / f"info.{fmt}"
-        res = tk.export_pdf_info(str(qa_inputs / "input_nominal.pdf"),
-                                    str(out), export_format=fmt)
+        res = tk.export_pdf_info(str(qa_inputs / "input_nominal.pdf"), str(out), export_format=fmt)
         assert res.success
         assert out.exists()
         assert out.stat().st_size > 0
@@ -281,8 +270,7 @@ class TestErrorPaths:
         error may be empty (D1-EXTRA-03 tracks the error-message gap).
         """
         out = tmp_out / "bogus.pdf"
-        res = tk.compress_pdf(str(qa_inputs / "input_mauvais_format.pdf"),
-                                str(out))
+        res = tk.compress_pdf(str(qa_inputs / "input_mauvais_format.pdf"), str(out))
         assert res.success is False
 
     def test_format_size_helper(self):

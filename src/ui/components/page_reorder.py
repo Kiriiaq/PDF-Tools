@@ -21,7 +21,7 @@ from collections.abc import Callable
 
 import customtkinter as ctk
 
-from ..theme import Theme, Themeable, _walk_and_recolor
+from ..theme import Theme, Themeable
 
 try:
     import fitz  # type: ignore
@@ -204,21 +204,28 @@ class PageReorderPanel(Themeable, ctk.CTkFrame):
             **kwargs,
         )
 
-    def apply_theme(self) -> None:
-        """Re-color via the recursive walker."""
-        self.colors = self.theme.colors
-        try:
-            _walk_and_recolor(self)
-        except Exception:
-            pass
+        # State (initialised BEFORE building widgets so methods called
+        # during widget construction can safely read them).
+        self._cards: list[_PageCard] = []  # keyed by original_index
+        self._order: list[int] = []  # current visible order
+        self._thumbnails: list[ctk.CTkImage | None] = []
+        self._source_pdf: str | None = None
 
+        self._create_widgets()
+
+    def apply_theme(self) -> None:  # pragma: no cover -- no-op (dark only)
+        """No-op since v1.0.x removed the light theme."""
+        return None
+
+    def _create_widgets(self) -> None:
+        """Build the header + scrollable card area + empty-state label."""
         # Header ----------------------------------------------------------
         header = ctk.CTkFrame(self, fg_color="transparent")
         header.pack(fill="x", padx=8, pady=(6, 2))
 
         self.title_label = ctk.CTkLabel(
             header,
-            text="Glissez les pages pour les reordonner",
+            text="Glissez les pages pour les réordonner",
             font=("Segoe UI", 11, "bold"),
             text_color=self.colors.text_primary,
         )
@@ -226,7 +233,7 @@ class PageReorderPanel(Themeable, ctk.CTkFrame):
 
         self.reset_btn = ctk.CTkButton(
             header,
-            text="Reinitialiser",
+            text="Réinitialiser",
             width=90,
             height=24,
             fg_color=self.colors.surface,
@@ -247,14 +254,9 @@ class PageReorderPanel(Themeable, ctk.CTkFrame):
         )
         self.card_area.pack(fill="x", padx=8, pady=(0, 8))
 
-        self._cards: list[_PageCard] = []  # keyed by original_index
-        self._order: list[int] = []  # current visible order
-        self._thumbnails: list[ctk.CTkImage | None] = []
-        self._source_pdf: str | None = None
-
         self.empty_label = ctk.CTkLabel(
             self.card_area,
-            text="Aucun PDF charge",
+            text="Aucun PDF chargé",
             font=("Segoe UI", 11),
             text_color=self.colors.text_muted,
         )

@@ -6,10 +6,10 @@ Locks in the post-fix behaviour of:
     - hex_to_rgb      : raises on malformed input
     - to_validation_result: adapter from (bool, str) tuple to ValidationResult
 """
+
 from __future__ import annotations
 
 import pytest
-
 from src.utils.validators import (
     ValidationErrorCode,
     ValidationResult,
@@ -62,7 +62,9 @@ class TestHexToRgb:
 
     def test_lowercase_accepted(self):
         assert Validators.hex_to_rgb("#abcdef") == (
-            pytest.approx(171 / 255), pytest.approx(205 / 255), pytest.approx(239 / 255)
+            pytest.approx(171 / 255),
+            pytest.approx(205 / 255),
+            pytest.approx(239 / 255),
         )
 
     @pytest.mark.parametrize("bad", ["#FFF", "#GGGGGG", "not-a-color", "", "#1234567"])
@@ -106,8 +108,7 @@ class TestToValidationResult:
         assert vr.is_valid is True
 
         tup = Validators.validate_pdf_file(str(qa_inputs / "input_corrompu.pdf"))
-        vr = Validators.to_validation_result(tup,
-            error_code=ValidationErrorCode.FILE_CORRUPTED)
+        vr = Validators.to_validation_result(tup, error_code=ValidationErrorCode.FILE_CORRUPTED)
         # corrupt file: tuple may report (True, '') if signature is intact
         # but content is broken; in this fixture the corruption hits xref,
         # not the %PDF header, so validate_pdf_file returns (True, '').

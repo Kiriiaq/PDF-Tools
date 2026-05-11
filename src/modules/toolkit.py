@@ -102,10 +102,27 @@ class PDFToolkit:
         progress_callback: Callable[[float, str], None] | None = None,
         is_cancelled: Callable[[], bool] | None = None,
     ) -> OperationResult:
-        """Merge multiple PDFs into one."""
+        """Merge multiple PDFs into one.
+
+        Audit D-5 : on verifie ``is_cancelled`` AVANT de lancer
+        l'operation (qui est bloquante au niveau de l'engine PyMuPDF).
+        L'annulation cooperative en cours de merge necessiterait de
+        descendre dans l'engine -- TODO si l'usage le requiert. La
+        verification en tete couvre deja le cas "Escape juste apres
+        le clic" (cible T-023 + T-220).
+        """
         result = OperationResult(success=False, operation=OperationType.MERGE, input_files=input_files)
 
         try:
+            # Pre-check d'annulation : si l'utilisateur a presse Escape
+            # entre le clic Executer et l'arrivee du worker ici, on
+            # n'enchaine pas sur l'engine.
+            if is_cancelled and is_cancelled():
+                result.error = "cancelled"
+                result.message = "Annule avant lancement"
+                self.logger.info("Merge annule avant lancement engine", "Toolkit")
+                return result
+
             if progress_callback:
                 progress_callback(0, "Starting merge...")
 
@@ -176,8 +193,13 @@ class PDFToolkit:
         output_dir: str,
         ranges: list[tuple[int, int]],
         progress_callback: Callable[[float, str], None] | None = None,
+        is_cancelled: Callable[[], bool] | None = None,
     ) -> OperationResult:
-        """Split PDF by page ranges."""
+        """Split PDF by page ranges.
+
+        Audit D-5 : la boucle sur ``ranges`` verifie ``is_cancelled``
+        entre chaque range pour permettre une interruption propre.
+        """
         result = OperationResult(success=False, operation=OperationType.SPLIT, input_files=[input_path])
 
         try:
@@ -187,6 +209,14 @@ class PDFToolkit:
 
             total = len(ranges)
             for i, (start, end) in enumerate(ranges):
+                # Verif cooperative entre chaque range
+                if is_cancelled and is_cancelled():
+                    result.error = "cancelled"
+                    result.message = f"Annule a {i}/{total}"
+                    result.output_files = output_files  # partiel
+                    self.logger.info(f"Split by ranges annule a {i}/{total}", "Toolkit")
+                    return result
+
                 if progress_callback:
                     progress_callback((i + 1) / total * 100, f"Extracting range {i + 1}")
 
@@ -250,12 +280,35 @@ class PDFToolkit:
         output_dir: str,
         level: CompressionLevel = CompressionLevel.MEDIUM,
         progress_callback: Callable[[float, str], None] | None = None,
+        is_cancelled: Callable[[], bool] | None = None,
     ) -> list[OperationResult]:
-        """Compress multiple PDFs."""
+        """Compress multiple PDFs.
+
+        Audit T-023 / D-5 : la boucle verifie ``is_cancelled`` avant
+        chaque fichier pour permettre une interruption cooperative
+        propre (le fichier en cours termine, mais aucun nouveau ne
+        demarre). Si annule, retourne la liste partielle des resultats
+        deja produits + un OperationResult final marque "cancelled".
+        """
         results = []
         total = len(input_files)
 
         for i, input_path in enumerate(input_files):
+            # Verification cooperative d'annulation entre chaque fichier
+            # (audit T-023). On ne tue pas le fichier en cours pour
+            # eviter une sortie corrompue.
+            if is_cancelled and is_cancelled():
+                self.logger.info(f"Compression batch annulee a {i}/{total}", "Toolkit")
+                cancel_result = OperationResult(
+                    success=False,
+                    operation=OperationType.COMPRESS,
+                    input_files=input_files[i:],
+                )
+                cancel_result.message = f"Annule a {i}/{total}"
+                cancel_result.error = "cancelled"
+                results.append(cancel_result)
+                return results
+
             if progress_callback:
                 progress_callback(i / total * 100, f"Compressing {Path(input_path).name}")
 

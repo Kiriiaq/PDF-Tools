@@ -3,13 +3,13 @@ Unit tests for src.modules.annotator -- public API coverage.
 
 Exercises every public method on real fixtures.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
 
 import fitz
 import pytest
-
 from src.modules.annotator import (
     Annotation,
     AnnotationStyle,
@@ -34,8 +34,12 @@ class TestSingleAnnot:
         """
         out = tmp_out / "text_annot.pdf"
         ok = ann.add_text_annotation(
-            str(qa_inputs / "input_nominal.pdf"), str(out),
-            page=0, x=50, y=50, text="Hello",
+            str(qa_inputs / "input_nominal.pdf"),
+            str(out),
+            page=0,
+            x=50,
+            y=50,
+            text="Hello",
         )
         assert ok
         assert out.exists()
@@ -49,8 +53,12 @@ class TestSingleAnnot:
         out = tmp_out / "freetext.pdf"
         style = AnnotationStyle(color="#FF0000", font_size=14)
         ok = ann.add_freetext_annotation(
-            str(qa_inputs / "input_nominal.pdf"), str(out),
-            page=0, rect=(50, 50, 200, 80), text="Free text", style=style,
+            str(qa_inputs / "input_nominal.pdf"),
+            str(out),
+            page=0,
+            rect=(50, 50, 200, 80),
+            text="Free text",
+            style=style,
         )
         # Some PyMuPDF builds reject empty fill_color; accept both outcomes
         # but require the file to be readable when ok=True.
@@ -62,8 +70,10 @@ class TestSingleAnnot:
     def test_highlight_annotation(self, ann: PDFAnnotator, qa_inputs: Path, tmp_out: Path):
         out = tmp_out / "highlight.pdf"
         ok = ann.add_highlight_annotation(
-            str(qa_inputs / "input_nominal.pdf"), str(out),
-            page=0, rect=(50, 50, 250, 70),
+            str(qa_inputs / "input_nominal.pdf"),
+            str(out),
+            page=0,
+            rect=(50, 50, 250, 70),
         )
         assert ok
         assert out.exists()
@@ -76,8 +86,11 @@ class TestSingleAnnot:
         """
         out = tmp_out / "stamp.pdf"
         ok = ann.add_stamp_annotation(
-            str(qa_inputs / "input_nominal.pdf"), str(out),
-            page=0, rect=(50, 50, 150, 100), stamp_name="Approved",
+            str(qa_inputs / "input_nominal.pdf"),
+            str(out),
+            page=0,
+            rect=(50, 50, 150, 100),
+            stamp_name="Approved",
         )
         assert isinstance(ok, bool)
 
@@ -92,7 +105,8 @@ class TestMultipleAnnotations:
             Annotation(type=AnnotationType.TEXT, page=2, x=50, y=50, text="C"),
         ]
         result = ann.add_multiple_annotations(
-            str(qa_inputs / "input_nominal.pdf"), str(out),
+            str(qa_inputs / "input_nominal.pdf"),
+            str(out),
             annots,
         )
         assert result.success
@@ -102,8 +116,12 @@ class TestMultipleAnnotations:
         """Regression test for the single-open optimization."""
         out = tmp_out / "all_pages.pdf"
         result = ann.add_annotation_to_pages(
-            str(qa_inputs / "input_nominal.pdf"), str(out),
-            text="QA", x=50, y=50, pages=None,  # all pages
+            str(qa_inputs / "input_nominal.pdf"),
+            str(out),
+            text="QA",
+            x=50,
+            y=50,
+            pages=None,  # all pages
             annotation_type=AnnotationType.TEXT,
         )
         assert result.success
@@ -115,8 +133,12 @@ class TestMultipleAnnotations:
     def test_add_to_pages_specific(self, ann: PDFAnnotator, qa_inputs: Path, tmp_out: Path):
         out = tmp_out / "two_pages.pdf"
         result = ann.add_annotation_to_pages(
-            str(qa_inputs / "input_nominal.pdf"), str(out),
-            text="QA", x=50, y=50, pages=[0, 2],  # skip middle
+            str(qa_inputs / "input_nominal.pdf"),
+            str(out),
+            text="QA",
+            x=50,
+            y=50,
+            pages=[0, 2],  # skip middle
             annotation_type=AnnotationType.TEXT,
         )
         assert result.success
@@ -139,7 +161,8 @@ class TestCountAndRemove:
     def test_remove_annotations(self, ann: PDFAnnotator, qa_inputs: Path, tmp_out: Path):
         out = tmp_out / "stripped.pdf"
         ok = ann.remove_annotations(
-            str(qa_inputs / "input_annotations.pdf"), str(out),
+            str(qa_inputs / "input_annotations.pdf"),
+            str(out),
         )
         assert ok
         doc = fitz.open(str(out))

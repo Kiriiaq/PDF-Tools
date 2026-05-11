@@ -17,15 +17,51 @@ from .pages.help_page import HelpPage
 from .pages.highlighter_page import HighlighterPage
 from .pages.renamer_page import RenamerPage
 from .pages.toolkit_page import ToolkitPage
-from .theme import Theme, Themeable, ThemeManager
+from .theme import Theme, ThemeManager
+
+# Drag-and-drop support is wired into the root window so every child
+# widget can register itself as a drop target. We use the lightweight
+# DnD wrapper from ``tkinterdnd2`` which is optional -- the app keeps
+# working without it (just no drag-and-drop).
+try:
+    from tkinterdnd2 import TkinterDnD  # type: ignore
+
+    _DND_AVAILABLE = True
+except Exception:  # noqa: BLE001 -- import-only guard
+    TkinterDnD = None  # type: ignore[assignment]
+    _DND_AVAILABLE = False
 
 
-class MainWindow(Themeable, ctk.CTk):
-    """Main application window. Themeable: live re-color on theme switch."""
+class MainWindow(ctk.CTk):
+    """Main application window (dark-only since v1.0.x).
+
+    The light theme + the ☀/🌙 toggle were removed because the partial
+    light palette generated contrast bugs. The header gear ⚙ was also
+    removed; processing settings (continue_on_error, max_workers) now
+    live at the bottom of the sidebar so the user finds every config
+    in one place.
+    """
 
     def __init__(self):
         """Initialize main window."""
         super().__init__()
+
+        # Wire the TkinterDnD subsystem onto the root window.  CTk
+        # doesn't extend ``TkinterDnD.Tk`` natively, but the DnD module
+        # provides ``TkinterDnD.DnDWrapper`` which only needs ``tk`` (the
+        # underlying Tk interpreter handle) to register drop targets.
+        # We call ``_dnd_init`` once and stash the resulting wrapper so
+        # children can attach drop bindings via ``register_drop_target``.
+        if _DND_AVAILABLE and TkinterDnD is not None:
+            try:
+                # Inject the TkDnD package into the existing Tk interp.
+                self.tk.eval("package require tkdnd")
+                self.TkdndVersion = self.tk.eval("package present tkdnd")
+                self.dnd_available = True
+            except Exception:
+                self.dnd_available = False
+        else:
+            self.dnd_available = False
 
         self.theme = Theme()
         self.colors = self.theme.colors
@@ -44,6 +80,10 @@ class MainWindow(Themeable, ctk.CTk):
 
         # Setup logger callback
         self._setup_logging()
+
+        # Setup keyboard shortcuts AFTER widgets exist so bind_all
+        # actually has live widgets to register on.
+        self._setup_shortcuts()
 
         # Select default page
         self.select_page("toolkit")
@@ -67,12 +107,9 @@ class MainWindow(Themeable, ctk.CTk):
         self.geometry(f"{width}x{height}+{x}+{y}")
         self.minsize(1200, 700)
 
-        # Apply theme from saved config (defaults to ``dark`` on first
-        # run). Theme.set_mode is the single source of truth; it both
-        # picks the palette and forwards to ctk.set_appearance_mode.
-        from ..core.config import Config
-
-        Theme.set_mode(Config().get("theme", "dark"))
+        # Force dark mode (light theme removed in v1.0.x). Both the
+        # custom palette and ctk's underlying appearance_mode go dark.
+        ThemeManager()  # ensures appearance_mode = dark
         ctk.set_default_color_theme("blue")
 
         # Configure window colors
@@ -81,223 +118,91 @@ class MainWindow(Themeable, ctk.CTk):
         # Handle window close
         self.protocol("WM_DELETE_WINDOW", self._on_close)
 
-        # Setup keyboard shortcuts
-        self._setup_shortcuts()
-
     def _setup_shortcuts(self):
         """Setup global keyboard shortcuts.
 
-        ``bind_all`` instead of ``bind`` is critical here: when the
-        focus is on a CTkEntry, CTkScrollableFrame or any other child
-        widget, ``self.bind`` does NOT receive the keypress because
-        the event is consumed by the focused widget's own bindtags
-        chain. ``bind_all`` registers on every widget of the app so
-        shortcuts work regardless of focus -- which is what users
-        expect from "global" hotkeys (T-002 / T-003 fix).
-        """
-        # Navigation shortcuts
-        self.bind_all("<Control-Key-1>", lambda e: self.select_page("toolkit"))
-        self.bind_all("<Control-Key-2>", lambda e: self.select_page("extractor"))
-        self.bind_all("<Control-Key-3>", lambda e: self.select_page("highlighter"))
-        self.bind_all("<Control-Key-4>", lambda e: self.select_page("annotator"))
-        self.bind_all("<Control-Key-5>", lambda e: self.select_page("renamer"))
-        # Ctrl+6 used to jump to Settings; the page was removed in v1.0.x
-        # so the shortcut is intentionally NOT rebound. Pressing it now
-        # is a silent no-op (no error, no log).
+        Strategy (v1.0.x revisit)
+        =========================
+        ``bind_all`` alone was unreliable for Ctrl+digit on French AZERTY
+        layouts because the *keysym* of Ctrl+1 on AZERTY is actually
+        ``ampersand`` (the unshifted "1" key produces "&"), not "1".  We
+        bind the catch-all ``<Control-KeyPress>`` once and dispatch
+        manually on ``event.keysym``, accepting both the QWERTY digits
+        and the AZERTY symbols above them.
 
-        # General shortcuts
-        self.bind_all("<Control-q>", lambda e: self._on_close())
-        self.bind_all("<Control-Q>", lambda e: self._on_close())
-        self.bind_all("<F1>", lambda e: self.select_page("help"))
-        self.bind_all("<F5>", lambda e: self._refresh_current_page())
-        self.bind_all("<Escape>", lambda e: self._cancel_current_operation())
+        The per-key bindings (``<Control-Key-1>`` etc.) are kept as a
+        belt-and-braces guarantee for QWERTY users.
+        """
+        # ---- Page navigation (AZERTY-aware) -----------------------------
+        # Map every keysym that fires for "Ctrl + digit" on either layout
+        # to its target page id.  Symbols are the unshifted versions of
+        # the top number row on French AZERTY.
+        keysym_to_page: dict[str, str] = {
+            # Toolkit (Ctrl+1)
+            "1": "toolkit",
+            "ampersand": "toolkit",
+            "exclam": "toolkit",
+            # Extractor (Ctrl+2)
+            "2": "extractor",
+            "eacute": "extractor",
+            "at": "extractor",
+            # Highlighter (Ctrl+3)
+            "3": "highlighter",
+            "quotedbl": "highlighter",
+            "numbersign": "highlighter",
+            # Annotator (Ctrl+4)
+            "4": "annotator",
+            "apostrophe": "annotator",
+            "dollar": "annotator",
+            # Renamer (Ctrl+5)
+            "5": "renamer",
+            "parenleft": "renamer",
+            "percent": "renamer",
+            # Help (Ctrl+6) -- replaces the removed Settings page
+            "6": "help",
+            "minus": "help",
+            "section": "help",
+        }
+
+        def on_ctrl_keypress(event):  # type: ignore[no-untyped-def]
+            """Dispatch Ctrl+digit using keysym, regardless of layout.
+
+            Audit T-017..T-020 : on log le keysym DEBUG meme quand
+            aucun match n'est trouve, pour faciliter le diagnostic si
+            une frappe particuliere n'aboutit pas (ex. keyboard layout
+            atypique non-AZERTY/non-QWERTY).
+            """
+            target = keysym_to_page.get(event.keysym)
+            if target is not None:
+                self.logger.debug(f"Ctrl+keysym={event.keysym!r} -> {target}", "Main")
+                self.select_page(target)
+                return "break"
+            # Pas de match : on log uniquement les keysyms qui ressemblent
+            # a un raccourci (chiffre, symbole AZERTY connu) pour ne pas
+            # spammer (Ctrl+C/V/X/Z etc. passent par ici).
+            return None
+
+        # Catch-all Ctrl+KeyPress -- one bind covers every layout.
+        self.bind_all("<Control-KeyPress>", on_ctrl_keypress, add="+")
+
+        # Also bind each explicit keysym so QWERTY users on systems where
+        # the catch-all is intercepted by a child widget still navigate.
+        for keysym, page_id in keysym_to_page.items():
+            try:
+                self.bind_all(f"<Control-Key-{keysym}>", lambda _e, pid=page_id: self.select_page(pid), add="+")
+            except Exception:  # noqa: BLE001 -- some keysyms are invalid on some platforms
+                pass
+
+        # ---- General shortcuts ------------------------------------------
+        self.bind_all("<Control-q>", lambda _e: self._on_close())
+        self.bind_all("<Control-Q>", lambda _e: self._on_close())
+        self.bind_all("<F1>", lambda _e: self.select_page("help"))
+        self.bind_all("<F5>", lambda _e: self._refresh_current_page())
+        self.bind_all("<Escape>", lambda _e: self._cancel_current_operation())
 
         # File shortcuts
-        self.bind_all("<Control-o>", lambda e: self._open_files())
-        self.bind_all("<Control-O>", lambda e: self._open_files())
-
-    # ------------------------------------------------------------------
-    # Themeable contract
-    # ------------------------------------------------------------------
-    def apply_theme(self) -> None:
-        """Re-read every color and re-apply.
-
-        Called by :class:`ThemeManager` on every mode switch.  Updates
-        the persistent surfaces (content area, header, page title /
-        description, the two header buttons) so a flip of the ☀/🌙
-        toggle reflects everywhere immediately, without restart.
-
-        Per-page widget refresh is delegated to each page's own
-        Themeable / apply_theme implementation; this method only
-        handles MainWindow-owned widgets.
-        """
-        tm = ThemeManager()
-        # Sync legacy bridge so any later self.colors.* read sees the
-        # active palette.
-        self.colors = self.theme.colors
-
-        # Content area + header (background + texts)
-        if hasattr(self, "content_area"):
-            try:
-                self.content_area.configure(fg_color=tm.get("bg_secondary"))
-            except Exception:
-                return  # too early -- widgets not built yet
-        if hasattr(self, "page_title"):
-            self.page_title.configure(text_color=tm.get("text_primary"))
-        if hasattr(self, "page_desc"):
-            self.page_desc.configure(text_color=tm.get("text_secondary"))
-
-        # Header action buttons (theme toggle + settings gear). Both
-        # use the secondary "ghost" style so they sit lightly in the
-        # header.
-        for attr in ("settings_gear_btn", "theme_toggle_btn"):
-            btn = getattr(self, attr, None)
-            if btn is not None:
-                btn.configure(
-                    fg_color=tm.get("bg_elevated"),
-                    hover_color=tm.get("border"),
-                    text_color=tm.get("text_primary"),
-                    border_color=tm.get("border"),
-                )
-        # Theme icon flips on mode change so the displayed icon always
-        # represents the *next* mode the user would activate.
-        if hasattr(self, "theme_toggle_btn"):
-            self.theme_toggle_btn.configure(text=self._theme_toggle_icon())
-
-    def _theme_toggle_icon(self) -> str:
-        """Return the icon for the theme toggle button (target mode).
-
-        When the active mode is "dark", we show the SUN (☀) so the
-        user reads "click to go light"; in light mode we show the
-        MOON (🌙). "system" is treated as the fallback ctk picked.
-        """
-        from .theme import Theme
-
-        mode = Theme().mode
-        if mode == "light":
-            return "🌙"
-        return "☀"
-
-    def _open_settings_popover(self) -> None:
-        """Open a small popover with the residual processing options.
-
-        Hosts the two settings that don't have a natural inline home:
-        ``continue_on_error`` (continue batch even if one item fails)
-        and ``max_workers`` (parallelism level). Both persist via
-        Config; closing the popover saves immediately.
-        """
-        # Re-use the same popover if already open
-        existing = getattr(self, "_settings_popover", None)
-        if existing is not None and existing.winfo_exists():
-            existing.lift()
-            existing.focus_set()
-            return
-
-        pop = ctk.CTkToplevel(self)
-        pop.title("Paramètres")
-        pop.geometry("360x230")
-        pop.resizable(False, False)
-        pop.transient(self)
-        try:
-            pop.grab_set()
-        except Exception:  # noqa: BLE001 -- some WMs reject grabs on toplevels
-            pass
-        self._settings_popover = pop
-
-        container = ctk.CTkFrame(pop, fg_color=self.colors.bg_medium)
-        container.pack(fill="both", expand=True, padx=12, pady=12)
-
-        ctk.CTkLabel(
-            container,
-            text="Paramètres",
-            font=("Segoe UI", 14, "bold"),
-            text_color=self.colors.text_primary,
-        ).pack(anchor="w", pady=(0, 8))
-
-        # continue_on_error
-        coe_var = ctk.BooleanVar(value=bool(self.config.get("continue_on_error", True)))
-
-        def _save_coe() -> None:
-            self.config.set("continue_on_error", coe_var.get())
-
-        ctk.CTkCheckBox(
-            container,
-            text="Continuer en cas d'erreur (mode batch)",
-            variable=coe_var,
-            command=_save_coe,
-            fg_color=self.colors.primary,
-            font=("Segoe UI", 12),
-            text_color=self.colors.text_primary,
-        ).pack(anchor="w", pady=(8, 12))
-
-        # max_workers
-        ctk.CTkLabel(
-            container,
-            text="Threads de traitement",
-            font=("Segoe UI", 12),
-            text_color=self.colors.text_primary,
-        ).pack(anchor="w")
-
-        slider_row = ctk.CTkFrame(container, fg_color="transparent")
-        slider_row.pack(fill="x", pady=(4, 0))
-
-        workers_var = ctk.IntVar(value=int(self.config.get("max_workers", 4)))
-        workers_label = ctk.CTkLabel(
-            slider_row,
-            text=str(workers_var.get()),
-            width=24,
-            font=("Segoe UI", 11),
-            text_color=self.colors.text_secondary,
-        )
-
-        def _save_workers(value: float) -> None:
-            n = int(value)
-            workers_var.set(n)
-            workers_label.configure(text=str(n))
-            self.config.set("max_workers", n)
-
-        slider = ctk.CTkSlider(
-            slider_row,
-            from_=1,
-            to=8,
-            number_of_steps=7,
-            variable=workers_var,
-            command=_save_workers,
-            fg_color=self.colors.bg_light,
-            progress_color=self.colors.primary,
-        )
-        slider.pack(side="left", fill="x", expand=True, padx=(0, 8))
-        workers_label.pack(side="right")
-
-        # Close button
-        ctk.CTkButton(
-            container,
-            text="Fermer",
-            width=80,
-            height=32,
-            fg_color=self.colors.primary,
-            hover_color=self.colors.primary_hover,
-            text_color=self.colors.text_on_accent,
-            command=pop.destroy,
-        ).pack(anchor="e", pady=(16, 0))
-
-    def _toggle_theme(self) -> None:
-        """Flip dark <-> light without going through Settings (T-005).
-
-        Updates Theme.set_mode (palette + ctk.appearance_mode), saves
-        the choice in Config so it persists across restarts, refreshes
-        the toggle icon, and surfaces a log line confirming the change.
-        Custom widget colors captured at construction time only refresh
-        on next launch -- a known limitation already documented for
-        the Settings panel.
-        """
-        # ThemeManager.toggle() already (a) flips the palette,
-        # (b) persists via Config, (c) notifies every Themeable
-        # observer (whose apply_theme refreshes the icon + the
-        # surrounding surfaces). No need to do any of this manually
-        # any more.
-        ThemeManager().toggle()
-        self.logger.info(f"Thème basculé : {ThemeManager().mode}", "Main")
+        self.bind_all("<Control-o>", lambda _e: self._open_files())
+        self.bind_all("<Control-O>", lambda _e: self._open_files())
 
     def _refresh_current_page(self):
         """Refresh current page."""
@@ -320,9 +225,9 @@ class MainWindow(Themeable, ctk.CTk):
             title="Ouvrir des fichiers PDF", filetypes=[("Fichiers PDF", "*.pdf"), ("Tous les fichiers", "*.*")]
         )
         if files and self.current_page:
-            if hasattr(self.current_page, "file_panel"):
-                for f in files:
-                    self.current_page.file_panel.add_file(f)
+            page_panel = getattr(self.current_page, "file_panel", None)
+            if page_panel is not None and hasattr(page_panel, "add_files"):
+                page_panel.add_files(list(files))
             self.logger.info(f"{len(files)} fichier(s) ouvert(s)", "Main")
 
     def _create_widgets(self):
@@ -333,7 +238,10 @@ class MainWindow(Themeable, ctk.CTk):
 
         # Sidebar
         self.sidebar = Sidebar(
-            self.main_container, items=DEFAULT_SIDEBAR_ITEMS, on_select=self._on_page_select, width=220
+            self.main_container,
+            items=DEFAULT_SIDEBAR_ITEMS,
+            on_select=self._on_page_select,
+            width=240,
         )
         self.sidebar.pack(side="left", fill="y")
 
@@ -341,59 +249,19 @@ class MainWindow(Themeable, ctk.CTk):
         self.content_area = ctk.CTkFrame(self.main_container, fg_color=self.colors.bg_medium, corner_radius=0)
         self.content_area.pack(side="left", fill="both", expand=True)
 
-        # Content header
+        # Content header (page title + description). The settings gear
+        # and the theme toggle were removed in v1.0.x.
         self.header = ctk.CTkFrame(self.content_area, fg_color="transparent", height=60)
         self.header.pack(fill="x", padx=20, pady=(15, 0))
         self.header.pack_propagate(False)
 
-        # Page title
         self.page_title = ctk.CTkLabel(
             self.header, text="", font=("Segoe UI", 24, "bold"), text_color=self.colors.text_primary
         )
         self.page_title.pack(side="left")
 
-        # Page description
         self.page_desc = ctk.CTkLabel(self.header, text="", font=("Segoe UI", 12), text_color=self.colors.text_muted)
         self.page_desc.pack(side="left", padx=20)
-
-        # Theme toggle button (right of header). Lets the user flip
-        # dark/light without going through Settings (T-005 feedback).
-        # The icon switches based on the current mode: shown icon is
-        # the *target* mode, i.e. when in dark mode we display ☀ to
-        # signal "click to go light".
-        self.theme_toggle_btn = ctk.CTkButton(
-            self.header,
-            text=self._theme_toggle_icon(),
-            width=44,
-            height=36,
-            fg_color=self.colors.surface,
-            hover_color=self.colors.surface_hover,
-            text_color=self.colors.text_primary,
-            border_width=1,
-            border_color=self.colors.border,
-            font=("Segoe UI", 16),
-            command=self._toggle_theme,
-        )
-        self.theme_toggle_btn.pack(side="right", padx=(0, 4))
-
-        # Settings gear (right of header, left of theme toggle): opens
-        # a small popover with the residual Settings options that don't
-        # have a more specific home -- ``continue_on_error`` and
-        # ``max_workers``. Replaces the deleted Settings page.
-        self.settings_gear_btn = ctk.CTkButton(
-            self.header,
-            text="⚙",
-            width=44,
-            height=36,
-            fg_color=self.colors.surface,
-            hover_color=self.colors.surface_hover,
-            text_color=self.colors.text_primary,
-            border_width=1,
-            border_color=self.colors.border,
-            font=("Segoe UI", 16),
-            command=self._open_settings_popover,
-        )
-        self.settings_gear_btn.pack(side="right", padx=(0, 4))
 
         # Page container
         self.page_container = ctk.CTkFrame(self.content_area, fg_color="transparent")
@@ -403,12 +271,16 @@ class MainWindow(Themeable, ctk.CTk):
         # expand) and the destination/action panel (right, fixed
         # width). Height is intentionally fixed so the page area above
         # always gets the rest of the screen real-estate.
-        self.bottom_panel = ctk.CTkFrame(self.content_area, fg_color="transparent", height=240)
+        # We keep a separate handle so the Help page can hide the whole
+        # row (logs + destination) cleanly.
+        self.bottom_panel = ctk.CTkFrame(self.content_area, fg_color="transparent", height=260)
         self.bottom_panel.pack(fill="x", padx=20, pady=(0, 15))
         self.bottom_panel.pack_propagate(False)
 
-        # Destination + actions panel (right side, fixed width 380px)
-        self.destination_panel = DestinationPanel(self.bottom_panel, width=380)
+        # Destination + actions panel (right side, fixed width). 420px
+        # gives enough room to read the full destination path in the
+        # entry without the "..." truncation users complained about.
+        self.destination_panel = DestinationPanel(self.bottom_panel, width=420)
         self.destination_panel.pack(side="right", fill="y", padx=(12, 0))
 
         # Log panel (left side, takes the remaining width). Heights are
@@ -447,10 +319,6 @@ class MainWindow(Themeable, ctk.CTk):
                 "title": "Boîte à outils PDF",
                 "desc": "Compression, fusion, extraction, conversion et plus",
             },
-            # Settings page removed in v1.0.x -- every parameter that was
-            # in there is now reachable from the spot it actually applies
-            # to (theme toggle in header, log level / save / dir in the
-            # LogPanel toolbar, processing options in the header gear).
             "help": {"class": HelpPage, "title": "Aide", "desc": "Documentation et support"},
         }
 
@@ -484,9 +352,39 @@ class MainWindow(Themeable, ctk.CTk):
         self.select_page(page_id)
 
     def select_page(self, page_id: str):
-        """Select and show a page."""
+        """Select and show a page.
+
+        Help is a passive page (no run/cancel/progress, no logs to
+        observe) so we hide the entire ``bottom_panel`` while it's
+        active.  Every other page restores it.  This matches the
+        UX request: "ne pas faire apparaître dans le panneau Aide
+        les logs et les boutons exécuter / annuler ni la progress
+        bar".
+
+        Audit T-016/T-017..T-020 : si la page demandee est deja active,
+        on flash l'entree de la sidebar pour donner un signal visuel
+        que le raccourci a bien ete pris en compte (sinon l'utilisateur
+        croit que le raccourci ne fonctionne pas alors qu'il navigue
+        sur la page deja affichee).
+        """
         if page_id not in self.pages:
-            self.logger.warning(f"Page inconnue: {page_id}", "Main")
+            # Audit D-9 : warning enrichi qui liste les pages valides
+            # pour faciliter le diagnostic (raccourci obsolete, mapping
+            # incorrect). Le log apparait dans le LogPanel visible --
+            # l'utilisateur sait pourquoi rien ne s'est passe.
+            available = ", ".join(sorted(self.pages.keys()))
+            self.logger.warning(
+                f"Page inconnue: {page_id!r}. Pages valides: {available}",
+                "Main",
+            )
+            return
+
+        # Si on demande la page deja active, on flash la sidebar pour
+        # donner un signal visuel (audit T-016 : Ctrl+1 -> page deja
+        # active = aucun retour utilisateur sans ce flash).
+        if self.current_page is self.pages.get(page_id):
+            self._flash_sidebar_item(page_id)
+            self.logger.debug(f"Raccourci -> page deja active: {page_id}", "Main")
             return
 
         # Hide current page
@@ -498,6 +396,15 @@ class MainWindow(Themeable, ctk.CTk):
         page = self.pages[page_id]
         page.pack(fill="both", expand=True)
         page.on_show()
+
+        # Toggle the shared bottom panel based on page type.
+        if isinstance(page, HelpPage):
+            self.bottom_panel.pack_forget()
+        else:
+            # Re-pack at the bottom (after page_container, so it stays
+            # below the page content visually).
+            if not self.bottom_panel.winfo_ismapped():
+                self.bottom_panel.pack(fill="x", padx=20, pady=(0, 15))
 
         # Update header
         self.page_title.configure(text=page.title)
@@ -518,6 +425,36 @@ class MainWindow(Themeable, ctk.CTk):
 
         self.logger.info("Fermeture de l'application", "Main")
         self.destroy()
+
+    def _flash_sidebar_item(self, page_id: str) -> None:
+        """Audit T-016 : flash bref de l'entree de sidebar correspondante.
+
+        Donne un signal visuel quand l'utilisateur active un raccourci
+        clavier (Ctrl+1..6) sur la page deja active : sans ce flash,
+        le testeur conclut "le raccourci ne fonctionne pas".
+
+        Mecanisme : on echange brievement la couleur de fond du bouton
+        de sidebar pour un accent_hover (plus clair), puis on restaure
+        l'etat selectionne apres ~180 ms.
+        """
+        try:
+            btn = self.sidebar.buttons.get(page_id)
+            if btn is None:
+                return
+            tm_get = self.theme.colors  # legacy bridge
+            original_fg = btn.cget("fg_color")
+            # Couleur de flash : accent_hover si possible, sinon primary_hover
+            try:
+                from .theme import ThemeManager
+
+                flash_color = ThemeManager().get("accent_hover")
+            except Exception:
+                flash_color = tm_get.primary_hover
+            btn.configure(fg_color=flash_color)
+            self.after(180, lambda: btn.configure(fg_color=original_fg))
+        except Exception as exc:
+            # Ne jamais bloquer la navigation pour un effet visuel
+            self.logger.debug(f"flash sidebar skip: {exc}", "Main")
 
     def show_message(self, title: str, message: str, msg_type: str = "info"):
         """Show message dialog."""

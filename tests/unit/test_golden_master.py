@@ -9,6 +9,7 @@ regenerated.
 Regenerate:  pytest tests/unit/test_golden_master.py --golden-update
 (see _golden_compare for behaviour)
 """
+
 from __future__ import annotations
 
 import json
@@ -29,8 +30,7 @@ def _golden_compare(name: str, payload: dict | list) -> None:
     Set env var ``GOLDEN_UPDATE=1`` to force regeneration.
     """
     path = GOLDEN_DIR / f"{name}.json"
-    serialised = json.dumps(payload, indent=2, sort_keys=True,
-                              ensure_ascii=False, default=str)
+    serialised = json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False, default=str)
     if UPDATE or not path.exists():
         path.write_text(serialised, encoding="utf-8")
         if not UPDATE:
@@ -40,7 +40,8 @@ def _golden_compare(name: str, payload: dict | list) -> None:
     assert serialised == expected, (
         f"Golden master mismatch for {name}.\n"
         f"To accept the new output, rerun with GOLDEN_UPDATE=1.\n"
-        f"Or compare:\n  diff <(echo '{expected}') <(echo '{serialised}')")
+        f"Or compare:\n  diff <(echo '{expected}') <(echo '{serialised}')"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -48,6 +49,7 @@ def _golden_compare(name: str, payload: dict | list) -> None:
 # ---------------------------------------------------------------------------
 def test_golden_renamer_extract_metadata(qa_inputs: Path):
     from src.modules.renamer import PDFRenamer
+
     md = PDFRenamer().extract_metadata(str(qa_inputs / "input_nominal.pdf"))
     payload = {
         "title": getattr(md, "title", None),
@@ -65,6 +67,7 @@ def test_golden_renamer_extract_metadata(qa_inputs: Path):
 # ---------------------------------------------------------------------------
 def test_golden_renamer_build_filename(qa_inputs: Path):
     from src.modules.renamer import PDFRenamer
+
     r = PDFRenamer()
     md = r.extract_metadata(str(qa_inputs / "input_nominal.pdf"))
     payloads = {}
@@ -78,6 +81,7 @@ def test_golden_renamer_build_filename(qa_inputs: Path):
 # ---------------------------------------------------------------------------
 def test_golden_pdf_engine_get_metadata(qa_inputs: Path):
     from src.core.pdf_engine import PDFEngine
+
     eng = PDFEngine()
     payloads = {}
     for f in ["input_nominal.pdf", "input_annotations.pdf", "input_vide.pdf"]:
@@ -91,8 +95,7 @@ def test_golden_pdf_engine_get_metadata(qa_inputs: Path):
                 "encrypted": md.encrypted,
             }
         except Exception as exc:
-            payloads[f] = {"error": type(exc).__name__,
-                           "msg": str(exc)[:80]}
+            payloads[f] = {"error": type(exc).__name__, "msg": str(exc)[:80]}
     _golden_compare("pdf_engine_get_metadata_three_inputs", payloads)
 
 
@@ -101,18 +104,16 @@ def test_golden_pdf_engine_get_metadata(qa_inputs: Path):
 # ---------------------------------------------------------------------------
 def test_golden_validators(qa_inputs: Path, tmp_out: Path):
     from src.utils.validators import Validators
+
     payloads = {
         "validate_pdf_file_nominal": {
-            "valid": Validators.validate_pdf_file(
-                str(qa_inputs / "input_nominal.pdf"))[0],
+            "valid": Validators.validate_pdf_file(str(qa_inputs / "input_nominal.pdf"))[0],
         },
         "validate_pdf_file_corrupted": {
-            "valid": Validators.validate_pdf_file(
-                str(qa_inputs / "input_corrompu.pdf"))[0],
+            "valid": Validators.validate_pdf_file(str(qa_inputs / "input_corrompu.pdf"))[0],
         },
         "validate_pdf_file_missing": {
-            "valid": Validators.validate_pdf_file(
-                str(qa_inputs / "does_not_exist.pdf"))[0],
+            "valid": Validators.validate_pdf_file(str(qa_inputs / "does_not_exist.pdf"))[0],
         },
         "validate_color_hex_yellow": {
             "valid": Validators.validate_color("#FFFF00")[0],
@@ -144,6 +145,7 @@ def test_golden_validators(qa_inputs: Path, tmp_out: Path):
 # ---------------------------------------------------------------------------
 def test_golden_extractor_annotations(qa_inputs: Path):
     from src.modules.extractor import PDFExtractor
+
     res = PDFExtractor().extract_annotations(
         str(qa_inputs / "input_annotations.pdf"),
         include_screenshots=False,
@@ -166,6 +168,7 @@ def test_golden_extractor_annotations(qa_inputs: Path):
 # ---------------------------------------------------------------------------
 def test_golden_highlighter_four_modes(qa_inputs: Path, tmp_out: Path):
     from src.modules.highlighter import HighlightWord, PDFHighlighter
+
     h = PDFHighlighter()
     payloads = {}
     for case in [True, False]:
@@ -174,8 +177,8 @@ def test_golden_highlighter_four_modes(qa_inputs: Path, tmp_out: Path):
             res = h.highlight_words(
                 str(qa_inputs / "input_nominal.pdf"),
                 str(tmp_out / f"hl_{mode}.pdf"),
-                [HighlightWord(word="Test", color="#FFFF00",
-                                case_sensitive=case, whole_word=whole)])
+                [HighlightWord(word="Test", color="#FFFF00", case_sensitive=case, whole_word=whole)],
+            )
             payloads[mode] = {
                 "success": res.success,
                 "total_highlights": res.total_highlights,
