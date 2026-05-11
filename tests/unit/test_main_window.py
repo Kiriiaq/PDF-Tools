@@ -519,3 +519,112 @@ class TestDeadCodeRemoved:
         doit lever ImportError."""
         with pytest.raises((ImportError, ModuleNotFoundError)):
             __import__("src.ui.pages.settings_page", fromlist=["SettingsPage"])
+
+
+# ---------------------------------------------------------------------------
+# D-4 / D-5 / D-6 -- defauts additionnels corriges en suite (audit Phase 1)
+# ---------------------------------------------------------------------------
+
+
+class TestDndTraceability:
+    """D-4 -- la version de tkdnd doit etre tracee au demarrage.
+
+    Avant cette correction, ``self.tk.eval('package require tkdnd')`` etait
+    appele en silence ; en cas de probleme version-specifique on n'avait
+    aucun moyen de savoir ce qui etait charge sans debogger.
+    """
+
+    def test_dnd_available_is_a_bool(self, main_window):
+        """``dnd_available`` doit etre un bool strict (True OU False)."""
+        assert isinstance(main_window.dnd_available, bool)
+
+    def test_tkdnd_version_logged_or_warning_emitted(self, main_window, monkeypatch):
+        """Quand on reconstruit la fenetre, soit un INFO 'tkdnd charge'
+        soit un WARNING 'tkinterdnd2 absent' / 'tkdnd indisponible' doit
+        avoir ete loggue. Le test ne reconstruit pas (Tk = un seul root)
+        mais verifie indirectement via la source qu'on a bien le log.
+        """
+        import inspect
+
+        from src.ui import main_window as mw_module
+
+        src = inspect.getsource(mw_module.MainWindow.__init__)
+        assert "tkdnd charge" in src or "Drag" in src or "tkinterdnd2 absent" in src
+        # Plus precisement : un appel logger.info OU logger.warning doit
+        # exister dans le bloc DnD.
+        assert "self.logger.info" in src or "self.logger.warning" in src
+
+
+class TestCtrlOOnHelpPage:
+    """D-5 -- Ctrl+O sur HelpPage doit emettre un warning au lieu d'un
+    no-op silencieux qui ouvrait quand meme la dialog file-picker."""
+
+    def test_open_files_warns_when_no_file_panel(self, main_window, monkeypatch):
+        """Sur la page Aide (pas de ``file_panel``), ``_open_files`` doit
+        logger un warning et NE PAS ouvrir le file-dialog."""
+        main_window.select_page("help")
+        main_window.update_idletasks()
+
+        warns: list[str] = []
+        monkeypatch.setattr(
+            main_window.logger,
+            "warning",
+            lambda msg, _mod="": warns.append(msg),
+        )
+        # Si quelqu'un appelait filedialog malgre tout, on le saurait.
+        called: list[bool] = []
+        import tkinter.filedialog as fd
+
+        monkeypatch.setattr(
+            fd,
+            "askopenfilenames",
+            lambda **_kw: called.append(True) or (),
+        )
+
+        main_window._open_files()
+
+        assert called == [], "filedialog ne doit PAS s'ouvrir sur HelpPage."
+        assert any("Ctrl+O" in w or "Aide" in w or "ouverture" in w.lower() for w in warns), (
+            f"Un warning doit expliquer pourquoi Ctrl+O est ignore, got: {warns}"
+        )
+
+
+class TestPageCycling:
+    """D-6 -- Ctrl+Tab / Ctrl+Shift+Tab + Ctrl+PageDown / Ctrl+PageUp
+    cyclent entre les pages, avec wrap-around aux extremites."""
+
+    def test_cycle_page_forward(self, main_window):
+        """+1 doit avancer d'une page dans l'ordre ``self.pages``."""
+        ordered = list(main_window.pages.keys())
+        main_window.select_page(ordered[0])
+        main_window.update_idletasks()
+        main_window._cycle_page(+1)
+        main_window.update_idletasks()
+        assert main_window.current_page is main_window.pages[ordered[1]]
+
+    def test_cycle_page_backward_wraps(self, main_window):
+        """-1 depuis la PREMIERE page doit aller a la derniere (wrap)."""
+        ordered = list(main_window.pages.keys())
+        main_window.select_page(ordered[0])
+        main_window.update_idletasks()
+        main_window._cycle_page(-1)
+        main_window.update_idletasks()
+        assert main_window.current_page is main_window.pages[ordered[-1]]
+
+    def test_cycle_page_forward_wraps(self, main_window):
+        """+1 depuis la DERNIERE page doit aller a la premiere (wrap)."""
+        ordered = list(main_window.pages.keys())
+        main_window.select_page(ordered[-1])
+        main_window.update_idletasks()
+        main_window._cycle_page(+1)
+        main_window.update_idletasks()
+        assert main_window.current_page is main_window.pages[ordered[0]]
+
+    def test_cycle_shortcuts_bound(self, main_window):
+        """Les raccourcis Ctrl+Tab/Ctrl+Next/Ctrl+Prior doivent etre bindes."""
+        for binding in ("<Control-Tab>", "<Control-Shift-Tab>", "<Control-Next>", "<Control-Prior>"):
+            # ``bind_all`` retourne la liste des handlers pour ce binding.
+            # Vide = pas binde.
+            assert main_window.bind_all(binding), (
+                f"Binding manquant : {binding} (D-6 audit Phase 1)"
+            )

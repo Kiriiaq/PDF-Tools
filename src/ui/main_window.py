@@ -70,21 +70,45 @@ class MainWindow(ctk.CTk):
         # underlying Tk interpreter handle) to register drop targets.
         # We call ``_dnd_init`` once and stash the resulting wrapper so
         # children can attach drop bindings via ``register_drop_target``.
+        # D-4 (audit Phase 1) : initialiser le logger AVANT le bloc DnD
+        # pour qu'on puisse tracer la version tkdnd chargee. Le helper
+        # ``get_logger()`` est idempotent (singleton) et thread-safe.
+        self.theme = Theme()
+        self.colors = self.theme.colors
+        self.config = Config()
+        self.logger = get_logger()
+
         if _DND_AVAILABLE and TkinterDnD is not None:
             try:
                 # Inject the TkDnD package into the existing Tk interp.
                 self.tk.eval("package require tkdnd")
                 self.TkdndVersion = self.tk.eval("package present tkdnd")
                 self.dnd_available = True
-            except Exception:
+                # D-4 : trace explicite de la version chargee pour
+                # faciliter le diagnostic en cas de bug DnD specifique
+                # a une version (ex. tkdnd 2.9 vs 2.10 sur Windows).
+                self.logger.info(
+                    f"tkdnd charge — version {self.TkdndVersion}",
+                    "Main",
+                )
+            except Exception as exc:
                 self.dnd_available = False
+                # D-4 : log explicite de l'echec (auparavant silencieux),
+                # avec la classe d'erreur pour distinguer "package not
+                # found" de "platform mismatch" etc.
+                self.logger.warning(
+                    f"tkdnd indisponible ({type(exc).__name__}: {exc}) "
+                    "— drag-and-drop desactive",
+                    "Main",
+                )
         else:
             self.dnd_available = False
-
-        self.theme = Theme()
-        self.colors = self.theme.colors
-        self.config = Config()
-        self.logger = get_logger()
+            # D-4 : signal explicite quand tkinterdnd2 n'est meme pas
+            # importable (pip uninstall, build PyInstaller sans bundle...).
+            self.logger.warning(
+                "tkinterdnd2 absent du runtime — drag-and-drop desactive",
+                "Main",
+            )
 
         # Configure window
         self._configure_window()
@@ -230,12 +254,48 @@ class MainWindow(ctk.CTk):
         self.bind_all("<Control-o>", lambda _e: self._open_files())
         self.bind_all("<Control-O>", lambda _e: self._open_files())
 
+        # ---- Page cycling (D-6 audit Phase 1) --------------------------
+        # Ctrl+Tab / Ctrl+Shift+Tab + Ctrl+PageDown / Ctrl+PageUp pour
+        # naviguer entre les pages sans toucher la souris. Convention
+        # Windows standard (Chrome, Firefox, Notepad++...). L'ordre
+        # suit ``DEFAULT_SIDEBAR_ITEMS`` + l'entree Aide a la fin.
+        self.bind_all("<Control-Tab>", lambda _e: self._cycle_page(+1))
+        self.bind_all("<Control-Shift-Tab>", lambda _e: self._cycle_page(-1))
+        self.bind_all("<Control-Next>", lambda _e: self._cycle_page(+1))    # PageDown
+        self.bind_all("<Control-Prior>", lambda _e: self._cycle_page(-1))   # PageUp
+
     def _refresh_current_page(self):
         """Refresh current page."""
         if self.current_page:
             self.current_page.on_hide()
             self.current_page.on_show()
             self.logger.info("Page actualisee", "Main")
+
+    def _cycle_page(self, delta: int) -> None:
+        """Cycle through pages (D-6 audit Phase 1).
+
+        ``delta = +1`` -> page suivante, ``delta = -1`` -> precedente.
+        Wraps around : depuis Aide (derniere page) -> Toolkit (premiere).
+
+        L'ordre suit l'ordre d'insertion dans ``self.pages`` qui matche
+        ``DEFAULT_SIDEBAR_ITEMS`` + Aide a la fin. Pas de logique speciale
+        pour Help (le shortcut le traverse normalement) -- l'utilisateur
+        peut revenir en arriere par Ctrl+Shift+Tab.
+        """
+        if not self.pages:
+            return
+        ordered_ids = list(self.pages.keys())
+        current_id = next(
+            (pid for pid, page in self.pages.items() if page is self.current_page),
+            ordered_ids[0],
+        )
+        try:
+            idx = ordered_ids.index(current_id)
+        except ValueError:
+            idx = 0
+        next_idx = (idx + delta) % len(ordered_ids)
+        next_id = ordered_ids[next_idx]
+        self.select_page(next_id)
 
     def _cancel_current_operation(self):
         """Cancel current operation if any.
@@ -261,16 +321,38 @@ class MainWindow(ctk.CTk):
         self.logger.info("Annulation demandée via Échap", "Main")
 
     def _open_files(self):
-        """Open file dialog for current page."""
+        """Open file dialog for current page.
+
+        D-5 (audit Phase 1) : si la page courante n'a pas de
+        ``file_panel`` (typiquement HelpPage), on previent l'utilisateur
+        via le log AVANT d'ouvrir le file-dialog -- inutile de lui faire
+        choisir des fichiers pour ensuite les ignorer silencieusement.
+        L'ancien comportement etait un no-op total quand la page ne
+        gerait pas de fichiers (l'utilisateur cliquait Ctrl+O et ne
+        savait pas pourquoi rien ne se passait).
+        """
+        cp = self.current_page
+        page_panel = getattr(cp, "file_panel", None) if cp is not None else None
+
+        # D-5 : feedback explicite quand la page ne supporte pas
+        # l'ouverture de fichiers (HelpPage). Pas de file-dialog stub
+        # qui laisse penser que l'action a fonctionne.
+        if page_panel is None or not hasattr(page_panel, "add_files"):
+            page_name = getattr(cp, "title", type(cp).__name__) if cp else "(aucune)"
+            self.logger.warning(
+                f"Ctrl+O ignore — la page « {page_name} » ne gere pas l'ouverture de fichiers PDF",
+                "Main",
+            )
+            return
+
         from tkinter import filedialog
 
         files = filedialog.askopenfilenames(
-            title="Ouvrir des fichiers PDF", filetypes=[("Fichiers PDF", "*.pdf"), ("Tous les fichiers", "*.*")]
+            title="Ouvrir des fichiers PDF",
+            filetypes=[("Fichiers PDF", "*.pdf"), ("Tous les fichiers", "*.*")],
         )
-        if files and self.current_page:
-            page_panel = getattr(self.current_page, "file_panel", None)
-            if page_panel is not None and hasattr(page_panel, "add_files"):
-                page_panel.add_files(list(files))
+        if files:
+            page_panel.add_files(list(files))
             self.logger.info(f"{len(files)} fichier(s) ouvert(s)", "Main")
 
     def _create_widgets(self):
