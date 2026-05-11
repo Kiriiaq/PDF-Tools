@@ -90,13 +90,14 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
 
         self._build_widgets()
         self._wire_save_in_origin_toggle()
-        # Auto-scroll the entry to end on every path change so long
-        # paths show their TRAILING segment (the actual folder name)
-        # instead of being clipped at the drive letter.  The user
-        # complaint "le chemin n'apparait pas dans la text box" was
-        # always a long-path truncation -- the value WAS bound, but
-        # the visible window was anchored at offset 0.
-        self.output_dir.trace_add("write", lambda *_: self._scroll_path_to_end())
+        # On every output_dir write:
+        #   1. Scroll the entry to end so long paths show their
+        #      trailing segment instead of being clipped at the
+        #      drive letter.
+        #   2. Refresh the confirmation label so the user always
+        #      sees a "📁 <folder>" line even when the entry view
+        #      hasn't caught up yet.
+        self.output_dir.trace_add("write", lambda *_: self._on_path_changed())
         # Final apply_theme: re-reads everything (idempotent), in case
         # ctk applied default colors after super().__init__ above.
         self.apply_theme()
@@ -151,6 +152,20 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
             command=self._browse,
         )
         self.browse_btn.pack(side="right")
+
+        # Confirmation label: shows the BASENAME of the chosen folder
+        # (e.g. "📁 my-output") right under the path entry. The entry
+        # itself may visually truncate very long paths to their drive
+        # prefix; this label guarantees the user sees the folder they
+        # actually picked even when the entry's xview falls behind.
+        self.selected_label = ctk.CTkLabel(
+            self,
+            text=self._format_selected(self.output_dir.get()),
+            font=("Segoe UI", 10),
+            text_color=tm.get("text_secondary"),
+            anchor="w",
+        )
+        self.selected_label.pack(fill="x", padx=12, pady=(2, 0))
 
         self.origin_switch = ctk.CTkSwitch(
             self,
@@ -232,13 +247,23 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
         self.progress_label.pack(fill="x", padx=12, pady=(0, 10))
 
     def _wire_save_in_origin_toggle(self) -> None:
-        """Disable the entry + browse button when "save in origin" is on."""
+        """Disable the entry + browse button when "save in origin" is on
+        and rewrite the confirmation label so the active behaviour is
+        unambiguous to the user.
+        """
 
         def _on_toggle(*_a) -> None:
             on = self.save_in_origin.get()
             state = "disabled" if on else "normal"
             self.path_entry.configure(state=state)
             self.browse_btn.configure(state=state)
+            # Surface the actual write target on the confirmation line.
+            label = getattr(self, "selected_label", None)
+            if label is not None:
+                if on:
+                    label.configure(text="📁 À côté de chaque fichier source")
+                else:
+                    label.configure(text=self._format_selected(self.output_dir.get()))
 
         self.save_in_origin.trace_add("write", _on_toggle)
 
@@ -267,6 +292,7 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
         for lbl, key in (
             (getattr(self, "dest_label", None), "text_primary"),
             (getattr(self, "progress_label", None), "text_secondary"),
+            (getattr(self, "selected_label", None), "text_secondary"),
         ):
             if lbl is not None:
                 lbl.configure(text_color=tm.get(key))
@@ -352,6 +378,35 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
             self.path_entry.xview_moveto(1.0)
         except Exception:
             pass
+
+    def _on_path_changed(self) -> None:
+        """Refresh both the entry view and the confirmation label."""
+        self._scroll_path_to_end()
+        self._refresh_selected_label()
+
+    def _refresh_selected_label(self) -> None:
+        """Update the "📁 <folder>" hint under the entry."""
+        try:
+            label = getattr(self, "selected_label", None)
+            if label is not None:
+                label.configure(text=self._format_selected(self.output_dir.get()))
+        except Exception:
+            pass
+
+    @staticmethod
+    def _format_selected(path: str) -> str:
+        """Build the "📁 <basename>" line shown under the entry.
+
+        Returns a placeholder hint when the path is empty so the row
+        always carries some visible cue.
+        """
+        if not path:
+            return "Aucun dossier sélectionné"
+        try:
+            name = Path(path).name or path
+        except Exception:
+            name = path
+        return f"📁 {name}"
 
     # ------------------------------------------------------------------
     # Public API

@@ -153,6 +153,28 @@ class TestDestinationEntryDisplay:
         assert panel.get_output_dir() is None
         panel.destroy()
 
+    def test_confirmation_label_shows_basename(self, ctk_root):
+        """The "📁 <folder>" hint under the entry refreshes on every set.
+
+        Long paths visually truncate inside the CTkEntry on narrow
+        layouts; the confirmation label is the user's safety net --
+        it always shows the folder basename so the chosen target is
+        unambiguous regardless of any rendering quirk.
+        """
+        from src.ui.components.destination_panel import DestinationPanel
+
+        panel = DestinationPanel(ctk_root)
+        panel.output_dir.set(r"D:\some\where\my-output")
+        panel.update_idletasks()
+        assert "my-output" in panel.selected_label.cget("text")
+
+        # When the user toggles "Sauvegarder dans le dossier d'origine"
+        # the label switches to a different unambiguous message.
+        panel.save_in_origin.set(True)
+        panel.update_idletasks()
+        assert "À côté" in panel.selected_label.cget("text")
+        panel.destroy()
+
 
 # --------------------------------------------------------------------- #
 # 4) End-to-end smoke: the watermark op in toolkit page now logs a real
