@@ -2,935 +2,592 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Qualification PDF Tools Pro - IHM</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Validation IHM — PDF Tools Pro v1.0.0</title>
 <style>
-/* -- Global ----------------------------------------------------------- */
-* { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
-body {
-  font-family: "Segoe UI", Tahoma, sans-serif;
-  color: #222;
-  background: #f4f6fa;
-  margin: 0;
-  padding: 0 0 120px;
-  line-height: 1.45;
-}
-header {
-  background: linear-gradient(135deg,#1F4E78 0%, #2E75B6 100%);
-  color: #fff;
-  padding: 16px 24px;
-  position: sticky; top: 0; z-index: 10;
-  box-shadow: 0 2px 6px rgba(0,0,0,.15);
-}
-header h1 { margin: 0; font-size: 22px; }
-header .meta {
-  display: flex; gap: 24px; flex-wrap: wrap;
-  margin-top: 8px; font-size: 13px; opacity: .95;
-}
-header .meta span b { color: #FFE08A; }
+  /* -----------------------------------------------------------------
+     Validation IHM v1.0.0 : page autonome (aucune dependance externe).
+     Concue pour ouverture directe (double-clic) et impression dossier
+     qualite papier. Persistance via localStorage.
+     ----------------------------------------------------------------- */
+  :root {
+    --bg-app: #f1f5f9;
+    --bg-card: #ffffff;
+    --bg-hover: #f8fafc;
+    --bg-selected: #eff6ff;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --text: #0f172a;
+    --text-muted: #475569;
+    --primary: #3b6ea5;
+    --primary-hover: #2e5a8a;
+    --success: #1f6649;
+    --success-bg: #ecfdf5;
+    --danger: #9e332c;
+    --danger-bg: #fef2f2;
+    --warn: #7a5a1b;
+    --warn-bg: #fffbeb;
+    --neutral: #64748b;
+    --neutral-bg: #f1f5f9;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg-app); color: var(--text); font-family: "Segoe UI", system-ui, sans-serif; font-size: 14px; line-height: 1.45; }
+  header {
+    background: #1b222c; color: #fff; padding: 18px 28px;
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 12px;
+  }
+  header h1 { margin: 0; font-size: 20px; font-weight: 600; }
+  header .meta { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; }
+  header .meta label { display: flex; flex-direction: column; color: #cbd5e1; gap: 2px; }
+  header .meta input {
+    background: #2f3847; border: 1px solid #3d4759; color: #fff;
+    padding: 4px 8px; border-radius: 4px; font-size: 12px;
+    font-family: inherit; min-width: 140px;
+  }
 
-main { max-width: 1280px; margin: 24px auto; padding: 0 20px; }
+  .toolbar {
+    background: var(--bg-card); padding: 12px 28px; border-bottom: 1px solid var(--border);
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+    position: sticky; top: 0; z-index: 10;
+  }
+  .toolbar .stat { background: var(--bg-hover); border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px; font-size: 12px; }
+  .toolbar .stat strong { color: var(--text); margin-left: 4px; }
+  .toolbar .stat.ok strong { color: var(--success); }
+  .toolbar .stat.nok strong { color: var(--danger); }
+  .toolbar .stat.na strong { color: var(--neutral); }
+  .toolbar .spacer { flex: 1; }
+  .toolbar button, .toolbar select {
+    background: var(--primary); color: #fff; border: none; border-radius: 6px;
+    padding: 7px 14px; font-size: 12px; font-weight: 600; cursor: pointer;
+    font-family: inherit;
+  }
+  .toolbar button:hover { background: var(--primary-hover); }
+  .toolbar button.secondary { background: transparent; color: var(--primary); border: 1px solid var(--primary); }
+  .toolbar button.secondary:hover { background: var(--bg-selected); }
+  .toolbar button.danger { background: var(--danger); }
+  .toolbar select {
+    background: #fff; color: var(--text); border: 1px solid var(--border);
+  }
 
-/* -- Filters bar ----------------------------------------------------- */
-.filters {
-  background: #fff; border-radius: 8px; padding: 12px 16px;
-  display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
-  box-shadow: 0 1px 3px rgba(0,0,0,.08);
-  margin-bottom: 20px;
-  position: sticky; top: 78px; z-index: 9;
-}
-.filters label { font-size: 12px; font-weight: 600; color: #555; }
-.filters select, .filters input[type=text] {
-  padding: 6px 8px; border: 1px solid #ccd; border-radius: 4px;
-  font-size: 13px;
-}
-.filters input[type=text] { min-width: 220px; }
-.filters .spacer { flex: 1; }
+  main { padding: 20px 28px 64px; }
 
-/* -- Buttons --------------------------------------------------------- */
-button {
-  cursor: pointer; font-family: inherit; font-size: 13px;
-  padding: 7px 14px; border: 1px solid transparent; border-radius: 5px;
-  transition: transform .05s, background .15s;
-}
-button:active { transform: scale(0.97); }
-.btn-primary  { background: #1F4E78; color: #fff; }
-.btn-primary:hover { background: #2E75B6; }
-.btn-neutral  { background: #e1e4ea; color: #222; }
-.btn-neutral:hover { background: #cfd4dd; }
-.btn-danger   { background: #b34747; color: #fff; }
-.btn-danger:hover { background: #d56060; }
+  /* Sections par categorie (delimitation qualitative + couleur) */
+  section.cat-block { margin-bottom: 28px; }
+  section.cat-block h2 {
+    margin: 0 0 6px; padding: 8px 12px; font-size: 14px; font-weight: 700;
+    border-left: 4px solid var(--primary); background: var(--bg-card);
+    border-radius: 4px;
+  }
+  section.cat-block.IHM h2     { border-left-color: #6366f1; }
+  section.cat-block.Robust h2  { border-left-color: #9e332c; }
+  section.cat-block.Param h2   { border-left-color: #8b5cf6; }
+  section.cat-block.Entree h2  { border-left-color: #10b981; }
+  section.cat-block.Limite h2  { border-left-color: #f59e0b; }
+  section.cat-block.Sortie h2  { border-left-color: #06b6d4; }
+  section.cat-block.Perf h2    { border-left-color: #64748b; }
+  section.cat-block.Reg h2     { border-left-color: #ec4899; }
+  section.cat-block .cat-desc { color: var(--text-muted); font-size: 12px; margin: 0 0 12px 16px; }
 
-/* -- KPI cards ------------------------------------------------------- */
-.kpis {
-  display: grid;
-  grid-template-columns: repeat(auto-fit,minmax(160px,1fr));
-  gap: 14px;
-  margin-bottom: 22px;
-}
-.kpi {
-  background: #fff; border-radius: 8px; padding: 14px;
-  box-shadow: 0 1px 3px rgba(0,0,0,.08);
-  text-align: center;
-}
-.kpi h3 {
-  margin: 0; font-size: 11px; color: #667; text-transform: uppercase;
-  letter-spacing: 1px; font-weight: 600;
-}
-.kpi .v {
-  font-size: 26px; font-weight: 700; margin-top: 6px;
-}
-.kpi.ok   .v { color: #2d8a3e; }
-.kpi.nok  .v { color: #c33; }
-.kpi.na   .v { color: #666; }
-.kpi.todo .v { color: #c08c00; }
-.kpi.rate .v { color: #1F4E78; }
+  table.tests {
+    width: 100%; border-collapse: collapse; background: var(--bg-card);
+    border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+    table-layout: fixed;
+  }
+  table.tests thead th {
+    background: #1b222c; color: #fff; font-weight: 600; font-size: 12px;
+    text-align: left; padding: 8px 10px; border-bottom: 1px solid #3d4759;
+  }
+  table.tests tbody td {
+    padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; font-size: 12px;
+  }
+  table.tests tbody tr:hover { background: var(--bg-hover); }
+  table.tests tbody tr.ok    { background: var(--success-bg); }
+  table.tests tbody tr.nok   { background: var(--danger-bg); }
+  table.tests tbody tr.na    { background: var(--neutral-bg); }
+  table.tests tbody tr.in_progress { background: var(--warn-bg); }
 
-/* -- Test cards ------------------------------------------------------ */
-.category {
-  margin-top: 28px;
-}
-.category h2 {
-  color: #1F4E78; border-bottom: 2px solid #1F4E78;
-  padding-bottom: 5px; margin-bottom: 12px;
-}
-.category .count { font-size: 13px; color: #777; font-weight: normal; }
+  td.id-col   { width: 60px; font-weight: 600; }
+  td.feat-col { width: 18%; font-weight: 600; }
+  td.desc-col { width: 30%; }
+  td.exp-col  { width: 28%; color: var(--text-muted); font-size: 11px; }
+  td.sev-col  { width: 80px; text-align: center; }
+  td.status-col { width: 110px; }
+  td.observed-col { width: 12%; }
+  td.comment-col  { width: 12%; }
 
-.test {
-  background: #fff; border-radius: 8px; margin-bottom: 10px;
-  box-shadow: 0 1px 3px rgba(0,0,0,.07);
-  border-left: 4px solid #ccc;
-  padding: 14px 18px;
-}
-.test.status-OK  { border-left-color: #2d8a3e; background: #f3faf4; }
-.test.status-NOK { border-left-color: #c33;     background: #faf0f0; }
-.test.status-NA  { border-left-color: #888;     background: #f6f6f6; }
-.test.status-En\\ cours { border-left-color: #c08c00; background: #fdf8e6; }
+  td.sev-col .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 999px;
+    font-size: 10px; font-weight: 700; text-transform: uppercase;
+  }
+  td.sev-col .badge.Bloquant   { background: var(--danger-bg); color: var(--danger); }
+  td.sev-col .badge.Majeur     { background: var(--warn-bg); color: var(--warn); }
+  td.sev-col .badge.Mineur     { background: var(--bg-selected); color: var(--primary); }
+  td.sev-col .badge.Cosmetique { background: var(--neutral-bg); color: var(--neutral); }
 
-.test-head {
-  display: flex; flex-wrap: wrap; gap: 12px; align-items: baseline;
-}
-.test-id {
-  font-family: "Consolas", monospace; font-weight: bold;
-  color: #1F4E78; font-size: 14px;
-}
-.test-req {
-  background: #e6eef7; color: #1F4E78;
-  padding: 2px 8px; border-radius: 3px; font-size: 11px;
-  font-family: "Consolas", monospace;
-}
-.test-feat {
-  background: #f0e6f7; color: #663399;
-  padding: 2px 8px; border-radius: 3px; font-size: 11px;
-}
-.test-sev {
-  padding: 2px 8px; border-radius: 3px; font-size: 11px; font-weight: 600;
-}
-.sev-Bloquante { background: #ffdada; color: #a00; }
-.sev-Majeure   { background: #ffe3c2; color: #a55; }
-.sev-Moyenne   { background: #fff5c2; color: #775; }
-.sev-Mineure   { background: #e0e0e0; color: #555; }
-.test-title {
-  margin: 6px 0 4px; font-weight: 600; font-size: 14px; color: #222;
-}
-.test-body {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px 24px;
-  font-size: 13px; color: #444;
-  margin-top: 6px;
-}
-.test-body .k {
-  font-weight: 600; color: #667; text-transform: uppercase;
-  font-size: 10px; letter-spacing: .5px;
-}
+  .status-buttons { display: flex; gap: 4px; }
+  .status-buttons button {
+    flex: 1; padding: 4px 6px; border-radius: 4px; border: 1px solid var(--border);
+    background: #fff; cursor: pointer; font-size: 11px; font-family: inherit;
+    font-weight: 600;
+  }
+  .status-buttons button.active.ok       { background: var(--success); color: #fff; border-color: var(--success); }
+  .status-buttons button.active.nok      { background: var(--danger); color: #fff; border-color: var(--danger); }
+  .status-buttons button.active.na       { background: var(--neutral); color: #fff; border-color: var(--neutral); }
+  .status-buttons button.active.in_progress { background: var(--warn); color: #fff; border-color: var(--warn); }
 
-.test-exec {
-  display: grid;
-  grid-template-columns: 120px 1fr;
-  gap: 8px;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px dashed #ccd;
-}
-.test-exec label {
-  font-weight: 600; color: #445; font-size: 12px; padding-top: 6px;
-}
-.test-exec select, .test-exec input, .test-exec textarea {
-  padding: 5px; border: 1px solid #ccd; border-radius: 4px;
-  font-family: inherit; font-size: 13px;
-}
-.test-exec textarea { resize: vertical; min-height: 36px; }
+  textarea.comment, input.observed {
+    width: 100%; min-height: 30px; padding: 4px 6px;
+    border: 1px solid var(--border); border-radius: 4px;
+    font-family: inherit; font-size: 11px; resize: vertical;
+  }
+  input.observed { min-height: 0; height: 30px; }
 
-/* -- Print ------------------------------------------------------------ */
-@media print {
-  header, .filters, .export-bar { display: none !important; }
-  body { background: #fff; padding: 0; }
-  .test { page-break-inside: avoid; box-shadow: none; border: 1px solid #ddd; }
-  .kpis { break-after: page; }
-}
+  dialog#export-dialog {
+    width: min(720px, 90vw); border: 1px solid var(--border); border-radius: 8px;
+    padding: 0; box-shadow: 0 10px 40px rgba(15,23,42,.2);
+  }
+  dialog#export-dialog header {
+    background: #1b222c; color: #fff; padding: 12px 20px; border-radius: 8px 8px 0 0;
+  }
+  dialog#export-dialog .body { padding: 16px 20px; }
+  dialog#export-dialog textarea {
+    width: 100%; min-height: 360px; font-family: Consolas, monospace; font-size: 12px;
+    border: 1px solid var(--border); border-radius: 4px; padding: 8px;
+  }
+  dialog#export-dialog .actions { padding: 12px 20px; border-top: 1px solid var(--border); text-align: right; }
+  dialog#export-dialog button { padding: 6px 16px; border-radius: 4px; border: none; cursor: pointer; font-family: inherit; font-weight: 600; }
 
-/* -- Responsive ------------------------------------------------------ */
-@media (max-width: 800px) {
-  .test-body, .test-exec { grid-template-columns: 1fr; }
-}
-
-/* -- Export toolbar -------------------------------------------------- */
-.export-bar {
-  position: fixed; bottom: 0; left: 0; right: 0;
-  background: #fff; border-top: 1px solid #ddd;
-  padding: 10px 20px; display: flex; gap: 10px; justify-content: center;
-  flex-wrap: wrap;
-  box-shadow: 0 -2px 6px rgba(0,0,0,.08);
-}
-.export-bar .status-msg { color: #667; font-size: 12px; align-self: center; }
+  /* Impression */
+  @media print {
+    .toolbar, .status-buttons, dialog { display: none !important; }
+    header { background: #fff !important; color: #000 !important; border-bottom: 2px solid #000; }
+    header h1, header .meta label { color: #000 !important; }
+    header .meta input { background: #fff !important; color: #000 !important; border: 1px solid #999 !important; }
+    body { background: #fff; font-size: 11px; }
+    table.tests thead th { background: #eee !important; color: #000 !important; }
+    section.cat-block h2 { background: #f4f4f4 !important; color: #000 !important; }
+    td.sev-col .badge { border: 1px solid #999; background: #fff !important; color: #000 !important; }
+    table.tests tbody tr { page-break-inside: avoid; }
+  }
 </style>
 </head>
 <body>
 
 <header>
-  <h1>Qualification IHM - PDF Tools Pro</h1>
+  <h1>Validation IHM — PDF Tools Pro v1.0.0</h1>
   <div class="meta">
-    <span>Version : <b>1.0.0</b></span>
-    <span>Plateforme : <b>Windows 11 / Python 3.11</b></span>
-    <span>Testeur : <b><input id="meta-testeur" type="text" placeholder="Votre nom"
-                              style="background:transparent;color:#fff;border:none;border-bottom:1px dotted #fff;width:180px;"></b></span>
-    <span>Date : <b><input id="meta-date" type="date"
-                            style="background:transparent;color:#fff;border:none;border-bottom:1px dotted #fff;"></b></span>
+    <label>Outil <input type="text" id="meta-tool" value="PDF Tools Pro v1.0.0" readonly></label>
+    <label>Testeur <input type="text" id="meta-tester" placeholder="Nom"></label>
+    <label>Date <input type="date" id="meta-date"></label>
+    <label>Environnement <input type="text" id="meta-env" placeholder="Win11 / Py3.11"></label>
   </div>
 </header>
 
-<main>
-
-<div class="filters">
-  <label>Categorie</label>
-  <select id="f-cat"><option value="">Toutes</option></select>
-
-  <label>Statut</label>
-  <select id="f-status">
-    <option value="">Tous</option>
-    <option>A faire</option>
-    <option>En cours</option>
-    <option>OK</option>
-    <option>NOK</option>
-    <option>NA</option>
-  </select>
-
-  <label>Severite</label>
-  <select id="f-sev">
-    <option value="">Toutes</option>
-    <option>Bloquante</option>
-    <option>Majeure</option>
-    <option>Moyenne</option>
-    <option>Mineure</option>
-  </select>
-
-  <input id="f-search" type="text" placeholder="Rechercher (ID, mot, REQ...)">
+<div class="toolbar">
+  <div class="stat">Total <strong id="stat-total">0</strong></div>
+  <div class="stat ok">OK <strong id="stat-ok">0</strong></div>
+  <div class="stat nok">NOK <strong id="stat-nok">0</strong></div>
+  <div class="stat na">NA <strong id="stat-na">0</strong></div>
+  <div class="stat">En cours <strong id="stat-progress">0</strong></div>
+  <div class="stat">Taux OK <strong id="stat-rate">0%</strong></div>
 
   <div class="spacer"></div>
-  <button class="btn-neutral" onclick="setAll('OK')">Tout OK</button>
-  <button class="btn-neutral" onclick="setAll('')">Tout remettre a 0</button>
+
+  <select id="filter-cat" title="Filtrer par categorie">
+    <option value="">Toutes categories</option>
+    <option value="IHM">IHM</option>
+    <option value="Robust">Robust</option>
+    <option value="Param">Param</option>
+    <option value="Entree">Entree</option>
+    <option value="Limite">Limite</option>
+    <option value="Sortie">Sortie</option>
+    <option value="Perf">Perf</option>
+    <option value="Reg">Reg</option>
+  </select>
+
+  <select id="filter-status" title="Filtrer par statut">
+    <option value="">Tous statuts</option>
+    <option value="ok">OK</option>
+    <option value="nok">NOK</option>
+    <option value="na">NA</option>
+    <option value="in_progress">En cours</option>
+    <option value="">Non execute (vide)</option>
+    <option value="todo">Non execute (specifique)</option>
+  </select>
+
+  <button class="secondary" onclick="window.print()">🖨 Imprimer</button>
+  <button class="secondary" onclick="exportJSON()">⬇ Export JSON</button>
+  <button class="secondary" onclick="exportMarkdown()">📋 Resume Markdown</button>
+  <button class="danger" onclick="resetAll()">⟲ Reinitialiser</button>
 </div>
 
-<div class="kpis">
-  <div class="kpi"><h3>Total</h3><div class="v" id="kpi-total">0</div></div>
-  <div class="kpi ok"><h3>OK</h3><div class="v" id="kpi-ok">0</div></div>
-  <div class="kpi nok"><h3>NOK</h3><div class="v" id="kpi-nok">0</div></div>
-  <div class="kpi na"><h3>NA</h3><div class="v" id="kpi-na">0</div></div>
-  <div class="kpi todo"><h3>A faire</h3><div class="v" id="kpi-todo">0</div></div>
-  <div class="kpi rate"><h3>Taux reussite</h3><div class="v" id="kpi-rate">-</div></div>
-</div>
+<main id="content"></main>
 
-<div id="tests-container"></div>
+<dialog id="export-dialog">
+  <header><strong id="export-title">Export</strong></header>
+  <div class="body">
+    <textarea id="export-content" readonly></textarea>
+  </div>
+  <div class="actions">
+    <button class="secondary" onclick="copyExport()">Copier</button>
+    <button class="secondary" onclick="downloadExport()">Telecharger</button>
+    <button onclick="closeExport()" style="background: var(--primary); color: #fff;">Fermer</button>
+  </div>
+</dialog>
 
-</main>
-
-<div class="export-bar">
-  <button class="btn-primary" onclick="exportJSON()">Exporter JSON</button>
-  <button class="btn-primary" onclick="exportMarkdown()">Exporter Markdown</button>
-  <button class="btn-neutral"  onclick="window.print()">Imprimer / PDF</button>
-  <button class="btn-neutral"  onclick="importJSON()">Importer JSON</button>
-  <button class="btn-danger"   onclick="resetAll()">Reset (efface localStorage)</button>
-  <span class="status-msg" id="save-status">Enregistre automatiquement - localStorage</span>
-</div>
-
-<input id="import-file" type="file" accept=".json" style="display:none">
-
-<!-- ================================================================= -->
-<!-- Test catalog (embedded)                                           -->
-<!-- ================================================================= -->
 <script>
+"use strict";
+
+// -------------------------------------------------------------------------
+// Donnees : les 66 tests issus de la matrice (1:1 avec matrice_tests.xlsx)
+// -------------------------------------------------------------------------
 const TESTS = [
-/* IHM (10) */
-{id:"T-001",cat:"IHM",req:"REQ-PDFT-001",feat:"MainWindow",sev:"Majeure",
- desc:"Navigation sidebar: les 7 entrées changent la page active",
- panel:"Sidebar gauche", inp:"Clics sur chaque entrée",
- steps:["Lancer python main.py",
-        "Repérer la sidebar à gauche (220px de large, fond bg_dark)",
-        "Cliquer sur 'Boîte à outils' → la page Toolkit s'affiche",
-        "Cliquer sur 'Extraction' → la page Extractor s'affiche",
-        "Cliquer sur 'Surlignage' → la page Highlighter",
-        "Cliquer sur 'Annotation' → la page Annotator",
-        "Cliquer sur 'Renommage' → la page Renamer",
-        "Cliquer sur 'Paramètres' → la page Settings",
-        "Cliquer sur 'Aide' → la page Help"],
- exp:"Chaque clic affiche la page correspondante; le titre + sous-titre du header changent; aucune erreur dans le LogPanel en bas"},
-{id:"T-002",cat:"IHM",req:"REQ-PDFT-001",feat:"MainWindow",sev:"Majeure",
- desc:"Raccourcis Ctrl+1..Ctrl+6 basculent les pages",
- panel:"Fenêtre principale (focus clavier)", inp:"Ctrl+1 à Ctrl+6 puis F1",
- steps:["Cliquer dans la zone de contenu pour donner le focus",
-        "Ctrl+1 → page Toolkit",
-        "Ctrl+2 → page Extractor",
-        "Ctrl+3 → page Highlighter",
-        "Ctrl+4 → page Annotator",
-        "Ctrl+5 → page Renamer",
-        "Ctrl+6 → page Settings",
-        "F1 → page Help"],
- exp:"Chaque raccourci change la page active. La sélection visuelle de la sidebar suit. Aucun raccourci n'affiche de message d'erreur."},
-{id:"T-003",cat:"IHM",req:"REQ-PDFT-001",feat:"MainWindow",sev:"Mineure",
- desc:"F1 affiche Aide, F5 rafraîchit la page courante",
- panel:"Fenêtre principale", inp:"F1 puis F5",
- steps:["Sur n'importe quelle page, appuyer sur F1",
-        "Vérifier que la page Help est affichée (titre 'Aide')",
-        "Revenir sur Toolkit (Ctrl+1)",
-        "Appuyer sur F5"],
- exp:"F1 → page Help. F5 → log INFO 'Page actualisée' dans le LogPanel; pas de crash."},
-{id:"T-004",cat:"IHM",req:"REQ-PDFT-002",feat:"MainWindow",sev:"Mineure",
- desc:"Taille minimale 1200x700 respectée",
- panel:"Fenêtre principale (bord/coin)", inp:"Tirer le coin inférieur droit",
- steps:["Saisir le coin inférieur droit de la fenêtre principale",
-        "Tenter de réduire en dessous de 1200x700 pixels",
-        "Observer la taille réelle (Ctrl+Shift+I dans un autre outil ou via le redimensionnement libre)"],
- exp:"La fenêtre se bloque à 1200x700; impossible de la rendre plus petite."},
-{id:"T-005",cat:"IHM",req:"REQ-PDFT-003",feat:"Settings",sev:"Mineure",
- desc:"Commutation du thème (Sombre / Clair / Système)",
- panel:"Page Settings → section 'Général' → segment 'Thème'", inp:"Cliquer chaque segment",
- steps:["Aller en Settings (Ctrl+6)",
-        "Localiser le segment 'Thème' tout en haut",
-        "Cliquer 'Clair' → le segment se met à jour, le bandeau 'Redémarre l'application...' apparaît",
-        "Cliquer 'Sombre' → le bandeau peut disparaître si on revient à la valeur initiale",
-        "Fermer + relancer python main.py pour valider la persistance"],
- exp:"Le bandeau apparaît dès qu'on change. Après redémarrage : le thème choisi (clair/sombre) est bien actif (vérifier le fond de la sidebar)."},
-{id:"T-006",cat:"IHM",req:"REQ-PDFT-004",feat:"LogPanel",sev:"Majeure",
- desc:"Logs avec couleurs par niveau (INFO/WARNING/ERROR/SUCCESS)",
- panel:"LogPanel (en bas, à gauche du DestinationPanel)", inp:"Déclencher 4 niveaux",
- steps:["Sur Highlighter : lancer un surlignage sans avoir ajouté de mot → log WARNING 'Aucun mot...'",
-        "Sur Toolkit : sélectionner MERGE puis cliquer 'Exécuter' sans fichier → bouton désactivé, mais charger 2 PDFs et MERGE → log SUCCESS 'Opération terminée'",
-        "Sur Toolkit : tenter une opération avec input_corrompu.pdf → log ERROR",
-        "Toute action utilisateur produit un log INFO"],
- exp:"INFO en blanc/gris, WARNING en orange, ERROR en rouge, SUCCESS en vert. Le LogPanel défile automatiquement vers le bas si Auto-scroll est activé."},
-{id:"T-007",cat:"IHM",req:"REQ-PDFT-005",feat:"FileListPanel",sev:"Majeure",
- desc:"Ajout de fichiers via les boutons (drag-drop hors-scope: nécessite tkinterdnd2 non installé)",
- panel:"Page Toolkit/Extractor/Highlighter/Annotator/Renamer → bloc 'Fichiers' à gauche",
- inp:"Cliquer '➕ Fichiers' puis '📂 Dossier'",
- steps:["Aller sur Highlighter (Ctrl+3)",
-        "Repérer le bloc 'Fichiers' en haut à gauche",
-        "Cliquer le bouton '➕ Fichiers' → boîte de dialogue système",
-        "Sélectionner test/inputs/input_nominal.pdf et input_annotations.pdf",
-        "Vérifier que les 2 fichiers apparaissent dans la liste",
-        "Cliquer '📂 Dossier' et choisir test/inputs/ → tous les .pdf du dossier sont ajoutés",
-        "Cliquer '🗑️ Vider' → liste vidée"],
- exp:"Les boutons ajoutent/retirent les fichiers. Le compteur en haut du panneau (ex: '3 fichier(s)') se met à jour."},
-{id:"T-008",cat:"IHM",req:"REQ-PDFT-042",feat:"PageReorderPanel",sev:"Majeure",
- desc:"Drag-drop d'une carte page + boutons < / >",
- panel:"Page Toolkit → opération REORDER → panneau de réorganisation à droite",
- inp:"Glisser la 3e carte vers la position 1; tester < et >",
- steps:["Sur Toolkit (Ctrl+1), charger test/inputs/input_nominal.pdf (3 pages)",
-        "Cliquer la carte d'opération 'Réorganiser' (catégorie Organiser)",
-        "Le panneau droit affiche 3 cartes-pages '#1','#2','#3' avec miniatures",
-        "Cliquer le bouton '>' sur la carte #1 → elle se déplace vers la position 2",
-        "Cliquer le bouton '<' sur la carte #3 → elle se déplace vers la position 2",
-        "Cliquer 'Réinitialiser' → ordre original restauré [0,1,2]"],
- exp:"Les boutons </> déplacent visuellement les cartes. Réinitialiser remet l'ordre [0,1,2]. Pas de crash si on clique à des positions limites."},
-{id:"T-009",cat:"IHM",req:"REQ-PDFT-007",feat:"ToolTip",sev:"Mineure",
- desc:"Hover affiche la bulle d'aide sur les cartes d'opération du Toolkit",
- panel:"Page Toolkit → grille d'opérations", inp:"Survoler chaque carte > 1s",
- steps:["Sur Toolkit (Ctrl+1)",
-        "Survoler la carte 'Fusionner' sans cliquer → attendre 1s",
-        "Vérifier qu'une bulle s'affiche : 'Combiner plusieurs PDFs en un seul'",
-        "Bouger la souris hors de la carte → la bulle disparaît",
-        "Répéter sur 'Compresser' (texte 'Réduire la taille du fichier')"],
- exp:"La bulle apparaît après 1s de hover, disparaît au leave. Pas de bulle bloquée à l'écran."},
-{id:"T-010",cat:"IHM",req:"REQ-PDFT-008",feat:"DestinationPanel",sev:"Majeure",
- desc:"DestinationPanel: chemin + 'Save in origin' + Run/Cancel + ProgressBar",
- panel:"Bandeau bas à droite (à droite du LogPanel)",
- inp:"Vérifier les 5 widgets et leurs interactions",
- steps:["Lancer l'app, observer le bandeau bas à droite (380px de large)",
-        "Vérifier les 4 zones de haut en bas : (a) entrée chemin + bouton '...' (b) switch 'Sauvegarder dans le dossier d'origine' (c) boutons Exécuter + Annuler (d) progressbar + label 'Prêt'",
-        "Cliquer le switch 'Sauvegarder dans le dossier d'origine' → l'entrée + le bouton '...' deviennent grisés (disabled)",
-        "Décliquer le switch → ré-activés",
-        "Cliquer '...' → boîte de dialogue de choix de dossier",
-        "Sur Highlighter, ajouter un PDF + un mot, cliquer 'Surligner les PDFs' (le label change selon la page) → la progressbar progresse de 0 à 100, le label devient 'Terminé'"],
- exp:"Les 4 zones sont visibles, le switch désactive bien l'entrée et le bouton '...'. Le run-button reflète la page active. La progressbar avance pendant un traitement."},
-
-/* Parametres (13) */
-{id:"T-011",cat:"Parametres",req:"REQ-PDFT-009",feat:"Highlighter",sev:"Majeure",
- desc:"Pairwise P-H1: case=F, whole=F, multi=F, xlsx=F",
- panel:"Highlighter — bloc 'Mots à surligner' (gauche) + 'Options' (droite)",
- inp:"2 mots simples, options par défaut",
- steps:["Ctrl+3 (Highlighter), charger input_nominal.pdf",
-        "Cliquer '+ Ajouter' → ligne 1 → entrer 'test' (couleur Jaune)",
-        "Cliquer '+ Ajouter' → ligne 2 → entrer 'page' (couleur Vert)",
-        "Vérifier que 'Sensible à la casse' est DÉCOCHÉ (case=F)",
-        "Vérifier que 'Mots entiers uniquement' est DÉCOCHÉ (whole=F)",
-        "Vérifier que 'Exporter rapport xlsx' est DÉCOCHÉ (xlsx=F)",
-        "Cliquer 'Surligner les PDFs' (DestinationPanel ou bouton de page)"],
- exp:"PDF de sortie contient des highlights pour 'test' ET 'page'. Aucun fichier .xlsx généré dans le dossier de destination."},
-{id:"T-012",cat:"Parametres",req:"REQ-PDFT-009",feat:"Highlighter",sev:"Majeure",
- desc:"Pairwise P-H2: case=F, whole=T, multi=T, xlsx=T",
- panel:"Highlighter — Mots + Options",
- inp:"1 expression multi-mots, mots entiers + xlsx",
- steps:["Charger input_nominal.pdf",
-        "+ Ajouter → entrer 'page test' (multi-mot avec espace)",
-        "Cocher 'Mots entiers uniquement'",
-        "Cocher 'Exporter rapport xlsx'",
-        "Cliquer 'Surligner'"],
- exp:"PDF avec l'expression 'page test' surlignée. Un .xlsx 'highlight_report.xlsx' (ou similaire) créé en sortie listant les occurrences."},
-{id:"T-013",cat:"Parametres",req:"REQ-PDFT-009",feat:"Highlighter",sev:"Majeure",
- desc:"Pairwise P-H3: case=T, whole=F, multi=T, xlsx=F",
- panel:"Highlighter — Mots + Options",
- inp:"1 mot avec majuscule, sensible à la casse",
- steps:["Charger input_nominal.pdf (contient 'Test' avec T majuscule + 'test' minuscule)",
-        "+ Ajouter → entrer 'Test' (T majuscule)",
-        "Cocher 'Sensible à la casse'",
-        "Décocher 'Mots entiers uniquement'",
-        "Décocher 'Exporter xlsx'",
-        "Cliquer 'Surligner'"],
- exp:"Seules les occurrences exactes de 'Test' (avec T majuscule) sont surlignées. Les 'test' minuscules ne le sont pas."},
-{id:"T-014",cat:"Parametres",req:"REQ-PDFT-009",feat:"Highlighter",sev:"Majeure",
- desc:"Pairwise P-H4: case=T, whole=T, multi=F, xlsx=T",
- panel:"Highlighter — Mots + Options",
- inp:"1 mot avec word-boundary",
- steps:["Charger input_nominal.pdf (contient 'Test' isolé + 'Testing' dans une phrase)",
-        "+ Ajouter → 'Test'",
-        "Cocher 'Sensible à la casse'",
-        "Cocher 'Mots entiers uniquement'",
-        "Cocher 'Exporter xlsx'",
-        "Cliquer 'Surligner'"],
- exp:"'Test' isolé surligné. 'Testing' NON surligné (le 'Test' interne ne matche pas en mode whole-word). xlsx généré."},
-{id:"T-015",cat:"Parametres",req:"REQ-PDFT-010",feat:"Renamer",sev:"Majeure",
- desc:"Pairwise P-R1: auto=T, dup=T, lower=F, spc=F, max=0",
- panel:"Renamer — bloc Files + section 'Pattern' + section 'Options' à droite",
- inp:"3 PDFs, options auto + duplicates",
- steps:["Ctrl+5 (Renamer), charger 3 PDFs avec metadonnées (input_nominal.pdf x3 copies)",
-        "Sélectionner le mode 'Auto-détection' (toggle ou radio)",
-        "Cocher 'Gérer les doublons' (handle_duplicates)",
-        "Décocher 'Convertir en minuscules'",
-        "Décocher 'Remplacer espaces par underscore'",
-        "Mettre le slider 'Longueur max' à 0 (pas de limite)",
-        "Cliquer 'Renommer les PDFs'"],
- exp:"Les 3 fichiers sont renommés selon leurs métadonnées (titre + auteur + année). Les doublons sont auto-numérotés (foo.pdf, foo (2).pdf)."},
-{id:"T-016",cat:"Parametres",req:"REQ-PDFT-010",feat:"Renamer",sev:"Majeure",
- desc:"Pairwise P-R2: auto=T, dup=F, lower=T, spc=T, max=50",
- panel:"Renamer — Pattern + Options",
- inp:"3 PDFs, transformations cosmétiques",
- steps:["Charger 3 PDFs",
-        "Auto-détection ON, Doublons OFF",
-        "Cocher 'Convertir en minuscules'",
-        "Cocher 'Remplacer espaces par underscore'",
-        "Slider 'Longueur max' = 50",
-        "Cliquer 'Renommer'"],
- exp:"Noms en minuscules, espaces remplacés par '_', tronqués à 50 caractères. Si collision, le 2e fichier ÉCRASE le 1er (handle_duplicates=F)."},
-{id:"T-017",cat:"Parametres",req:"REQ-PDFT-010",feat:"Renamer",sev:"Majeure",
- desc:"Pairwise P-R3: auto=F, dup=T, lower=T, spc=F, max=50",
- panel:"Renamer — Pattern + Options",
- inp:"3 PDFs avec pattern manuel",
- steps:["Charger 3 PDFs",
-        "Auto-détection OFF (pour utiliser le pattern manuel)",
-        "Dans 'Pattern' saisir : '{title}-{year}'",
-        "Cocher 'Doublons', 'Minuscules'",
-        "Décocher 'Espaces par underscore'",
-        "Slider 'Longueur max' = 50",
-        "Cliquer 'Renommer'"],
- exp:"Format strict 'titre-annee.pdf', tout en minuscules, max 50 chars, doublons numerotés."},
-{id:"T-018",cat:"Parametres",req:"REQ-PDFT-010",feat:"Renamer",sev:"Moyenne",
- desc:"Pairwise P-R4: auto=F, dup=F, lower=F, spc=T, max=0",
- panel:"Renamer — Pattern + Options",
- inp:"3 PDFs, pattern auteur+titre",
- steps:["Charger 3 PDFs",
-        "Auto OFF, Doublons OFF, Minuscules OFF",
-        "Pattern : '{author}_{title}'",
-        "Espaces par underscore : ON",
-        "Longueur max : 0"],
- exp:"Format 'auteur_titre.pdf' avec underscores partout, casse préservée, pas de limite de longueur."},
-{id:"T-019",cat:"Parametres",req:"REQ-PDFT-010",feat:"Renamer",sev:"Moyenne",
- desc:"Pairwise P-R5: auto=T, dup=T, lower=F, spc=T, max=50",
- panel:"Renamer — Pattern + Options",
- inp:"3 PDFs, mix auto + cosmétique",
- steps:["Charger 3 PDFs",
-        "Auto ON, Doublons ON, Minuscules OFF",
-        "Espaces par underscore : ON",
-        "Longueur max : 50"],
- exp:"Auto-détection, casse préservée, espaces->_, troncature à 50, doublons numerotés."},
-{id:"T-020",cat:"Parametres",req:"REQ-PDFT-041",feat:"Renamer",sev:"Mineure",
- desc:"Pairwise P-R6: auto=F, dup=F, lower=T, spc=F, dry_run=T",
- panel:"Renamer — Pattern + Options + bouton 'Aperçu' (et non 'Renommer')",
- inp:"3 PDFs, mode preview",
- steps:["Charger 3 PDFs",
-        "Auto OFF, Doublons OFF, Minuscules ON, Espaces OFF",
-        "Pattern : '{title}'",
-        "Cliquer 'Aperçu' / 'Preview' (et NON 'Renommer')"],
- exp:"Aucun fichier renommé sur le disque. Les noms cibles sont AFFICHÉS dans le panneau d'aperçu (zone preview à droite ou pop-up)."},
-{id:"T-021",cat:"Parametres",req:"REQ-PDFT-011",feat:"Extractor",sev:"Majeure",
- desc:"Pairwise P-E1: xlsx + screenshots=T + context=100 + all=F",
- panel:"Extractor — Files + Options à droite",
- inp:"1 PDF avec annotations + options screenshots",
- steps:["Ctrl+2 (Extractor), charger input_annotations.pdf",
-        "Format de sortie : 'xlsx' (radio ou segment)",
-        "Cocher 'Inclure les captures d'écran'",
-        "Slider 'Contexte (px)' = 100",
-        "Décocher 'Inclure tous les champs'",
-        "Cliquer 'Extraire les annotations'"],
- exp:"En sortie : un .xlsx avec colonnes simples (Page, Type, Content, Author, Created, Color) + un dossier screenshots/ avec 1 PNG par annotation, miniatures avec contexte 100px."},
-{id:"T-022",cat:"Parametres",req:"REQ-PDFT-011",feat:"Extractor",sev:"Majeure",
- desc:"Pairwise P-E2: csv + screenshots=F + context=0 + all=T",
- panel:"Extractor — Options",
- inp:"csv complet sans screenshots",
- steps:["Charger input_annotations.pdf",
-        "Format = 'csv'",
-        "Décocher 'Inclure captures d'écran'",
-        "Slider Contexte = 0 (limite basse)",
-        "Cocher 'Inclure tous les champs'",
-        "Extraire"],
- exp:"Un seul .csv avec TOUS les champs (Page, Type, Content, Author, Subject, Created, Modified, Color, Opacity, Rect X0..Y1, Icon, State, Name). Aucun dossier screenshots/."},
-{id:"T-023",cat:"Parametres",req:"REQ-PDFT-011",feat:"Extractor",sev:"Moyenne",
- desc:"Pairwise P-E3: json + screenshots=T + context=500 + all=F",
- panel:"Extractor — Options",
- inp:"json avec gros context screenshots",
- steps:["Charger input_annotations.pdf",
-        "Format = 'json'",
-        "Cocher 'Captures d'écran'",
-        "Slider Contexte = 500 (max)",
-        "Décocher 'Tous les champs'",
-        "Extraire"],
- exp:"Un .json valide (parsable par json.loads) avec la liste d'annotations. Dossier screenshots/ avec PNGs de 500px de contexte autour de chaque annotation."},
-
-/* Entrees (8) */
-{id:"T-024",cat:"Entrees",req:"REQ-PDFT-012",feat:"Highlighter",sev:"Majeure",
- desc:"Entree nominale 3 pages",pre:"input_nominal.pdf",
- inp:"Surligner 'page'",exp:"Au moins 1 occurrence par page"},
-{id:"T-025",cat:"Entrees",req:"REQ-PDFT-013",feat:"All",sev:"Majeure",
- desc:"Entree vide: 1 page blanche",pre:"input_vide.pdf",
- inp:"Surligner 'anything'",exp:"0 occurrence mais pas de crash"},
-{id:"T-026",cat:"Entrees",req:"REQ-PDFT-014",feat:"Highlighter",sev:"Majeure",
- desc:"Entree volumineuse ~100p, 20Mo",pre:"input_volumineux.pdf",
- inp:"Surligner 'page'",exp:"Traitement termine; progress 0->100%"},
-{id:"T-027",cat:"Entrees",req:"REQ-PDFT-015",feat:"All",sev:"Majeure",
- desc:"Mauvais format: .txt renomme .pdf",pre:"input_mauvais_format.pdf",
- inp:"Operation Toolkit",exp:"Erreur loggee; pas de crash"},
-{id:"T-028",cat:"Entrees",req:"REQ-PDFT-016",feat:"All",sev:"Moyenne",
- desc:"Caracteres speciaux dans le nom",pre:"input_eaieuo_special.pdf",
- inp:"Charger dans FileListPanel",exp:"Nom preserve; sortie ok"},
-{id:"T-029",cat:"Entrees",req:"REQ-PDFT-017",feat:"Toolkit",sev:"Majeure",
- desc:"IMAGES_TO_PDF: PNG+JPG",
- pre:"input_nominal.png + input_nominal.jpg",
- inp:"Lancer IMAGES_TO_PDF",exp:"PDF 2 pages, images preservees"},
-{id:"T-030",cat:"Entrees",req:"REQ-PDFT-018",feat:"Toolkit",sev:"Majeure",
- desc:"Entree protegee par mdp",pre:"input_protege.pdf",
- inp:"MERGE sans mdp",exp:"Erreur 'document protected'; pas de crash"},
-{id:"T-031",cat:"Entrees",req:"REQ-PDFT-019",feat:"Extractor",sev:"Moyenne",
- desc:"Entree sans annotation ni DOI",pre:"input_nominal.pdf",
- inp:"Lancer extraction",exp:"xlsx vide ou 0 ligne; pas d'erreur"},
-
-/* Sorties (6) */
-{id:"T-032",cat:"Sorties",req:"REQ-PDFT-020",feat:"Highlighter",sev:"Majeure",
- desc:"Sortie PDF avec highlight",pre:"input_nominal.pdf + 1 mot",
- inp:"Surligner et ouvrir la sortie",exp:"page.annots() contient >= 1 highlight"},
-{id:"T-033",cat:"Sorties",req:"REQ-PDFT-021",feat:"Extractor",sev:"Majeure",
- desc:"Sorties xlsx/csv/json bien formees",pre:"input_annotations.pdf",
- inp:"Extraire dans chaque format",
- exp:"Lisibles par openpyxl / pandas / json.loads"},
-{id:"T-034",cat:"Sorties",req:"REQ-PDFT-022",feat:"Renamer",sev:"Majeure",
- desc:"Fichier renomme selon pattern",pre:"input_nominal.pdf + {title}",
- inp:"Lancer renommage",exp:"Nom = titre extrait"},
-{id:"T-035",cat:"Sorties",req:"REQ-PDFT-023",feat:"Toolkit",sev:"Majeure",
- desc:"MERGE: nb pages = somme",
- pre:"nominal (3p) + annotations (1p)",inp:"MERGE",
- exp:"Sortie = 4 pages"},
-{id:"T-036",cat:"Sorties",req:"REQ-PDFT-024",feat:"Toolkit",sev:"Majeure",
- desc:"SPLIT en N fichiers",pre:"input_volumineux.pdf (100p)",
- inp:"SPLIT page par page",exp:"100 fichiers de 1 page"},
-{id:"T-037",cat:"Sorties",req:"REQ-PDFT-025",feat:"Toolkit",sev:"Majeure",
- desc:"COMPRESS: sortie plus petite",pre:"input_volumineux.pdf",
- inp:"COMPRESS qualite normale",exp:"Sortie <= entree; pages preservees"},
-
-/* Cas limites (7) */
-{id:"T-038",cat:"Cas_limites",req:"REQ-PDFT-026",feat:"All",sev:"Majeure",
- desc:"Entree corrompue",pre:"input_corrompu.pdf",
- inp:"Operation",exp:"Erreur loggee; pas de crash"},
-{id:"T-039",cat:"Cas_limites",req:"REQ-PDFT-027",feat:"Highlighter",sev:"Mineure",
- desc:"Liste de mots vide",pre:"input_nominal.pdf + entry vide",
- inp:"Lancer surlignage",exp:"UI refuse ou 0 annotation"},
-{id:"T-040",cat:"Cas_limites",req:"REQ-PDFT-028",feat:"Renamer",sev:"Mineure",
- desc:"Pattern invalide {xxx_inexistant}",pre:"input_nominal.pdf + {zzz}",
- inp:"Lancer renommage",exp:"Fallback ou erreur explicite"},
-{id:"T-041",cat:"Cas_limites",req:"REQ-PDFT-029",feat:"Toolkit",sev:"Mineure",
- desc:"SPLIT d'un PDF 1 page",pre:"input_vide.pdf (1p)",
- inp:"SPLIT page par page",exp:"1 seul fichier; pas d'erreur"},
-{id:"T-042",cat:"Cas_limites",req:"REQ-PDFT-030",feat:"Toolkit",sev:"Mineure",
- desc:"MERGE avec 1 seul fichier",pre:"input_nominal.pdf seul",
- inp:"MERGE",exp:"No-op: sortie = copie"},
-{id:"T-043",cat:"Cas_limites",req:"REQ-PDFT-031",feat:"Annotator",sev:"Mineure",
- desc:"Coordonnees hors-page",pre:"input_nominal.pdf; x=9999 y=9999",
- inp:"Ajouter annotation",exp:"Annotation clippee ou erreur"},
-{id:"T-044",cat:"Cas_limites",req:"REQ-PDFT-032",feat:"Extractor",sev:"Mineure",
- desc:"Context=0 (limite basse)",pre:"input_annotations.pdf; context=0",
- inp:"Extraire avec screenshots",exp:"Miniatures 0px ou valeur min"},
-
-/* Performance (3) */
-{id:"T-045",cat:"Performance",req:"REQ-PDFT-033",feat:"All",sev:"Majeure",
- desc:"PDF 100p traite < 5 min",pre:"input_volumineux.pdf",
- inp:"Chronometrer surlignage de 3 mots",exp:"Duree < 300s"},
-{id:"T-046",cat:"Performance",req:"REQ-PDFT-034",feat:"MainWindow",sev:"Moyenne",
- desc:"RAM pointe < 500 Mo",pre:"Launch + 5 operations sequentielles",
- inp:"Gestionnaire de taches",exp:"RAM max < 500 Mo"},
-{id:"T-047",cat:"Performance",req:"REQ-PDFT-035",feat:"Toolkit",sev:"Moyenne",
- desc:"COMPRESS reduction > 20%",pre:"input_volumineux.pdf",
- inp:"COMPRESS qualite normale",exp:"Sortie < 80% entree"},
-
-/* Robustesse (3) */
-{id:"T-048",cat:"Robustesse",req:"REQ-PDFT-036",feat:"All",sev:"Majeure",
- desc:"Annulation pendant worker",pre:"Operation longue en cours",
- inp:"Cliquer Annuler apres 1s",exp:"Worker s'arrete; log Cancelled"},
-{id:"T-049",cat:"Robustesse",req:"REQ-PDFT-037",feat:"All",sev:"Majeure",
- desc:"Exception interne loggee sans crash",
- pre:"Erreur prevue (input manquant)",inp:"Lancer operation",
- exp:"Erreur loggee; fenetre vivante"},
-{id:"T-050",cat:"Robustesse",req:"REQ-PDFT-038",feat:"Toolkit",sev:"Majeure",
- desc:"continue_on_error: 1/3 corrompu",
- pre:"[nominal,corrompu,annotations]",inp:"MERGE avec option",
- exp:"2 traites; erreur loggee pour le 3eme"},
-
-/* Regression (2) */
-{id:"T-051",cat:"Regression",req:"REQ-PDFT-039",feat:"Highlighter",sev:"Majeure",
- desc:"whole_word utilise page.get_text('words')",
- pre:"input_nominal.pdf + 'Test' avec punctuation",
- inp:"whole_word=T + 'Test.'",
- exp:"'Test' matche; 'Testing' non"},
-{id:"T-052",cat:"Regression",req:"REQ-PDFT-040",feat:"Annotator",sev:"Majeure",
- desc:"add_annotation_to_pages: single open",
- pre:"input_nominal.pdf (3p); pages=all",
- inp:"Ajouter annotation toutes pages",
- exp:"Un seul fitz.open(); 3 annotations"},
+{id:"T-001",cat:"IHM",req:"REQ-UI-01",feat:"Lancement app",desc:"Demarrage propre, fenetre 90 % ecran, dark theme",exp:"Window 90% ecran, page Toolkit affichee, log 'Application demarree'",sev:"Majeur"},
+{id:"T-002",cat:"IHM",req:"REQ-UI-02",feat:"Sidebar visible",desc:"5 boutons modules + Aide visibles",exp:"6 entrees sidebar lisibles",sev:"Majeur"},
+{id:"T-003",cat:"IHM",req:"REQ-UI-03",feat:"DestinationPanel initial",desc:"run_btn + cancel_btn + progress bar visibles a l'etat initial",exp:"Boutons grises mais lisibles ; bar h=14 + label 'Pret - 0%'",sev:"Bloquant"},
+{id:"T-004",cat:"IHM",req:"REQ-UI-04",feat:"LogPanel visible",desc:"Panneau de logs bas-gauche present",exp:"LogPanel affiche, scrollable",sev:"Majeur"},
+{id:"T-005",cat:"IHM",req:"REQ-UI-05",feat:"Header reflete page active",desc:"Titre+description changent au switch",exp:"Titre 'Annotateur PDF' apres clic sidebar",sev:"Mineur"},
+{id:"T-006",cat:"IHM",req:"REQ-UI-06",feat:"Lisibilite textes",desc:"Aucun texte sous 11 pt visible",exp:"Inspection visuelle conforme",sev:"Mineur"},
+{id:"T-007",cat:"IHM",req:"REQ-UI-07",feat:"Contraste disabled",desc:"Boutons grises restent lisibles (palette text_disabled distincte)",exp:"text_disabled #737E91 visible sur boutons",sev:"Majeur"},
+{id:"T-010",cat:"IHM",req:"REQ-KBD-01",feat:"Ctrl+1 toolkit",desc:"Ctrl+1 -> Toolkit",exp:"Navigue vers Toolkit",sev:"Bloquant"},
+{id:"T-011",cat:"IHM",req:"REQ-KBD-02",feat:"Ctrl+1 sur page active",desc:"Flash sidebar quand deja sur Toolkit",exp:"Bouton sidebar flashe ~180ms + log debug",sev:"Majeur"},
+{id:"T-012",cat:"IHM",req:"REQ-KBD-03",feat:"Ctrl+2 extracteur",desc:"Ctrl+2 -> Extracteur",exp:"Page Extracteur",sev:"Bloquant"},
+{id:"T-013",cat:"IHM",req:"REQ-KBD-04",feat:"Ctrl+3 surlignage",desc:"Ctrl+3 -> Surlignage",exp:"Page Surlignage",sev:"Bloquant"},
+{id:"T-014",cat:"IHM",req:"REQ-KBD-05",feat:"Ctrl+4 annotateur",desc:"Ctrl+4 -> Annotateur",exp:"Page Annotateur",sev:"Bloquant"},
+{id:"T-015",cat:"IHM",req:"REQ-KBD-06",feat:"Ctrl+5 renommeur",desc:"Ctrl+5 -> Renommeur",exp:"Page Renommeur",sev:"Bloquant"},
+{id:"T-016",cat:"IHM",req:"REQ-KBD-07",feat:"Ctrl+6 aide",desc:"Ctrl+6 -> Aide",exp:"Page Aide",sev:"Majeur"},
+{id:"T-017",cat:"IHM",req:"REQ-KBD-08",feat:"F1 aide",desc:"F1 -> Aide",exp:"Page Aide",sev:"Mineur"},
+{id:"T-018",cat:"IHM",req:"REQ-KBD-09",feat:"F5 refresh",desc:"F5 rafraichit page courante",exp:"Log 'Page actualisee'",sev:"Mineur"},
+{id:"T-019",cat:"IHM",req:"REQ-KBD-10",feat:"Ctrl+O ouverture",desc:"Ctrl+O ouvre filedialog multi-PDF",exp:"Fichiers ajoutes au file_panel courant",sev:"Majeur"},
+{id:"T-020",cat:"IHM",req:"REQ-KBD-11",feat:"Ctrl+Q quitter",desc:"Ctrl+Q ferme app proprement",exp:"Fenetre fermee, log 'Fermeture'",sev:"Mineur"},
+{id:"T-021",cat:"IHM",req:"REQ-KBD-12",feat:"AZERTY keysym ampersand",desc:"Sur AZERTY, touche '1' produit '&' -> doit naviguer",exp:"Toolkit ; log keysym='ampersand'",sev:"Majeur"},
+{id:"T-030",cat:"IHM",req:"REQ-FILE-01",feat:"Bouton +Fichiers",desc:"Ouvre dialog multi-PDF, ajoute liste",exp:"Items en liste + compteur a jour + Executer active",sev:"Bloquant"},
+{id:"T-031",cat:"IHM",req:"REQ-FILE-02",feat:"Bouton Dossier",desc:"Dialog dossier, ajoute PDFs recursivement",exp:"Tous les PDFs du dossier en liste",sev:"Bloquant"},
+{id:"T-032",cat:"IHM",req:"REQ-FILE-03",feat:"Suppression item",desc:"Cocher + 'Retirer'",exp:"Items decoches retires, compteur a jour",sev:"Bloquant"},
+{id:"T-033",cat:"IHM",req:"REQ-FILE-04",feat:"Vidage liste",desc:"Bouton 'Vider'",exp:"Liste vide + label drag-drop + Executer desactive",sev:"Bloquant"},
+{id:"T-034",cat:"IHM",req:"REQ-FILE-05",feat:"Toggle Tout/Aucun coherent",desc:"Le toggle suit l'etat reel",exp:"Passe 'Aucun' quand tout coche, 'Tout' apres decoche",sev:"Mineur"},
+{id:"T-035",cat:"IHM",req:"REQ-FILE-06",feat:"Affichage titre + taille",desc:"Chaque item montre nom + taille",exp:"Nom complet + taille (MB/KB) visibles",sev:"Majeur"},
+{id:"T-036",cat:"IHM",req:"REQ-RUN-01",feat:"Executer active sur fichier(s)",desc:"run_btn (panel partage) s'active des 1er fichier",exp:"DestinationPanel.run_btn passe a 'normal'",sev:"Bloquant"},
+{id:"T-037",cat:"IHM",req:"REQ-RUN-02",feat:"Annuler active en traitement",desc:"cancel_btn passe 'normal' pendant traitement",exp:"cancel_btn active pendant l'operation",sev:"Bloquant"},
+{id:"T-038",cat:"IHM",req:"REQ-RUN-03",feat:"Progress bar visible a 0%",desc:"Bar + label visibles des le demarrage",exp:"Bar h=14, track contrastee, label 'Pret - 0%'",sev:"Bloquant"},
+{id:"T-039",cat:"IHM",req:"REQ-RUN-04",feat:"Progression met a jour %",desc:"Label suit le pourcentage en cours",exp:"Label 'Compressing X - 30%' -> 60% -> 100%",sev:"Majeur"},
+{id:"T-040",cat:"IHM",req:"REQ-RUN-05",feat:"Reset apres succes",desc:"Fin OK : run actif, cancel inactif, 'Termine - 100%'",exp:"Etats UI corrects",sev:"Majeur"},
+{id:"T-041",cat:"IHM",req:"REQ-RUN-06",feat:"Reset apres echec",desc:"Run reactif, cancel inactif, 'Echec - 0%'",exp:"Reset propre, log d'erreur visible",sev:"Majeur"},
+{id:"T-042",cat:"IHM",req:"REQ-CANCEL-01",feat:"Escape pendant traitement",desc:"Annulation visuelle immediate",exp:"cancel grise + 'Annulation en cours' + log warning",sev:"Bloquant"},
+{id:"T-043",cat:"IHM",req:"REQ-CANCEL-02",feat:"Bouton Annuler = Escape",desc:"Meme effet par clic",exp:"Identique T-042",sev:"Majeur"},
+{id:"T-044",cat:"IHM",req:"REQ-CANCEL-03",feat:"Worker honore is_cancelled (compress_batch)",desc:"Boucle s'arrete entre 2 fichiers",exp:"Log 'Compression batch annulee a X/Y' + partiels",sev:"Bloquant"},
+{id:"T-045",cat:"IHM",req:"REQ-CANCEL-04",feat:"Worker honore is_cancelled (split_by_ranges)",desc:"Boucle ranges s'arrete",exp:"Annulation propre + sorties partielles valides",sev:"Majeur"},
+{id:"T-046",cat:"IHM",req:"REQ-CANCEL-05",feat:"Pre-check is_cancelled (merge)",desc:"Escape avant lancement engine",exp:"Log 'Merge annule avant lancement engine'",sev:"Majeur"},
+{id:"T-050",cat:"Robust",req:"REQ-ROBUST-01",feat:"Anti-double-clic Executer",desc:"Pas de double lancement sur 2 clics rapides",exp:"Log 'Traitement deja en cours' ; 1 seul output",sev:"Bloquant"},
+{id:"T-051",cat:"Robust",req:"REQ-ROBUST-02",feat:"Page inconnue (log enrichi)",desc:"select_page avec ID invalide : warning + liste pages",exp:"Log warning + pages valides listees",sev:"Mineur"},
+{id:"T-052",cat:"Robust",req:"REQ-ROBUST-03",feat:"WorkerThread traceback",desc:"Une exception du target produit traceback complete",exp:"Log 'target X raised' + stack trace",sev:"Mineur"},
+{id:"T-053",cat:"Param",req:"REQ-PARAM-01",feat:"save_in_origin ON",desc:"Desactive entry + browse",exp:"get_output_dir() = None ; entry/browse grises",sev:"Majeur"},
+{id:"T-054",cat:"Param",req:"REQ-PARAM-02",feat:"save_in_origin OFF",desc:"Reactive entry + browse",exp:"Entry+browse reactives apres toggle OFF",sev:"Majeur"},
+{id:"T-055",cat:"Param",req:"REQ-PARAM-03",feat:"max_workers persistance",desc:"Valeur stockee et relue au prochain demarrage",exp:"Valeur preservee apres restart",sev:"Mineur"},
+{id:"T-056",cat:"Param",req:"REQ-PARAM-04",feat:"continue_on_error = True",desc:"Batch continue apres echec d'un fichier",exp:"4 OK, 1 KO, batch complet",sev:"Majeur"},
+{id:"T-057",cat:"Param",req:"REQ-PARAM-05",feat:"continue_on_error = False",desc:"Batch stoppe a la 1ere erreur",exp:"Stop au 1er echec, suivants non traites",sev:"Majeur"},
+{id:"T-060",cat:"Entree",req:"REQ-IN-01",feat:"Input nominal PDF",desc:"Traitement PDF standard",exp:"Output coherent",sev:"Majeur"},
+{id:"T-061",cat:"Entree",req:"REQ-IN-02",feat:"Input vide",desc:"Fichier 0 KB / sans pages",exp:"Erreur claire, pas de crash",sev:"Majeur"},
+{id:"T-062",cat:"Entree",req:"REQ-IN-03",feat:"Input corrompu",desc:"Fichier tronque/illisible",exp:"Log erreur, fail propre",sev:"Majeur"},
+{id:"T-063",cat:"Entree",req:"REQ-IN-04",feat:"Mauvais format",desc:"Refus poli d'un non-PDF",exp:"Filedialog filtre OU log erreur",sev:"Mineur"},
+{id:"T-064",cat:"Entree",req:"REQ-IN-05",feat:"Caracteres speciaux UTF-8",desc:"Path ET contenu UTF-8 (degres, +-, microns, ohms)",exp:"Traitement OK, sans corruption metadata",sev:"Majeur"},
+{id:"T-065",cat:"Entree",req:"REQ-IN-06",feat:"Chemin avec espaces",desc:"Pas de quoting casse",exp:"OK",sev:"Majeur"},
+{id:"T-066",cat:"Entree",req:"REQ-IN-07",feat:"Volume haut 1000 pages",desc:"Traitement complet sans crash",exp:"OK, duree mesuree",sev:"Mineur"},
+{id:"T-067",cat:"Entree",req:"REQ-IN-08",feat:"PDF protege par mdp",desc:"Detection + message clair",exp:"Erreur lisible 'PDF protege'",sev:"Mineur"},
+{id:"T-068",cat:"Limite",req:"REQ-LIM-01",feat:"Limite basse 1 PDF merge",desc:"Merge avec 1 seul fichier",exp:"OK ou warning explicite",sev:"Mineur"},
+{id:"T-069",cat:"Limite",req:"REQ-LIM-02",feat:"Limite haute 50 PDFs merge",desc:"Merge a 50 fichiers",exp:"OK",sev:"Mineur"},
+{id:"T-070",cat:"Sortie",req:"REQ-OUT-01",feat:"Sortie merge = reference",desc:"Comparaison structurelle vs reference",exp:"Output coherent vs ref_T-070_merge.pdf",sev:"Majeur"},
+{id:"T-071",cat:"Sortie",req:"REQ-OUT-02",feat:"Compression effective",desc:"Output compress < input",exp:"Output <= 70% taille input",sev:"Mineur"},
+{id:"T-072",cat:"Sortie",req:"REQ-OUT-03",feat:"Sortie xlsx (extracteur)",desc:"Structure xlsx coherente",exp:"Ouvrable par openpyxl, >=4 colonnes",sev:"Majeur"},
+{id:"T-073",cat:"Sortie",req:"REQ-OUT-04",feat:"Sortie csv (extracteur)",desc:"CSV UTF-8 parseable",exp:"Parseable csv.reader",sev:"Mineur"},
+{id:"T-074",cat:"Sortie",req:"REQ-OUT-05",feat:"Sortie json (extracteur)",desc:"JSON valide",exp:"json.load() succes",sev:"Mineur"},
+{id:"T-075",cat:"Sortie",req:"REQ-OUT-06",feat:"Surlignage non destructif",desc:"Texte du PDF intact apres surlignage",exp:"extract_text identique avant/apres",sev:"Majeur"},
+{id:"T-080",cat:"Perf",req:"REQ-PERF-01",feat:"Demarrage < 3 s",desc:"Lancement rapide",exp:"< 3 s jusqu'a fenetre prete",sev:"Mineur"},
+{id:"T-081",cat:"Perf",req:"REQ-PERF-02",feat:"IHM reactive en batch",desc:"UI pas bloquee pendant traitement",exp:"Click sur Annuler pris en compte <= 1 s",sev:"Majeur"},
+{id:"T-082",cat:"Perf",req:"REQ-PERF-03",feat:"Compress 20 PDFs <= 60s",desc:"Performance acceptable",exp:"Duree totale <= 60 s",sev:"Cosmetique"},
+{id:"T-090",cat:"Reg",req:"REQ-REG-01",feat:"Non-reg highlight",desc:"Output highlight == reference",exp:"compare_outputs.py highlight -> diff vide/tolere",sev:"Majeur"},
+{id:"T-091",cat:"Reg",req:"REQ-REG-02",feat:"Non-reg merge",desc:"Output merge ~ reference",exp:"compare_outputs.py merge -> OK",sev:"Majeur"},
+{id:"T-092",cat:"Reg",req:"REQ-REG-03",feat:"Non-reg compress",desc:"Output compress taille ~ ref (+-5%)",exp:"Taille dans +-5% du ref_T-092",sev:"Mineur"}
 ];
 
-const STORAGE_KEY = "pdftoolspro.qa.ihm.v2";
-const META_KEY = "pdftoolspro.qa.ihm.meta.v2";
+const CATEGORIES = {
+  IHM:    {label:"IHM",    desc:"Interface utilisateur : visibilite, navigation, raccourcis, gestion fichiers, run/cancel/progress"},
+  Robust: {label:"Robust", desc:"Robustesse : protections anti-double-clic, exceptions tracees, IDs inconnus"},
+  Param:  {label:"Param",  desc:"Parametres configurables : save_in_origin, max_workers, continue_on_error"},
+  Entree: {label:"Entree", desc:"Cas limites en entree : nominal, vide, corrompu, mauvais format, UTF-8, chemins, volumes"},
+  Limite: {label:"Limite", desc:"Bornes : limite basse/haute des operations"},
+  Sortie: {label:"Sortie", desc:"Conformite des sorties : merge, compress, xlsx/csv/json, surlignage"},
+  Perf:   {label:"Perf",   desc:"Performance : demarrage, reactivite UI, debits batch"},
+  Reg:    {label:"Reg",    desc:"Non-regression : comparaison vs references"}
+};
+
+// -------------------------------------------------------------------------
+// State + persistance localStorage
+// -------------------------------------------------------------------------
+const STORAGE_KEY = "pdftools_validation_ihm_v1";
 
 function loadState() {
-  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); }
-  catch(e) { return {}; }
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) { console.warn("loadState failed", e); }
+  return { meta: {tester:"", date:"", env:""}, results: {} };
 }
-function saveState(s) { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); }
-function loadMeta() {
-  try { return JSON.parse(localStorage.getItem(META_KEY) || "{}"); }
-  catch(e) { return {}; }
-}
-function saveMeta(m) { localStorage.setItem(META_KEY, JSON.stringify(m)); }
 
 let state = loadState();
-let meta  = loadMeta();
+function persist() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+  catch (e) { console.warn("persist failed", e); }
+}
 
-// ------------------------------------------------------------------
-// Render
-// ------------------------------------------------------------------
+// Init meta inputs
+window.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("meta-tester").value = state.meta.tester || "";
+  document.getElementById("meta-date").value = state.meta.date || new Date().toISOString().slice(0,10);
+  document.getElementById("meta-env").value = state.meta.env || "";
+  ["meta-tester","meta-date","meta-env"].forEach(id => {
+    document.getElementById(id).addEventListener("input", e => {
+      state.meta[id.replace("meta-","")] = e.target.value;
+      persist();
+    });
+  });
+  document.getElementById("filter-cat").addEventListener("change", render);
+  document.getElementById("filter-status").addEventListener("change", render);
+  render();
+});
+
+// -------------------------------------------------------------------------
+// Rendering
+// -------------------------------------------------------------------------
 function render() {
-  const container = document.getElementById("tests-container");
-  container.innerHTML = "";
+  const filterCat = document.getElementById("filter-cat").value;
+  const filterStatus = document.getElementById("filter-status").value;
+  const root = document.getElementById("content");
+  root.innerHTML = "";
 
-  // Populate category filter
-  const catSelect = document.getElementById("f-cat");
-  if (catSelect.options.length <= 1) {
-    const cats = [...new Set(TESTS.map(t => t.cat))];
-    cats.forEach(c => {
-      const opt = document.createElement("option");
-      opt.value = c; opt.textContent = c;
-      catSelect.appendChild(opt);
-    });
+  // Groupement par categorie en respectant l'ordre des tests
+  const grouped = new Map();
+  for (const t of TESTS) {
+    if (filterCat && t.cat !== filterCat) continue;
+    const cur = state.results[t.id] || {};
+    if (filterStatus === "todo" && cur.status) continue;
+    if (filterStatus && filterStatus !== "todo" && cur.status !== filterStatus) continue;
+    if (!grouped.has(t.cat)) grouped.set(t.cat, []);
+    grouped.get(t.cat).push(t);
   }
 
-  const fCat = document.getElementById("f-cat").value;
-  const fStatus = document.getElementById("f-status").value;
-  const fSev = document.getElementById("f-sev").value;
-  const fSearch = document.getElementById("f-search").value.toLowerCase();
-
-  // Group by category
-  const byCat = {};
-  TESTS.forEach(t => {
-    const s = state[t.id] || {};
-    const status = s.status || "A faire";
-    if (fCat && t.cat !== fCat) return;
-    if (fStatus && status !== fStatus) return;
-    if (fSev && t.sev !== fSev) return;
-    if (fSearch) {
-      const hay = (t.id + " " + t.req + " " + t.desc + " " + t.feat +
-                   " " + t.inp + " " + t.exp).toLowerCase();
-      if (!hay.includes(fSearch)) return;
-    }
-    (byCat[t.cat] ||= []).push(t);
-  });
-
-  Object.entries(byCat).forEach(([cat, tests]) => {
-    const section = document.createElement("div");
-    section.className = "category";
-    section.innerHTML = `<h2>${cat} <span class="count">(${tests.length})</span></h2>`;
-
-    tests.forEach(t => {
-      const s = state[t.id] || {};
-      const status = s.status || "A faire";
-      const card = document.createElement("div");
-      card.className = `test status-${status.replace(/ /g, "\\ ")}`;
-      card.id = "card-" + t.id;
-      card.innerHTML = `
-        <div class="test-head">
-          <span class="test-id">${t.id}</span>
-          <span class="test-req">${t.req}</span>
-          <span class="test-feat">${t.feat}</span>
-          <span class="test-sev sev-${t.sev}">${t.sev}</span>
-        </div>
-        <div class="test-title">${escapeHTML(t.desc)}</div>
-        <div class="test-body">
-          ${t.panel ? `<div style="grid-column:1 / -1"><div class="k">Où</div><b>${escapeHTML(t.panel)}</b></div>` : ""}
-          ${t.pre ? `<div><div class="k">Pré-requis</div>${escapeHTML(t.pre)}</div>` : ""}
-          <div><div class="k">${t.steps ? "Action rapide" : "Données d'entrée"}</div>${escapeHTML(t.inp || "")}</div>
-          ${t.steps && t.steps.length ? `<div style="grid-column:1 / -1"><div class="k">Étapes détaillées</div><ol style="margin:0;padding-left:18px;line-height:1.5">${t.steps.map(s => `<li>${escapeHTML(s)}</li>`).join("")}</ol></div>` : ""}
-          <div style="grid-column:1 / -1"><div class="k">Résultat attendu</div>${escapeHTML(t.exp)}</div>
-        </div>
-        <div class="test-exec">
-          <label>Statut</label>
-          <select data-id="${t.id}" data-field="status">
-            <option>A faire</option><option>En cours</option>
-            <option>OK</option><option>NOK</option><option>NA</option>
-          </select>
-
-          <label>Resultat obtenu</label>
-          <textarea data-id="${t.id}" data-field="result"
-                    placeholder="Decrire ce qui s'est passe...">${escapeHTML(s.result||"")}</textarea>
-
-          <label>Commentaires</label>
-          <textarea data-id="${t.id}" data-field="comment"
-                    placeholder="Remarques, anomalies, captures...">${escapeHTML(s.comment||"")}</textarea>
-        </div>
+  for (const [cat, tests] of grouped) {
+    const meta = CATEGORIES[cat] || {label:cat, desc:""};
+    const sec = document.createElement("section");
+    sec.className = "cat-block " + cat;
+    sec.innerHTML = `<h2>${escapeHtml(meta.label)} <span style="font-weight:normal;color:#64748B">(${tests.length})</span></h2>
+                     <p class="cat-desc">${escapeHtml(meta.desc)}</p>`;
+    const table = document.createElement("table");
+    table.className = "tests";
+    table.innerHTML = `<thead><tr>
+      <th>ID</th><th>Exigence</th><th>Fonctionnalite</th><th>Description</th>
+      <th>Resultat attendu</th><th>Sev.</th><th>Valeur observee</th><th>Statut</th><th>Commentaire</th>
+    </tr></thead><tbody></tbody>`;
+    const tbody = table.querySelector("tbody");
+    for (const t of tests) {
+      const cur = state.results[t.id] || {};
+      const tr = document.createElement("tr");
+      tr.className = cur.status || "";
+      tr.dataset.id = t.id;
+      tr.innerHTML = `
+        <td class="id-col">${t.id}</td>
+        <td>${escapeHtml(t.req)}</td>
+        <td class="feat-col">${escapeHtml(t.feat)}</td>
+        <td class="desc-col">${escapeHtml(t.desc)}</td>
+        <td class="exp-col">${escapeHtml(t.exp)}</td>
+        <td class="sev-col"><span class="badge ${t.sev}">${t.sev}</span></td>
+        <td class="observed-col"><input class="observed" type="text" data-id="${t.id}" value="${escapeAttr(cur.observed||"")}" placeholder="Valeur obs..."></td>
+        <td class="status-col">
+          <div class="status-buttons">
+            <button class="${cur.status==='ok'?'active ok':''}" data-id="${t.id}" data-status="ok" title="OK">OK</button>
+            <button class="${cur.status==='nok'?'active nok':''}" data-id="${t.id}" data-status="nok" title="NOK">NOK</button>
+            <button class="${cur.status==='na'?'active na':''}" data-id="${t.id}" data-status="na" title="NA">NA</button>
+            <button class="${cur.status==='in_progress'?'active in_progress':''}" data-id="${t.id}" data-status="in_progress" title="En cours">EC</button>
+          </div>
+        </td>
+        <td class="comment-col"><textarea class="comment" data-id="${t.id}" placeholder="Commentaires...">${escapeHtml(cur.comment||"")}</textarea></td>
       `;
-      section.appendChild(card);
-      card.querySelector(`select[data-field="status"]`).value = status;
-    });
-    container.appendChild(section);
-  });
-
-  updateKPI();
-}
-
-function escapeHTML(str) {
-  return String(str || "").replace(/[&<>"']/g, c => ({
-    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
-  }[c]));
-}
-
-function updateKPI() {
-  const total = TESTS.length;
-  let ok=0, nok=0, na=0, todo=0;
-  TESTS.forEach(t => {
-    const st = (state[t.id]?.status) || "A faire";
-    if (st === "OK") ok++;
-    else if (st === "NOK") nok++;
-    else if (st === "NA") na++;
-    else todo++;
-  });
-  document.getElementById("kpi-total").textContent = total;
-  document.getElementById("kpi-ok").textContent = ok;
-  document.getElementById("kpi-nok").textContent = nok;
-  document.getElementById("kpi-na").textContent = na;
-  document.getElementById("kpi-todo").textContent = todo;
-  const denom = ok + nok;
-  document.getElementById("kpi-rate").textContent =
-    denom === 0 ? "-" : (ok / denom * 100).toFixed(1) + "%";
-}
-
-// ------------------------------------------------------------------
-// Events
-// ------------------------------------------------------------------
-document.addEventListener("change", e => {
-  const el = e.target;
-  if (el.matches("[data-id][data-field]")) {
-    const id = el.dataset.id;
-    const field = el.dataset.field;
-    if (!state[id]) state[id] = {};
-    state[id][field] = el.value;
-    state[id].updated = new Date().toISOString();
-    saveState(state);
-    updateKPI();
-    // Refresh card color if status changed
-    if (field === "status") {
-      const card = document.getElementById("card-" + id);
-      if (card) card.className = `test status-${el.value.replace(/ /g,"\\ ")}`;
+      tbody.appendChild(tr);
     }
-    flash("Enregistre a " + new Date().toLocaleTimeString());
+    sec.appendChild(table);
+    root.appendChild(sec);
   }
-  if (el.id === "meta-testeur" || el.id === "meta-date") {
-    meta[el.id] = el.value;
-    saveMeta(meta);
-  }
-  if (el.id.startsWith("f-")) render();
-});
 
-document.addEventListener("input", e => {
-  const el = e.target;
-  if (el.matches("textarea[data-id]")) {
-    const id = el.dataset.id;
-    const field = el.dataset.field;
-    if (!state[id]) state[id] = {};
-    state[id][field] = el.value;
-    state[id].updated = new Date().toISOString();
-    saveState(state);
-  }
-  if (el.id === "f-search") render();
-});
-
-function setAll(status) {
-  if (status === "") {
-    if (!confirm("Remettre TOUS les tests a 'A faire' ? Les resultats/commentaires sont conserves.")) return;
-  }
-  TESTS.forEach(t => {
-    if (!state[t.id]) state[t.id] = {};
-    state[t.id].status = status || "A faire";
+  // Bind events sur les controles fraichement crees
+  root.querySelectorAll(".status-buttons button").forEach(btn => {
+    btn.addEventListener("click", e => {
+      const id = e.target.dataset.id;
+      const status = e.target.dataset.status;
+      if (!state.results[id]) state.results[id] = {};
+      // Toggle : reclick = clear
+      state.results[id].status = state.results[id].status === status ? "" : status;
+      state.results[id].when = new Date().toISOString();
+      persist();
+      render();
+    });
   });
-  saveState(state);
-  render();
+  root.querySelectorAll("input.observed").forEach(inp => {
+    inp.addEventListener("input", e => {
+      const id = e.target.dataset.id;
+      if (!state.results[id]) state.results[id] = {};
+      state.results[id].observed = e.target.value;
+      persist();
+      updateStats();
+    });
+  });
+  root.querySelectorAll("textarea.comment").forEach(ta => {
+    ta.addEventListener("input", e => {
+      const id = e.target.dataset.id;
+      if (!state.results[id]) state.results[id] = {};
+      state.results[id].comment = e.target.value;
+      persist();
+    });
+  });
+
+  updateStats();
 }
 
-function resetAll() {
-  if (!confirm("Tout effacer (statuts, resultats, commentaires) ? Cette action est IRREVERSIBLE.")) return;
-  state = {};
-  localStorage.removeItem(STORAGE_KEY);
-  render();
-  flash("Efface.");
+function updateStats() {
+  const counts = {ok:0, nok:0, na:0, in_progress:0};
+  let total = TESTS.length;
+  for (const t of TESTS) {
+    const cur = state.results[t.id];
+    if (cur && cur.status && counts[cur.status] !== undefined) counts[cur.status]++;
+  }
+  const executed = counts.ok + counts.nok;
+  const rate = executed === 0 ? 0 : Math.round(counts.ok * 1000 / executed) / 10;
+  document.getElementById("stat-total").textContent = total;
+  document.getElementById("stat-ok").textContent = counts.ok;
+  document.getElementById("stat-nok").textContent = counts.nok;
+  document.getElementById("stat-na").textContent = counts.na;
+  document.getElementById("stat-progress").textContent = counts.in_progress;
+  document.getElementById("stat-rate").textContent = `${rate}%`;
 }
 
+// -------------------------------------------------------------------------
+// Export
+// -------------------------------------------------------------------------
 function exportJSON() {
-  const now = new Date();
   const payload = {
-    tool: "PDF Tools Pro",
-    version: "1.0.0",
-    testeur: meta["meta-testeur"] || "",
-    date: meta["meta-date"] || now.toISOString().slice(0,10),
-    exported_at: now.toISOString(),
-    tests: TESTS.map(t => ({
-      id: t.id, cat: t.cat, req: t.req, feat: t.feat,
-      severity: t.sev, description: t.desc,
-      status: (state[t.id]?.status) || "A faire",
-      result: (state[t.id]?.result) || "",
-      comment: (state[t.id]?.comment) || "",
-      updated: (state[t.id]?.updated) || null,
-    })),
+    tool: "PDF Tools Pro v1.0.0",
+    generated_at: new Date().toISOString(),
+    meta: state.meta,
+    summary: computeSummary(),
+    results: TESTS.map(t => {
+      const cur = state.results[t.id] || {};
+      return {
+        id: t.id, cat: t.cat, req: t.req, feature: t.feat, severity: t.sev,
+        description: t.desc, expected: t.exp,
+        observed: cur.observed || "",
+        status: cur.status || "",
+        comment: cur.comment || "",
+        timestamp: cur.when || ""
+      };
+    })
   };
-  download(JSON.stringify(payload, null, 2),
-           `qualification_ihm_${now.toISOString().slice(0,10)}.json`,
-           "application/json");
+  openExport("validation_ihm.json", JSON.stringify(payload, null, 2));
 }
 
 function exportMarkdown() {
-  const now = new Date();
-  const by = {};
-  TESTS.forEach(t => { (by[t.cat] ||= []).push(t); });
-
-  let ok=0, nok=0, na=0, todo=0;
-  TESTS.forEach(t => {
-    const s = (state[t.id]?.status) || "A faire";
-    if (s === "OK") ok++; else if (s === "NOK") nok++;
-    else if (s === "NA") na++; else todo++;
-  });
-  const rate = (ok+nok) === 0 ? "-" : (ok/(ok+nok)*100).toFixed(1) + "%";
-
-  let md = `# Qualification IHM - PDF Tools Pro v1.0.0\n\n`;
-  md += `- **Testeur**: ${meta["meta-testeur"] || "_____"}\n`;
-  md += `- **Date**: ${meta["meta-date"] || now.toISOString().slice(0,10)}\n\n`;
-  md += `## Synthese\n\n`;
-  md += `| Indicateur | Valeur |\n|---|---:|\n`;
-  md += `| Total | ${TESTS.length} |\n`;
-  md += `| OK | ${ok} |\n| NOK | ${nok} |\n| NA | ${na} |\n| A faire | ${todo} |\n`;
-  md += `| Taux reussite | ${rate} |\n\n`;
-
-  Object.entries(by).forEach(([cat, tests]) => {
-    md += `## ${cat}\n\n`;
-    md += `| ID | REQ | Description | Severite | Statut | Resultat obtenu | Commentaires |\n`;
-    md += `|----|-----|-------------|----------|--------|-----------------|--------------|\n`;
-    tests.forEach(t => {
-      const s = state[t.id] || {};
-      const esc = v => String(v||"").replace(/\|/g,"\\|").replace(/\n/g," ");
-      md += `| ${t.id} | ${t.req} | ${esc(t.desc)} | ${t.sev} | ${s.status||"A faire"} | ${esc(s.result)} | ${esc(s.comment)} |\n`;
-    });
-    md += `\n`;
-  });
-
-  download(md, `qualification_ihm_${now.toISOString().slice(0,10)}.md`, "text/markdown");
+  const s = computeSummary();
+  const lines = [];
+  lines.push(`# Validation IHM — ${state.meta.tester || "(testeur)"} — ${state.meta.date || ""}`);
+  lines.push("");
+  lines.push(`**Outil** : PDF Tools Pro v1.0.0  `);
+  lines.push(`**Environnement** : ${state.meta.env || "(non renseigne)"}  `);
+  lines.push(`**Date** : ${state.meta.date || ""}  `);
+  lines.push("");
+  lines.push("## Synthese");
+  lines.push("");
+  lines.push(`- Tests planifies : **${TESTS.length}**`);
+  lines.push(`- OK : **${s.ok}**`);
+  lines.push(`- NOK : **${s.nok}**`);
+  lines.push(`- NA : **${s.na}**`);
+  lines.push(`- En cours : **${s.in_progress}**`);
+  lines.push(`- Non execute : **${s.todo}**`);
+  lines.push(`- Taux OK (sur OK+NOK) : **${s.rate}%**`);
+  lines.push("");
+  // NOK seulement
+  const nokRows = TESTS.filter(t => (state.results[t.id]||{}).status === "nok");
+  if (nokRows.length) {
+    lines.push("## Anomalies (NOK)");
+    lines.push("");
+    lines.push("| ID | Severite | Fonctionnalite | Observation | Commentaire |");
+    lines.push("|----|----------|----------------|-------------|-------------|");
+    for (const t of nokRows) {
+      const cur = state.results[t.id] || {};
+      lines.push(`| ${t.id} | ${t.sev} | ${mdEscape(t.feat)} | ${mdEscape(cur.observed||"")} | ${mdEscape(cur.comment||"")} |`);
+    }
+    lines.push("");
+  }
+  // Par categorie
+  lines.push("## Repartition par categorie");
+  lines.push("");
+  lines.push("| Categorie | Total | OK | NOK | NA | Taux OK |");
+  lines.push("|-----------|-------|----|-----|----|---------|");
+  for (const [cat, meta] of Object.entries(CATEGORIES)) {
+    const ts = TESTS.filter(t => t.cat === cat);
+    const ok = ts.filter(t => (state.results[t.id]||{}).status==="ok").length;
+    const nok = ts.filter(t => (state.results[t.id]||{}).status==="nok").length;
+    const na = ts.filter(t => (state.results[t.id]||{}).status==="na").length;
+    const exec = ok + nok;
+    const rate = exec === 0 ? "—" : `${Math.round(ok*1000/exec)/10}%`;
+    lines.push(`| ${cat} | ${ts.length} | ${ok} | ${nok} | ${na} | ${rate} |`);
+  }
+  openExport("validation_ihm_summary.md", lines.join("\n"));
 }
 
-function download(content, filename, mime) {
-  const blob = new Blob([content], { type: mime });
+function computeSummary() {
+  const s = {ok:0, nok:0, na:0, in_progress:0, todo:0};
+  for (const t of TESTS) {
+    const status = (state.results[t.id]||{}).status;
+    if (!status) s.todo++;
+    else if (s[status] !== undefined) s[status]++;
+  }
+  const exec = s.ok + s.nok;
+  s.rate = exec === 0 ? 0 : Math.round(s.ok * 1000 / exec) / 10;
+  return s;
+}
+
+let exportFilename = "";
+function openExport(filename, content) {
+  exportFilename = filename;
+  document.getElementById("export-title").textContent = `Export — ${filename}`;
+  document.getElementById("export-content").value = content;
+  document.getElementById("export-dialog").showModal();
+}
+function closeExport() { document.getElementById("export-dialog").close(); }
+function copyExport() {
+  const ta = document.getElementById("export-content");
+  ta.select();
+  navigator.clipboard.writeText(ta.value).catch(()=>{ document.execCommand("copy"); });
+}
+function downloadExport() {
+  const blob = new Blob([document.getElementById("export-content").value],
+                       {type: exportFilename.endsWith(".json") ? "application/json" : "text/markdown"});
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
-  a.href = url; a.download = filename;
-  document.body.appendChild(a); a.click();
-  document.body.removeChild(a);
+  a.href = url; a.download = exportFilename;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
   URL.revokeObjectURL(url);
-  flash("Fichier exporte: " + filename);
 }
 
-function importJSON() {
-  document.getElementById("import-file").click();
+function resetAll() {
+  if (!confirm("Reinitialiser tous les statuts/commentaires de cette session ?")) return;
+  state.results = {};
+  persist();
+  render();
 }
 
-document.getElementById("import-file").addEventListener("change", e => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const fr = new FileReader();
-  fr.onload = () => {
-    try {
-      const data = JSON.parse(fr.result);
-      if (!data.tests) throw new Error("Format invalide (clef 'tests' manquante)");
-      const imported = {};
-      data.tests.forEach(t => {
-        imported[t.id] = {
-          status: t.status || "A faire",
-          result: t.result || "",
-          comment: t.comment || "",
-          updated: t.updated || null,
-        };
-      });
-      if (!confirm(`Importer ${data.tests.length} entrees ? Cela ECRASE l'etat actuel.`)) return;
-      state = imported;
-      saveState(state);
-      if (data.testeur) { meta["meta-testeur"] = data.testeur; }
-      if (data.date) { meta["meta-date"] = data.date; }
-      saveMeta(meta);
-      document.getElementById("meta-testeur").value = meta["meta-testeur"] || "";
-      document.getElementById("meta-date").value = meta["meta-date"] || "";
-      render();
-      flash("Importe: " + data.tests.length + " tests.");
-    } catch (err) {
-      alert("Import echoue: " + err.message);
-    }
-  };
-  fr.readAsText(file);
-});
-
-function flash(msg) {
-  const el = document.getElementById("save-status");
-  el.textContent = msg;
-  el.style.color = "#2d8a3e";
-  setTimeout(() => { el.style.color = "#667"; }, 1500);
-}
-
-// ------------------------------------------------------------------
-// Init
-// ------------------------------------------------------------------
-document.getElementById("meta-testeur").value = meta["meta-testeur"] || "";
-document.getElementById("meta-date").value = meta["meta-date"] ||
-  new Date().toISOString().slice(0,10);
-render();
+function escapeHtml(s) { return String(s||"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function escapeAttr(s) { return escapeHtml(s); }
+function mdEscape(s) { return String(s||"").replace(/\|/g, "\\|").replace(/\n/g, " "); }
 </script>
-
 </body>
 </html>

@@ -50,6 +50,8 @@ BUILD_DIR = PROJECT_DIR / "build"
 HIDDEN_IMPORTS = [
     # UI
     "customtkinter", "darkdetect",
+    # Drag-and-drop (v1.0.x: PDF DnD on the file list panel)
+    "tkinterdnd2",
     # PDF primary
     "fitz", "pymupdf", "fitz.fitz",
     # PDF secondary
@@ -150,6 +152,18 @@ def build_profile(profile: str) -> Path:
         cmd.extend(["--hidden-import", hi])
     for mod in EXCLUDE_MODULES + GLOBAL_EXCLUDES:
         cmd.extend(["--exclude-module", mod])
+
+    # tkinterdnd2 ships native Tcl scripts + .dll under ``tkdnd/<plat>/``
+    # that PyInstaller's static analysis doesn't pick up as code. We use
+    # ``--collect-all`` so the whole package (Python + data) is bundled.
+    # If tkinterdnd2 isn't installed the build still succeeds without
+    # DnD; the runtime falls back to no-op gracefully.
+    try:
+        import tkinterdnd2  # noqa: F401 -- import-time presence check
+    except Exception:
+        pass
+    else:
+        cmd.extend(["--collect-all", "tkinterdnd2"])
 
     # Bundle assets + src
     for data_dir in ("assets", "src"):
