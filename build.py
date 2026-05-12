@@ -44,7 +44,12 @@ PROJECT_VERSION = "1.0.0"
 ICON = "assets/icons/icone.ico"
 
 PROJECT_DIR = Path(__file__).resolve().parent
-DIST_DIR = PROJECT_DIR / "dist"
+# DIST_DIR honors the ``BUILD_DIST_DIR`` env var so a parallel build
+# (e.g. Python 3.13 vs Python 3.11) can produce its EXEs in a distinct
+# folder without overwriting the previous artifacts. The default stays
+# ``<project>/dist`` for backwards compatibility.
+_dist_override = os.environ.get("BUILD_DIST_DIR")
+DIST_DIR = Path(_dist_override).resolve() if _dist_override else (PROJECT_DIR / "dist")
 BUILD_DIR = PROJECT_DIR / "build"
 
 HIDDEN_IMPORTS = [
