@@ -8,7 +8,13 @@ version = "1.0.0"
 description = "PDFToolsPro - Professional PDF Processing Suite"
 readme = "README.md"
 license = {text = "MIT"}
-requires-python = ">=3.10"
+# Python 3.13 minimum requis (v1.0.x). Le projet a été validé contre
+# l'environnement de référence PYTHON_GLOBAL_CONTEXT.md (Python 3.13.3)
+# et la suite de tests passe à 201/201 sur Python 3.13.13. Les versions
+# antérieures (3.10/3.11/3.12) sont volontairement abandonnées : PyMuPDF
+# 1.27.x et Pillow 12.x ne fournissent plus de wheel pour ces ABI sur
+# Windows, et les hooks PyInstaller 2026.5 ciblent cp313 en priorité.
+requires-python = ">=3.13"
 authors = [{name = "Kiriiaq"}]
 keywords = ["pdf", "merge", "split", "convert", "extract"]
 classifiers = [
@@ -16,20 +22,37 @@ classifiers = [
     "License :: OSI Approved :: MIT License",
     "Operating System :: Microsoft :: Windows",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3 :: Only",
 ]
 dependencies = [
+    # Versions épinglées sur l'environnement cible
+    # (PYTHON_GLOBAL_CONTEXT.md, scan 2026-05-12).
     "customtkinter>=5.2.0,<6.0.0",
-    "PyMuPDF>=1.23.0,<2.0.0",
+    "PyMuPDF>=1.27.0,<2.0.0",
     "PyPDF2>=3.0.0,<4.0.0",
-    "pandas>=2.0.0,<3.0.0",
+    "pandas>=2.0.0,<4.0.0",
     "openpyxl>=3.1.0,<4.0.0",
-    "Pillow>=10.0.0,<11.0.0",
+    "Pillow>=12.0.0,<13.0.0",
     "reportlab>=4.0.0,<5.0.0",
     "unidecode>=1.3.0,<2.0.0",
+    # Drag-and-drop natif (file_list panel) — embarqué via
+    # ``pyinstaller --collect-all tkinterdnd2`` dans build.py.
+    "tkinterdnd2>=0.4.0,<1.0.0",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=7.4.0", "pytest-cov>=4.1.0", "ruff>=0.4.0", "build", "pyinstaller>=6.0.0"]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-cov>=5.0.0",
+    "pytest-asyncio>=1.0.0",
+    "pytest-benchmark>=5.0.0",
+    "ruff>=0.10.0",
+    "mypy>=1.10.0",
+    "build",
+    "pyinstaller>=6.20.0",
+    "pyinstaller-hooks-contrib>=2026.0",
+]
 
 [project.urls]
 Homepage = "https://github.com/Kiriiaq/PDF-Tools"
@@ -49,7 +72,7 @@ include = ["src*"]
 py-modules = ["main"]
 
 [tool.ruff]
-target-version = "py310"
+target-version = "py313"
 line-length = 120
 src = ["src", "tests"]
 
@@ -83,7 +106,7 @@ addopts = "-v --tb=short"
 [tool.mypy]
 # Default permissive for the rest of the codebase (UI, utils). The audit
 # strictness is escalated module-by-module via the overrides below.
-python_version = "3.10"
+python_version = "3.13"
 warn_unused_configs = true
 warn_unused_ignores = false      # too many true ignores during transition
 warn_redundant_casts = true

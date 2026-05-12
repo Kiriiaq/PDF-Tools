@@ -3,7 +3,7 @@
 **Application professionnelle unifiee pour la manipulation de fichiers PDF sous Windows**
 
 [![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](https://github.com/yourusername/pdf-tools-pro/releases)
-[![Python](https://img.shields.io/badge/python-3.9+-green.svg)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/python-3.13+-green.svg)](https://www.python.org/)
 [![License](https://img.shields.io/badge/license-MIT-orange.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows-lightgrey.svg)]()
 
@@ -15,8 +15,8 @@
 
 | Version | Description | Taille |
 |---------|-------------|--------|
-| `PDFToolsPro.exe` | Version production (recommandee) | ~160 MB |
-| `PDFToolsPro_Debug.exe` | Version debug (avec console) | ~750 MB |
+| `PDFToolsPro.exe` | Version production (recommandee) | ~64 MB |
+| `PDFToolsPro-debug.exe` | Version debug (avec console) | ~64 MB |
 
 ---
 
@@ -48,6 +48,8 @@
 
 ### Option 2 : Depuis les sources
 
+**Prerequis : Python 3.13+** (le projet est valide contre Python 3.13.3 / 3.13.13).
+
 ```bash
 # Cloner le depot
 git clone https://github.com/yourusername/pdf-tools-pro.git
@@ -58,7 +60,9 @@ python -m venv venv
 venv\Scripts\activate
 
 # Installer les dependances
-pip install -r requirements.txt
+pip install -e ".[dev]"     # avec les outils de dev (pytest, ruff, mypy)
+# OU
+pip install -r requirements.txt   # runtime seul
 
 # Lancer l'application
 python main.py

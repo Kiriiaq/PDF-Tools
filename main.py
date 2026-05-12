@@ -42,8 +42,11 @@ sys.path.insert(0, str(ROOT / "src"))
 
 # --------------------------------------------------------------------- #
 # Application metadata.  Kept in sync with pyproject.toml [project] by
-# convention; we don't read pyproject at runtime to avoid a tomllib
-# dependency on Python < 3.11 frozen targets.
+# convention; we don't read pyproject at runtime to keep startup fast
+# and avoid touching the filesystem for static strings the build already
+# baked in. Since v1.0.x the project targets Python 3.13+ exclusively,
+# so ``tomllib`` would be available, but the inline constants below
+# are simpler and survive a frozen ``--onefile`` build untouched.
 # --------------------------------------------------------------------- #
 APP_NAME: str = "PDF Tools Pro"
 APP_VERSION: str = "1.0.0"
