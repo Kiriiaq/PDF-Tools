@@ -129,7 +129,15 @@ class AnnotationData:
 
 
 class PDFEngine:
-    """Core PDF manipulation engine."""
+    """Core PDF manipulation engine.
+
+    Audit pdftoolspro.log 2026-05-13 — chaque méthode qui retourne
+    ``bool`` (merge / split / compress / unlock / watermark / ...) stocke
+    son dernier message d'erreur dans :attr:`last_error` AVANT de
+    renvoyer ``False``. Cela permet au caller (typiquement le toolkit
+    module) de propager une erreur explicite dans ``OperationResult.error``
+    au lieu de laisser la chaîne vide ("Échec sur X:" sans contexte).
+    """
 
     def __init__(self) -> None:
         """Initialize PDF engine."""
@@ -140,6 +148,15 @@ class PDFEngine:
 
         self._current_doc: Any | None = None
         self._current_path: str | None = None
+        # Dernier message d'erreur observé par une méthode publique.
+        # Lu par les callers qui retournent ``OperationResult`` pour
+        # éviter les ``error=""`` dans le log applicatif.
+        self.last_error: str = ""
+
+    def _set_error(self, msg: str, module: str = "PDFEngine") -> None:
+        """Log + cache le dernier message d'erreur sur l'instance."""
+        self.last_error = msg
+        self.logger.error(msg, module)
 
     @property
     def has_fitz(self) -> bool:
@@ -432,7 +449,7 @@ class PDFEngine:
                 self.logger.success(f"Merged {len(paths)} PDFs to: {output_path}", "PDFEngine")
                 return True
             except Exception as e:
-                self.logger.error(f"Failed to merge PDFs: {e}", "PDFEngine")
+                self._set_error(f"Failed to merge PDFs: {e}")
                 return False
             finally:
                 if result:
@@ -449,7 +466,7 @@ class PDFEngine:
                 self.logger.success(f"Merged {len(paths)} PDFs to: {output_path}", "PDFEngine")
                 return True
             except Exception as e:
-                self.logger.error(f"Failed to merge PDFs: {e}", "PDFEngine")
+                self._set_error(f"Failed to merge PDFs: {e}")
                 return False
             finally:
                 if merger:
@@ -494,7 +511,7 @@ class PDFEngine:
             self.logger.success(f"Split PDF into {len(output_files)} files", "PDFEngine")
 
         except Exception as e:
-            self.logger.error(f"Failed to split PDF: {e}", "PDFEngine")
+            self._set_error(f"Failed to split PDF: {e}")
 
         return output_files
 
@@ -556,7 +573,7 @@ class PDFEngine:
             return True
 
         except Exception as e:
-            self.logger.error(f"Failed to compress PDF: {e}", "PDFEngine")
+            self._set_error(f"Failed to compress PDF: {e}")
             return False
 
     # ==================== Text Extraction ====================
@@ -770,7 +787,7 @@ class PDFEngine:
             return True
 
         except Exception as e:
-            self.logger.error(f"Failed to unlock PDF: {e}", "PDFEngine")
+            self._set_error(f"Failed to unlock PDF: {e}")
             return False
 
     # ==================== Annotations ====================
@@ -952,7 +969,7 @@ class PDFEngine:
             return True
 
         except Exception as e:
-            self.logger.error(f"Failed to add watermark: {e}", "PDFEngine")
+            self._set_error(f"Failed to add watermark: {e}")
             return False
 
     # ==================== Repair ====================

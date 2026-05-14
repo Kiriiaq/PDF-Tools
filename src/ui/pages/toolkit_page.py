@@ -866,6 +866,29 @@ class ToolkitPage(BasePage):
         elif not self.files:
             return
 
+        # ---- Pré-validation des options spécifiques ---------------------
+        # Audit log 2026-05-13 : avant cette garde, lancer EXTRACT_PAGES
+        # ou REMOVE_PAGES sans avoir saisi de pages produisait 13 warnings
+        # "Aucune page valide pour <fichier>" + "Aucun fichier traité".
+        # On bloque maintenant en amont avec un SEUL warning explicite.
+        if self.current_operation in (OperationType.EXTRACT_PAGES, OperationType.REMOVE_PAGES):
+            raw_pages = self.selected_pages.get().strip()
+            if not raw_pages:
+                self.log_warning(
+                    "Saisissez la sélection de pages (ex. ``1,3,5-10``) avant de lancer l'opération."
+                )
+                return
+            try:
+                parsed = self._parse_pages(raw_pages)
+            except Exception as exc:
+                self.log_error(f"Syntaxe de pages invalide : {exc}")
+                return
+            if not parsed:
+                self.log_warning(
+                    "La sélection de pages est vide après analyse. Utilisez ``1,3,5-10`` ou ``all``."
+                )
+                return
+
         # Resolve destination directory from the shared panel. ``None``
         # (user toggled "save in origin folder") falls back to the
         # Desktop for the toolkit -- most toolkit outputs need a real
@@ -1171,7 +1194,11 @@ class ToolkitPage(BasePage):
     def _handle_extract_pages(self, ctx: _OpContext) -> OperationResult | None:
         pages = self._parse_pages(ctx.options.get("selected_pages", ""))
         if not pages:
-            self.log_warning(f"Aucune page valide pour {ctx.base_name}")
+            # Audit log 2026-05-13 : la pré-validation côté ``_run_operation``
+            # garantit qu'on n'arrive ici avec une sélection vide que dans des
+            # cas de race-condition (rarissime). On rétrograde en debug pour
+            # ne plus polluer le LogPanel avec 13 warnings identiques.
+            self.log_debug(f"Aucune page valide pour {ctx.base_name} (pré-validation manquante)")
             return None
         return self.toolkit.extract_pages(
             ctx.file_path,
@@ -1182,7 +1209,8 @@ class ToolkitPage(BasePage):
     def _handle_remove_pages(self, ctx: _OpContext) -> OperationResult | None:
         pages = self._parse_pages(ctx.options.get("selected_pages", ""))
         if not pages:
-            self.log_warning(f"Aucune page valide pour {ctx.base_name}")
+            # idem _handle_extract_pages : pré-validation amont en place.
+            self.log_debug(f"Aucune page valide pour {ctx.base_name} (pré-validation manquante)")
             return None
         return self.toolkit.remove_pages(
             ctx.file_path,
@@ -1239,7 +1267,21 @@ class ToolkitPage(BasePage):
     def _handle_complete(self, result: TaskResult):
         """Handle operation complete -- delegates progress / button reset
         to :class:`BasePage._on_complete` and only fills in the per-op log
-        summary here. Distinguishes successful-but-empty from real success.
+        summary here. Distinguishes :
+
+          * tâche échouée (TaskStatus != COMPLETED) ;
+          * tâche réussie mais sans résultat (cas dégénéré) ;
+          * tâche réussie partiellement (X succès + Y échecs)  → ``SUCCESS``
+            mais avec un message qui MENTIONNE les échecs ;
+          * tâche entièrement réussie ;
+          * tâche entièrement échouée.
+
+        Avant cette correction, un lot 11 succès / 3 échecs affichait
+        bêtement ``SUCCESS - Opération terminée : 11 fichier(s)`` juste
+        après 3 lignes ``ERROR - Échec sur ...``. Le testeur lisait le
+        SUCCESS final et concluait à tort que l'opération s'était bien
+        passée alors que 3 fichiers étaient KO -- cf. pdftoolspro.log
+        (entrées 2026-05-13 14:26).
         """
         if result.status != TaskStatus.COMPLETED:
             if self.destination_panel is not None:
@@ -1263,16 +1305,31 @@ class ToolkitPage(BasePage):
             # through every plausible attribute so the failure log
             # surfaces a real filename instead of "?".
             input_name = _input_label(failure)
-            self.log_error(f"Échec sur {input_name}: {getattr(failure, 'error', 'erreur inconnue')}")
+            err_msg = getattr(failure, "error", "") or "erreur inconnue"
+            self.log_error(f"Échec sur {input_name}: {err_msg}")
 
-        if success_results:
+        n_ok = len(success_results)
+        n_ko = len(failures)
+        if n_ok and n_ko:
+            # Cas mixte : ne pas afficher SUCCESS pur, c'était LE bug.
             if self.destination_panel is not None:
-                self.destination_panel.set_progress(100, f"Terminé — {len(success_results)} fichier(s) traité(s)")
-            self.log_success(f"Opération terminée : {len(success_results)} fichier(s)")
+                self.destination_panel.set_progress(
+                    100,
+                    f"Terminé — {n_ok} OK · {n_ko} échec(s)",
+                )
+            # WARNING (et non SUCCESS) : succès partiel reste un signal
+            # à investiguer, lecture LogPanel filtrée sur WARNING/ERROR.
+            self.log_warning(
+                f"Opération terminée avec échecs : {n_ok} succès / {n_ko} échec(s)"
+            )
+        elif n_ok:
+            if self.destination_panel is not None:
+                self.destination_panel.set_progress(100, f"Terminé — {n_ok} fichier(s) traité(s)")
+            self.log_success(f"Opération terminée : {n_ok} fichier(s)")
         else:
             if self.destination_panel is not None:
-                self.destination_panel.set_progress(0, f"Échec sur {len(failures)} fichier(s)")
-            self.log_error(f"Opération échouée pour les {len(failures)} fichier(s)")
+                self.destination_panel.set_progress(0, f"Échec sur {n_ko} fichier(s)")
+            self.log_error(f"Opération échouée pour les {n_ko} fichier(s)")
 
     def _create_web_to_pdf_options(self):
         """Create web to PDF options."""

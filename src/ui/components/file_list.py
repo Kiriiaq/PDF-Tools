@@ -295,11 +295,21 @@ class FileListPanel(Themeable, ctk.CTkFrame):
             self.remove_files(list(self.selected_files))
 
     def add_files(self, files: list[str]):
-        """Add files to the list."""
+        """Add files to the list.
+
+        Audit log 2026-05-13 : les chemins arrivent souvent mixtes
+        (``D:/#Bureau/PDF Tools/test/inputs\\input_xxx.pdf`` — séparateurs
+        ``/`` ET ``\\`` dans le même string) parce que le filedialog
+        Windows renvoie du ``/`` mais le user-string en code utilise
+        ``\\``. On normalise à ``os.path.normpath`` ici pour éviter le
+        log "Failed to open file 'D:/.../inputs\\input_mauvais_format.pdf'"
+        et avoir des chemins prévisibles dans tout le pipeline.
+        """
         # Hide empty label if showing
         self.empty_label.pack_forget()
 
-        for file_path in files:
+        for raw in files:
+            file_path = os.path.normpath(raw)
             if file_path not in self.files and os.path.exists(file_path):
                 self.files.append(file_path)
                 self._add_file_item(file_path)

@@ -80,22 +80,31 @@ class MainWindow(ctk.CTk):
 
         if _DND_AVAILABLE and TkinterDnD is not None:
             try:
-                # Inject the TkDnD package into the existing Tk interp.
-                self.tk.eval("package require tkdnd")
-                self.TkdndVersion = self.tk.eval("package present tkdnd")
+                # Audit pdftoolspro.log 2026-05-13 : avant cette correction,
+                # on appelait ``self.tk.eval("package require tkdnd")``
+                # SANS avoir au préalable ajouté ``tkinterdnd2/tkdnd/<platform>``
+                # à l'``auto_path`` de l'interpréteur Tcl. Résultat : à
+                # chaque démarrage, le LogPanel hurlait
+                # ``tkdnd indisponible (TclError: can't find package tkdnd)``.
+                #
+                # ``TkinterDnD._require(root)`` (helper du package) fait
+                # exactement ces deux étapes : (a) détection de la plateforme
+                # (Windows-AMD64 → ``win-x64``), (b) ``lappend auto_path``
+                # vers le bon sous-dossier natif, (c) ``package require``.
+                # On l'utilise donc directement avec ``self`` comme root.
+                from tkinterdnd2 import TkinterDnD as _Dnd
+
+                self.TkdndVersion = _Dnd._require(self)
                 self.dnd_available = True
-                # D-4 : trace explicite de la version chargee pour
-                # faciliter le diagnostic en cas de bug DnD specifique
-                # a une version (ex. tkdnd 2.9 vs 2.10 sur Windows).
                 self.logger.info(
                     f"tkdnd charge — version {self.TkdndVersion}",
                     "Main",
                 )
             except Exception as exc:
                 self.dnd_available = False
-                # D-4 : log explicite de l'echec (auparavant silencieux),
-                # avec la classe d'erreur pour distinguer "package not
-                # found" de "platform mismatch" etc.
+                # Log explicite de l'échec (auparavant silencieux), avec
+                # la classe d'erreur pour distinguer "package not found"
+                # de "platform mismatch", etc.
                 self.logger.warning(
                     f"tkdnd indisponible ({type(exc).__name__}: {exc}) "
                     "— drag-and-drop desactive",
@@ -103,8 +112,8 @@ class MainWindow(ctk.CTk):
                 )
         else:
             self.dnd_available = False
-            # D-4 : signal explicite quand tkinterdnd2 n'est meme pas
-            # importable (pip uninstall, build PyInstaller sans bundle...).
+            # Signal explicite quand tkinterdnd2 n'est même pas importable
+            # (pip uninstall, build PyInstaller sans bundle, ...).
             self.logger.warning(
                 "tkinterdnd2 absent du runtime — drag-and-drop desactive",
                 "Main",

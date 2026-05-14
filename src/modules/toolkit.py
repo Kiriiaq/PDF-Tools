@@ -150,6 +150,10 @@ class PDFToolkit:
                 result.output_files = [output_path]
                 result.message = f"Merged {len(input_files)} files"
                 result.details["file_count"] = len(input_files)
+            else:
+                # Audit log 2026-05-13 : ne plus laisser ``error=""``.
+                # Engine.last_error porte le vrai message PyMuPDF / PyPDF2.
+                result.error = self.engine.last_error or "merge_pdfs returned False (see PDFEngine log)"
 
             if progress_callback:
                 progress_callback(100, "Merge complete")
@@ -642,6 +646,8 @@ class PDFToolkit:
                 result.success = True
                 result.output_files = [output_path]
                 result.message = "PDF unlocked successfully"
+            else:
+                result.error = self.engine.last_error or "unlock_pdf returned False (see PDFEngine log)"
 
             if progress_callback:
                 progress_callback(100, "Unlock complete")
@@ -678,6 +684,8 @@ class PDFToolkit:
                 result.success = True
                 result.output_files = [output_path]
                 result.message = "Watermark added successfully"
+            else:
+                result.error = self.engine.last_error or "add_watermark returned False (see PDFEngine log)"
 
             if progress_callback:
                 progress_callback(100, "Watermark complete")
