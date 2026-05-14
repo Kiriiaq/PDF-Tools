@@ -226,7 +226,7 @@ class PDFToolkit:
         try:
             FileUtils.ensure_dir(output_dir)
             base_name = Path(input_path).stem
-            output_files = []
+            output_files: list[str] = []
 
             total = len(ranges)
             for i, (start, end) in enumerate(ranges):
