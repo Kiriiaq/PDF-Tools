@@ -158,13 +158,13 @@ class _PageCard(ctk.CTkFrame):
 
     # Drag handlers --------------------------------------------------------
 
-    def _on_press(self, event):
+    def _on_press(self, event) -> None:
         self._drag_start_x = event.x_root
         self._dragging = True
         # Visual feedback
         self.configure(border_color=self.colors.primary, border_width=2)
 
-    def _on_motion(self, event):
+    def _on_motion(self, event) -> None:
         if not self._dragging:
             return
         dx = event.x_root - self._drag_start_x
@@ -177,7 +177,7 @@ class _PageCard(ctk.CTkFrame):
                 # Reset anchor so further motion continues to produce steps
                 self._drag_start_x = event.x_root
 
-    def _on_release(self, event):
+    def _on_release(self, event) -> None:
         self._dragging = False
         self.configure(border_color=self.colors.border, border_width=1)
 
@@ -190,7 +190,7 @@ class PageReorderPanel(Themeable, ctk.CTkFrame):
     always repacked from left to right according to this list.
     """
 
-    def __init__(self, master, on_changed: Callable[[list[int]], None] | None = None, **kwargs):
+    def __init__(self, master, on_changed: Callable[[list[int]], None] | None = None, **kwargs) -> None:
         self.theme = Theme()
         self.colors = self.theme.colors
         self.on_changed = on_changed

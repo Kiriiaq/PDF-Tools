@@ -24,7 +24,7 @@ class ToolTip:
         before the outer frame on some CTk versions.
     """
 
-    def __init__(self, widget: ctk.CTkBaseClass, text: str, delay: int = 500, wrap_length: int = 300):
+    def __init__(self, widget: ctk.CTkBaseClass, text: str, delay: int = 500, wrap_length: int = 300) -> None:
         """Initialize tooltip."""
         self.widget = widget
         self.text = text
@@ -48,27 +48,27 @@ class ToolTip:
             inner.bind("<Enter>", self._on_enter, add="+")
             inner.bind("<Leave>", self._on_leave, add="+")
 
-    def _on_enter(self, event=None):
+    def _on_enter(self, event=None) -> None:
         """Handle mouse enter."""
         self._schedule_show()
 
-    def _on_leave(self, event=None):
+    def _on_leave(self, event=None) -> None:
         """Handle mouse leave."""
         self._cancel_schedule()
         self._hide()
 
-    def _schedule_show(self):
+    def _schedule_show(self) -> None:
         """Schedule tooltip to show after delay."""
         self._cancel_schedule()
         self.after_id = self.widget.after(self.delay, self._show)
 
-    def _cancel_schedule(self):
+    def _cancel_schedule(self) -> None:
         """Cancel scheduled show."""
         if self.after_id:
             self.widget.after_cancel(self.after_id)
             self.after_id = None
 
-    def _show(self):
+    def _show(self) -> None:
         """Show tooltip."""
         if self.tooltip_window:
             return
@@ -126,13 +126,13 @@ class ToolTip:
         )
         label.pack()
 
-    def _hide(self):
+    def _hide(self) -> None:
         """Hide tooltip."""
         if self.tooltip_window:
             self.tooltip_window.destroy()
             self.tooltip_window = None
 
-    def update_text(self, text: str):
+    def update_text(self, text: str) -> None:
         """Update tooltip text."""
         self.text = text
         if self.tooltip_window:

@@ -29,7 +29,7 @@ class SidebarItem:
 class Sidebar(ctk.CTkFrame):
     """Modern sidebar navigation (dark-only since v1.0.x)."""
 
-    def __init__(self, master, items: list[SidebarItem], on_select: Callable[[str], None] | None = None, **kwargs):
+    def __init__(self, master, items: list[SidebarItem], on_select: Callable[[str], None] | None = None, **kwargs) -> None:
         """Initialize sidebar."""
         self.theme = Theme()
         self.colors = self.theme.colors
@@ -50,7 +50,7 @@ class Sidebar(ctk.CTkFrame):
 
         self._create_widgets()
 
-    def _create_widgets(self):
+    def _create_widgets(self) -> None:
         """Create sidebar widgets."""
         # Logo/Title area
         title_frame = ctk.CTkFrame(self, fg_color="transparent")
@@ -214,13 +214,13 @@ class Sidebar(ctk.CTkFrame):
 
         return btn
 
-    def _on_item_click(self, item_id: str):
+    def _on_item_click(self, item_id: str) -> None:
         """Handle item click."""
         self.select(item_id)
         if self.on_select:
             self.on_select(item_id)
 
-    def select(self, item_id: str):
+    def select(self, item_id: str) -> None:
         """Select an item."""
         # Deselect previous
         if self.selected_id and self.selected_id in self.buttons:

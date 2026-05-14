@@ -85,7 +85,7 @@ _FIRST_FILE_ONLY_OPS = frozenset({OperationType.REORDER})
 class ToolkitPage(BasePage):
     """Page for comprehensive PDF toolkit operations."""
 
-    def __init__(self, master, **kwargs):
+    def __init__(self, master, **kwargs) -> None:
         """Initialize toolkit page."""
         self.toolkit = PDFToolkit()
         self.current_operation: OperationType | None = None
@@ -122,7 +122,7 @@ class ToolkitPage(BasePage):
                     "⚠ Choisissez une opération à exécuter dans la grille à gauche."
                 )
 
-    def _create_widgets(self):
+    def _create_widgets(self) -> None:
         """Create toolkit page widgets."""
         # Left: File selection + Operation cards
         # Files panel
@@ -135,7 +135,7 @@ class ToolkitPage(BasePage):
         # Right: Options + Action
         self._create_right_panel()
 
-    def _create_operations_grid(self):
+    def _create_operations_grid(self) -> None:
         """Create operations selection grid."""
         ops_frame = ctk.CTkFrame(
             self.left_panel,
@@ -233,7 +233,7 @@ class ToolkitPage(BasePage):
             for c in range(3):
                 tab.grid_columnconfigure(c, weight=1)
 
-    def _create_right_panel(self):
+    def _create_right_panel(self) -> None:
         """Create right panel with operation info and dynamic options.
 
         v1.0.x: the run / cancel / progress widgets were removed from
@@ -285,7 +285,7 @@ class ToolkitPage(BasePage):
         self.specific_options_frame = ctk.CTkFrame(self.options_frame, fg_color="transparent")
         self.specific_options_frame.pack(fill="both", expand=True, padx=8, pady=8)
 
-    def _select_operation(self, op_id: str):
+    def _select_operation(self, op_id: str) -> None:
         """Select an operation."""
         # Update button states
         for bid, btn in self.operation_buttons.items():
@@ -401,7 +401,7 @@ class ToolkitPage(BasePage):
         }
         return info.get(op_id, {"title": op_id, "desc": ""})
 
-    def _update_operation_options(self, op_id: str):
+    def _update_operation_options(self, op_id: str) -> None:
         """Update options based on selected operation."""
         # Clear existing options
         for widget in self.specific_options_frame.winfo_children():
@@ -439,7 +439,7 @@ class ToolkitPage(BasePage):
         elif op_id == "reorder":
             self._create_reorder_options()
 
-    def _create_compress_options(self):
+    def _create_compress_options(self) -> None:
         """Create compression options."""
         # Level
         ctk.CTkLabel(
@@ -492,7 +492,7 @@ class ToolkitPage(BasePage):
             "write", lambda *_: self.quality_label.configure(text=f"{self.image_quality.get()}%")
         )
 
-    def _create_split_options(self):
+    def _create_split_options(self) -> None:
         """Create split options."""
         ctk.CTkLabel(
             self.specific_options_frame,
@@ -519,7 +519,7 @@ class ToolkitPage(BasePage):
             text_color=self.colors.text_muted,
         ).pack(anchor="w", pady=(4, 0))
 
-    def _create_rotate_options(self):
+    def _create_rotate_options(self) -> None:
         """Create rotation options."""
         ctk.CTkLabel(
             self.specific_options_frame,
@@ -561,7 +561,7 @@ class ToolkitPage(BasePage):
             text_color=self.colors.text_muted,
         ).pack(anchor="w", pady=(4, 0))
 
-    def _create_pages_options(self):
+    def _create_pages_options(self) -> None:
         """Create page selection options."""
         ctk.CTkLabel(
             self.specific_options_frame,
@@ -580,7 +580,7 @@ class ToolkitPage(BasePage):
             placeholder_text="ex: 1,3,5-10",
         ).pack(fill="x")
 
-    def _create_protect_options(self):
+    def _create_protect_options(self) -> None:
         """Create protection options."""
         ctk.CTkLabel(
             self.specific_options_frame,
@@ -618,7 +618,7 @@ class ToolkitPage(BasePage):
             placeholder_text="Laisser vide si non requis",
         ).pack(fill="x")
 
-    def _create_unlock_options(self):
+    def _create_unlock_options(self) -> None:
         """Create unlock options."""
         ctk.CTkLabel(
             self.specific_options_frame,
@@ -638,7 +638,7 @@ class ToolkitPage(BasePage):
             placeholder_text="Saisissez le mot de passe",
         ).pack(fill="x")
 
-    def _create_watermark_options(self):
+    def _create_watermark_options(self) -> None:
         """Create watermark options."""
         ctk.CTkLabel(
             self.specific_options_frame,
@@ -678,7 +678,7 @@ class ToolkitPage(BasePage):
             progress_color=self.colors.primary,
         ).pack(fill="x")
 
-    def _create_metadata_options(self):
+    def _create_metadata_options(self) -> None:
         """Create metadata options."""
         fields = [
             ("Titre", "title", "ex: Mon document PDF"),
@@ -706,7 +706,7 @@ class ToolkitPage(BasePage):
                 placeholder_text=placeholder,
             ).pack(fill="x")
 
-    def _create_pdf_to_images_options(self):
+    def _create_pdf_to_images_options(self) -> None:
         """Create PDF to images options."""
         ctk.CTkLabel(
             self.specific_options_frame,
@@ -749,7 +749,7 @@ class ToolkitPage(BasePage):
             text_color=self.colors.text_muted,
         ).pack(anchor="w", pady=(4, 0))
 
-    def _on_files_changed(self, files: list[str]):
+    def _on_files_changed(self, files: list[str]) -> None:
         """Handle files changed."""
         self.files = files
 
@@ -849,7 +849,7 @@ class ToolkitPage(BasePage):
 
         return opts
 
-    def _run_operation(self):
+    def _run_operation(self) -> None:
         """Run the selected operation.
 
         v1.0.x: every Tk variable the op may read is snapshotted here
@@ -1264,7 +1264,7 @@ class ToolkitPage(BasePage):
 
         return pages
 
-    def _handle_complete(self, result: TaskResult):
+    def _handle_complete(self, result: TaskResult) -> None:
         """Handle operation complete -- delegates progress / button reset
         to :class:`BasePage._on_complete` and only fills in the per-op log
         summary here. Distinguishes :
@@ -1331,7 +1331,7 @@ class ToolkitPage(BasePage):
                 self.destination_panel.set_progress(0, f"Échec sur {n_ko} fichier(s)")
             self.log_error(f"Opération échouée pour les {n_ko} fichier(s)")
 
-    def _create_web_to_pdf_options(self):
+    def _create_web_to_pdf_options(self) -> None:
         """Create web to PDF options."""
         ctk.CTkLabel(
             self.specific_options_frame,
@@ -1357,7 +1357,7 @@ class ToolkitPage(BasePage):
             text_color=self.colors.text_muted,
         ).pack(anchor="w", pady=(4, 0))
 
-    def _create_extract_forms_options(self):
+    def _create_extract_forms_options(self) -> None:
         """Create extract form fields options."""
         ctk.CTkLabel(
             self.specific_options_frame,
@@ -1375,7 +1375,7 @@ class ToolkitPage(BasePage):
             selected_color=self.colors.primary,
         ).pack(fill="x")
 
-    def _create_pdf_info_options(self):
+    def _create_pdf_info_options(self) -> None:
         """Create PDF info options."""
         ctk.CTkLabel(
             self.specific_options_frame,
@@ -1393,7 +1393,7 @@ class ToolkitPage(BasePage):
             selected_color=self.colors.primary,
         ).pack(fill="x")
 
-    def _create_images_to_pdf_options(self):
+    def _create_images_to_pdf_options(self) -> None:
         """Dedicated image selector for the IMAGES_TO_PDF operation.
 
         The main PDF ``FileListPanel`` on the left only accepts ``*.pdf``,
@@ -1467,7 +1467,7 @@ class ToolkitPage(BasePage):
         # images already in the list)
         self._refresh_images_list()
 
-    def _add_images(self):
+    def _add_images(self) -> None:
         """Open file dialog to add image files."""
         from tkinter import filedialog
 
@@ -1490,18 +1490,18 @@ class ToolkitPage(BasePage):
                 self.image_files.append(f)
         self._refresh_images_list()
 
-    def _clear_images(self):
+    def _clear_images(self) -> None:
         """Clear the image file list."""
         self.image_files = []
         self._refresh_images_list()
 
-    def _remove_image(self, path: str):
+    def _remove_image(self, path: str) -> None:
         """Remove one image from the list."""
         if path in self.image_files:
             self.image_files.remove(path)
             self._refresh_images_list()
 
-    def _refresh_images_list(self):
+    def _refresh_images_list(self) -> None:
         """Repopulate the image list widget from self.image_files."""
         if not hasattr(self, "images_list_frame"):
             return
@@ -1546,7 +1546,7 @@ class ToolkitPage(BasePage):
         if self.current_operation == OperationType.IMAGES_TO_PDF and self.image_files:
             self.set_run_enabled(True)
 
-    def _create_reorder_options(self):
+    def _create_reorder_options(self) -> None:
         """Interactive drag-and-drop page reorder widget."""
         container = ctk.CTkFrame(self.specific_options_frame, fg_color="transparent")
         container.pack(fill="both", expand=True)

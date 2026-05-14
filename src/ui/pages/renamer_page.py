@@ -19,7 +19,7 @@ from .base_page import BasePage
 class RenamerPage(BasePage):
     """Page for intelligent PDF renaming."""
 
-    def __init__(self, master, **kwargs):
+    def __init__(self, master, **kwargs) -> None:
         """Initialize renamer page."""
         self.renamer = PDFRenamer()
         self.files: list[str] = []
@@ -40,7 +40,7 @@ class RenamerPage(BasePage):
         # Lot B : restaure hint coherent avec l'etat.
         self._refresh_run_ready()
 
-    def _create_widgets(self):
+    def _create_widgets(self) -> None:
         """Create renamer page widgets."""
         # Left panel: Files + Preview
         self.file_panel = self.create_file_list_panel(self.left_panel)
@@ -54,7 +54,7 @@ class RenamerPage(BasePage):
         self._create_template_panel()
         self._create_options()
 
-    def _create_preview_panel(self):
+    def _create_preview_panel(self) -> None:
         """Create preview panel."""
         preview_frame = ctk.CTkFrame(
             self.left_panel,
@@ -97,7 +97,7 @@ class RenamerPage(BasePage):
         )
         self.preview_label.pack(pady=20)
 
-    def _create_template_panel(self):
+    def _create_template_panel(self) -> None:
         """Create template configuration panel."""
         template_frame = ctk.CTkFrame(
             self.right_panel,
@@ -186,12 +186,12 @@ class RenamerPage(BasePage):
             btn.grid(row=row, column=col, padx=2, pady=2, sticky="w")
             ToolTip(btn, desc)
 
-    def _insert_tag(self, tag: str):
+    def _insert_tag(self, tag: str) -> None:
         """Insert tag into template."""
         current = self.template.get()
         self.template.set(current + tag)
 
-    def _create_options(self):
+    def _create_options(self) -> None:
         """Create options panel."""
         options_frame = ctk.CTkScrollableFrame(
             self.right_panel,
@@ -269,7 +269,7 @@ class RenamerPage(BasePage):
 
         self.max_length.trace_add("write", lambda *_: self.length_label.configure(text=str(self.max_length.get())))
 
-    def _on_files_changed(self, files: list[str]):
+    def _on_files_changed(self, files: list[str]) -> None:
         """Handle files changed.
 
         Audit RES-6 : Executer ne s'active que si TOUTES les
@@ -310,7 +310,7 @@ class RenamerPage(BasePage):
             else:
                 self.destination_panel.set_hint("")
 
-    def _clear_preview(self):
+    def _clear_preview(self) -> None:
         """Clear preview panel."""
         for widget in self.preview_list.winfo_children():
             widget.destroy()
@@ -323,7 +323,7 @@ class RenamerPage(BasePage):
         )
         self.preview_label.pack(pady=20)
 
-    def _refresh_preview(self):
+    def _refresh_preview(self) -> None:
         """Refresh preview of renaming."""
         # Clear existing
         for widget in self.preview_list.winfo_children():
@@ -394,7 +394,7 @@ class RenamerPage(BasePage):
 
         return stem + ext
 
-    def _run_renaming(self):
+    def _run_renaming(self) -> None:
         """Run renaming operation.
 
         v1.0.x: all Tk vars are snapshotted here before the worker
@@ -508,7 +508,7 @@ class RenamerPage(BasePage):
 
         return results
 
-    def _handle_complete(self, result: TaskResult):
+    def _handle_complete(self, result: TaskResult) -> None:
         """Handle renaming complete (success / failure parity)."""
         if result.status != TaskStatus.COMPLETED:
             if self.destination_panel is not None:

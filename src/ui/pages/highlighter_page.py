@@ -47,7 +47,7 @@ class WordHighlightRow(ctk.CTkFrame):
          any pending ``<KeyRelease>`` events are flushed.
     """
 
-    def __init__(self, master, on_delete=None, on_change=None, **kwargs):
+    def __init__(self, master, on_delete=None, on_change=None, **kwargs) -> None:
         """Initialize row.
 
         Audit RES-6 : ``on_change`` permet a la page parente de
@@ -60,7 +60,7 @@ class WordHighlightRow(ctk.CTkFrame):
         self.on_change = on_change
         self._create_widgets()
 
-    def _create_widgets(self):
+    def _create_widgets(self) -> None:
         """Create row widgets."""
         # Word entry
         self.word_var = ctk.StringVar()
@@ -112,12 +112,12 @@ class WordHighlightRow(ctk.CTkFrame):
         )
         delete_btn.pack(side="left")
 
-    def _update_preview(self, color_name: str):
+    def _update_preview(self, color_name: str) -> None:
         """Update color preview."""
         color = COLOR_PALETTE.get(color_name, "#FFFF00")
         self.color_preview.configure(fg_color=color)
 
-    def _on_delete(self):
+    def _on_delete(self) -> None:
         """Handle delete."""
         if self.on_delete:
             self.on_delete(self)
@@ -154,7 +154,7 @@ class WordHighlightRow(ctk.CTkFrame):
 class HighlighterPage(BasePage):
     """Page for highlighting words in PDFs."""
 
-    def __init__(self, master, **kwargs):
+    def __init__(self, master, **kwargs) -> None:
         """Initialize highlighter page."""
         self.highlighter = PDFHighlighter()
         self.files: list[str] = []
@@ -177,7 +177,7 @@ class HighlighterPage(BasePage):
         # vient de l'effacer, _refresh_run_ready le repose si besoin).
         self._refresh_run_ready()
 
-    def _create_widgets(self):
+    def _create_widgets(self) -> None:
         """Create highlighter page widgets."""
         # Left panel: Files + Words
         self.file_panel = self.create_file_list_panel(self.left_panel)
@@ -190,7 +190,7 @@ class HighlighterPage(BasePage):
         # live on the shared DestinationPanel since v1.0.x).
         self._create_options()
 
-    def _create_words_panel(self):
+    def _create_words_panel(self) -> None:
         """Create words configuration panel."""
         words_frame = ctk.CTkFrame(
             self.left_panel,
@@ -230,7 +230,7 @@ class HighlighterPage(BasePage):
         # Add initial row
         self._add_word_row()
 
-    def _add_word_row(self):
+    def _add_word_row(self) -> None:
         """Add a new word row.
 
         Audit RES-6 : on_change=self._refresh_run_ready garantit que
@@ -247,7 +247,7 @@ class HighlighterPage(BasePage):
         # Re-evalue immediatement (le rang vient d'etre cree, vide).
         self._refresh_run_ready()
 
-    def _remove_word_row(self, row: WordHighlightRow):
+    def _remove_word_row(self, row: WordHighlightRow) -> None:
         """Remove a word row."""
         if len(self.word_rows) > 1:
             row.destroy()
@@ -255,7 +255,7 @@ class HighlighterPage(BasePage):
             # Audit RES-6 : la suppression peut faire retomber a 0 mot.
             self._refresh_run_ready()
 
-    def _create_options(self):
+    def _create_options(self) -> None:
         """Create options panel."""
         options_frame = ctk.CTkScrollableFrame(
             self.right_panel,
@@ -322,7 +322,7 @@ class HighlighterPage(BasePage):
             text_color=self.colors.text_muted,
         ).pack(anchor="w")
 
-    def _on_files_changed(self, files: list[str]):
+    def _on_files_changed(self, files: list[str]) -> None:
         """Handle files changed.
 
         Audit RES-6 : Executer ne s'active que si TOUTES les
@@ -388,7 +388,7 @@ class HighlighterPage(BasePage):
                 words_colors.append((word, color))
         return words_colors
 
-    def _run_highlighting(self):
+    def _run_highlighting(self) -> None:
         """Run highlighting operation.
 
         v1.0.x: every Tk variable is snapshotted HERE on the UI thread
@@ -482,7 +482,7 @@ class HighlighterPage(BasePage):
 
         return results
 
-    def _handle_complete(self, result: TaskResult):
+    def _handle_complete(self, result: TaskResult) -> None:
         """Handle highlighting complete.
 
         v1.0.x fix: distinguish between "task succeeded but nothing

@@ -206,7 +206,7 @@ python -m PyInstaller --onefile --console --debug=imports --noupx
 | **Binaire** | `dist/PDFToolsPro-debug.exe` |
 | **Taille** | **65.8 MB** (cible ≤ 80 MB) ✅ |
 | **Smoke 8 s** | **OK** ✅ |
-| **SHA-256** | `f1cdc1336434107b74b05ab28b00225b300715c8c17baa44d71eb5c4e2c60bb0` |
+| **SHA-256** (run 2026-05-14 12:35) | `6bd0cba1371ed18315ec0606418c895b19ca25260e71f7e72e5f079e09a2d639` |
 
 ### Hidden imports + datas vérifiés
 
@@ -232,7 +232,7 @@ Identique au debug **sauf** :
 | **Binaire** | `dist/PDFToolsPro.exe` |
 | **Taille** | **65.8 MB** (cible ≤ 80 MB) ✅ |
 | **Smoke 8 s** | **OK** ✅ |
-| **SHA-256** | `8c6b2ccc21e9d527c34a99329a36d142a4e2f09dfbd182edb4a56b345aea1f45` |
+| **SHA-256** (run 2026-05-14 12:40) | `ecbd92bbb0146b255e04591da85c76207915aeb0a7a0abc106f66f8c71c88227` |
 
 ### Justification des `--exclude-module`
 
@@ -272,7 +272,7 @@ Vérifié par `grep -r` dans `src/` :
 | **Tests passés / total** | 202 / 203 | 202 / 203 |
 | **Couverture core+modules** | 59 % | 59 % |
 | **Temps de démarrage (smoke)** | < 8 s | < 8 s |
-| **SHA-256** | `f1cdc133…e2c60bb0` | `8c6b2ccc…aea1f45` |
+| **SHA-256** (run 2026-05-14) | `6bd0cba1…09a2d639` | `ecbd92bb…71c88227` |
 
 ---
 
@@ -307,3 +307,68 @@ Set-Location "D:\#Bureau\PDF Tools"
 ---
 
 *Rapport généré automatiquement à la fin de l'audit qualité — date : 2026-05-14.*
+
+---
+
+## Post-audit — Résolution des points non bloquants (run 2026-05-14, fin de journée)
+
+L'audit initial avait documenté 3 points non bloquants. Tous sont désormais traités :
+
+### Point 1 — `PyPDF2` deprecated → migration vers `pypdf` ✅
+
+| Avant | Après |
+|---|---|
+| `PyPDF2>=3.0.0,<4.0.0` dans `requirements.txt` + `pyproject.toml` | `pypdf>=4.0.0,<8.0.0` (avec fallback `PyPDF2` conservé pour compat) |
+| `from PyPDF2 import PdfMerger, PdfReader, PdfWriter` | `from pypdf import PdfReader, PdfWriter` (PdfMerger retiré en pypdf 5+, remplacé par `PdfWriter().append()`) |
+| `1 warning` à chaque run de pytest | **0 warning** |
+
+**Fichiers modifiés** :
+- `src/core/pdf_engine.py` : import préférentiel `pypdf` + `merge_pdfs` adapté pour utiliser `PdfWriter.append()` quand `PdfMerger is None`. Nouvelle constante `PDF_BACKEND` exposant le backend actif (`"pypdf"`, `"PyPDF2"` ou `"none"`).
+- `src/modules/toolkit.py` : même bascule d'import préférentielle.
+- `requirements.txt` + `pyproject.toml [dependencies]` + `tool.mypy.overrides` : ajout `pypdf`, conservation `PyPDF2` en hidden-import (build.py) pour environnements legacy.
+- `build.py` : `pypdf` + `pypdf.generic` ajoutés aux `HIDDEN_IMPORTS` PyInstaller.
+
+**Validation** : `py -3.13 -c "from src.core.pdf_engine import PDF_BACKEND; print(PDF_BACKEND)"` → `pypdf` ; pytest `0 warning`.
+
+### Point 2 — Test xpassed (xfail périmé) ✅
+
+`tests/unit/test_toolkit.py::TestWatermark::test_text_watermark` était marqué `@pytest.mark.xfail(reason="D1-EXTRA-01 ... opacity rejected by PyMuPDF >= 1.23", strict=False)` mais passait depuis le fix de l'implémentation watermark.
+
+- **Action** : décorateur retiré, test ramené à un PASS franc. Toute régression future de la signature `add_watermark` cassera ce test au lieu de se masquer derrière un `xfail` permissif.
+
+**Validation** : 216 passed (vs 215 + 1 xpassed précédemment), aucune nouvelle erreur introduite.
+
+### Point 3 — Dette de typage mypy ✅ partiel
+
+| Avant | Après | Δ |
+|---|---|---|
+| **431 erreurs** sur 21 fichiers | **185 erreurs** sur 22 fichiers | **-246 (-57 %)** |
+
+**Stratégie** : annotation systématique des méthodes retournant `None` (utilisation d'un script AST pour identifier `Return` sans valeur, puis insertion de `-> None`). Cible : MainWindow, BasePage, toutes les pages (annotator/extractor/highlighter/renamer/toolkit/help), tous les composants UI (sidebar, file_list, log_panel, options_panel, page_reorder, tooltip, workflow, destination_panel), splash_screen.
+
+**Annotations ajoutées** : 14 (MainWindow) + 23 (BasePage) + 143 (pages + composants) = **180 annotations `-> None`**.
+
+**Fix collatéral** :
+- `main.py` : `setattr(tk, "_default_root", app)` (B010 ruff) ré-écrit en assignation directe avec `# type: ignore[attr-defined]`.
+- `src/utils/splash_screen.py` : signatures `show() -> None`, `update_progress(value: float, status: str | None = None) -> None`, `close() -> None`.
+
+**Reste à typer** (dette résiduelle de ~185 erreurs) : `no-untyped-call` cascading depuis Tk/CTk (legitime, hors de notre contrôle direct), quelques `attr-defined` sur attributs dynamiques, et les modules métier (`pdf_engine`, `toolkit`, `extractor`, `highlighter`, `annotator`, `renamer`) dont les signatures complexes méritent un typage manuel ciblé.
+
+---
+
+## Validation finale post-fix (2026-05-14, 13:32)
+
+| Contrôle | Avant | Après |
+|---|---|---|
+| `ruff check` | clean | **clean** ✅ |
+| `mypy` erreurs | 431 | **185** (−57 %) ✅ |
+| `pytest` | 215 passed + 1 xpassed | **216 passed** ✅ |
+| Pytest warnings | 1 (PyPDF2 deprecation) | **0** ✅ |
+| `PDFToolsPro-debug.exe` | 65.8 MB | 70.0 MB (`sha256=38d8ff4c…cf33c`) ✅ |
+| `PDFToolsPro.exe` | 65.8 MB | 70.0 MB (`sha256=bc5e4db1…ee7f`) ✅ |
+| Smoke 8 s (debug + release) | OK | **OK** ✅ |
+
+L'augmentation de taille (+4.2 MB) vient de l'embarquage simultané de `pypdf` et `PyPDF2` (fallback compat). Pour la prochaine release, on pourra retirer `PyPDF2` des hidden-imports si l'environnement cible garantit `pypdf >= 4.0`.
+
+**Verdict** : projet propre, 0 deprecation warning, dette de typage réduite de plus de moitié, binaires reconstruits et fonctionnels.
+

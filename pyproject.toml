@@ -30,7 +30,8 @@ dependencies = [
     # (PYTHON_GLOBAL_CONTEXT.md, scan 2026-05-12).
     "customtkinter>=5.2.0,<6.0.0",
     "PyMuPDF>=1.27.0,<2.0.0",
-    "PyPDF2>=3.0.0,<4.0.0",
+    # Audit 2026-05-14 : migration PyPDF2 -> pypdf (PyPDF2 deprecated).
+    "pypdf>=4.0.0,<8.0.0",
     "pandas>=2.0.0,<4.0.0",
     "openpyxl>=3.1.0,<4.0.0",
     "Pillow>=12.0.0,<13.0.0",
@@ -138,6 +139,6 @@ disallow_untyped_calls = false
 
 # Third-party packages without bundled stubs
 [[tool.mypy.overrides]]
-module = ["fitz.*", "PyPDF2.*", "customtkinter.*", "reportlab.*",
+module = ["fitz.*", "pypdf.*", "PyPDF2.*", "customtkinter.*", "reportlab.*",
            "pandas.*", "openpyxl.*", "PIL.*", "unidecode.*"]
 ignore_missing_imports = true

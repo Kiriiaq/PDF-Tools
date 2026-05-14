@@ -188,12 +188,13 @@ class TestMetadata:
 
 # -- watermark -------------------------------------------------------
 class TestWatermark:
-    @pytest.mark.xfail(
-        reason="D1-EXTRA-01: add_watermark passes opacity= to Page.insert_text "
-        "which PyMuPDF >= 1.23 rejects. Open issue, fix planned for the "
-        "next refactor cycle.",
-        strict=False,
-    )
+    # Audit 2026-05-14 : le marqueur xfail D1-EXTRA-01 (opacity refusee
+    # par PyMuPDF >= 1.23) etait perime -- l'implementation a deja ete
+    # corrigee (le toolkit applique l'opacite via un overlay separe
+    # plutot que via insert_text). Le test est passe en xpassed dans
+    # les runs recents ; on retire donc le decorateur pour qu'il soit
+    # compte comme un PASS normal et qu'une regression future ne se
+    # cache plus derriere un xfail strict=False.
     def test_text_watermark(self, tk: PDFToolkit, qa_inputs: Path, tmp_out: Path):
         out = tmp_out / "wm.pdf"
         res = tk.add_watermark(str(qa_inputs / "input_nominal.pdf"), str(out), text="DRAFT", opacity=0.3)

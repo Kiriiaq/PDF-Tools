@@ -23,7 +23,7 @@ class SplashScreen:
         self.progress_bar = None
         self._closed = False
 
-    def show(self):
+    def show(self) -> None:
         """Display the splash screen."""
         self.root = tk.Tk()
         self.root.overrideredirect(True)  # Remove window decorations
@@ -85,7 +85,7 @@ class SplashScreen:
         self.root.attributes("-topmost", True)
         self.root.update()
 
-    def update_progress(self, value: float, status: str = None):
+    def update_progress(self, value: float, status: str | None = None) -> None:
         """Update progress bar and status text."""
         if self._closed or not self.root:
             return
@@ -98,7 +98,7 @@ class SplashScreen:
         except tk.TclError:
             self._closed = True
 
-    def close(self):
+    def close(self) -> None:
         """Close the splash screen."""
         if self._closed or not self.root:
             return

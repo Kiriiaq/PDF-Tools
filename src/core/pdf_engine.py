@@ -22,21 +22,34 @@ except ImportError:
     FITZ_AVAILABLE = False
     fitz = None
 
-# Secondary PDF library - PyPDF2. Same conditional-import contract.
+# Secondary PDF library — preference pour pypdf (PyPDF2 est deprecated
+# depuis 2024 et emet un DeprecationWarning a chaque import). Fallback
+# vers PyPDF2 si pypdf est absent (pour les environnements legacy).
+# PdfMerger a ete retire dans pypdf 5+ : on utilise PdfWriter().append()
+# (cf. merge_pdfs ci-dessous). Les noms exposes ici sont stables.
 # We assign Any to the class names on the failure path so mypy doesn't
 # infer ``None`` as a type substitute for the missing imports.
 PdfReader: Any
 PdfWriter: Any
 PdfMerger: Any
+PDF_BACKEND: str = "none"
 try:
-    from PyPDF2 import PdfMerger, PdfReader, PdfWriter
+    from pypdf import PdfReader, PdfWriter
 
+    PdfMerger = None  # retire dans pypdf 5+, on utilise PdfWriter.append()
     PYPDF2_AVAILABLE = True
+    PDF_BACKEND = "pypdf"
 except ImportError:
-    PYPDF2_AVAILABLE = False
-    PdfReader = None
-    PdfWriter = None
-    PdfMerger = None
+    try:
+        from PyPDF2 import PdfMerger, PdfReader, PdfWriter  # type: ignore[no-redef]
+
+        PYPDF2_AVAILABLE = True
+        PDF_BACKEND = "PyPDF2"
+    except ImportError:
+        PYPDF2_AVAILABLE = False
+        PdfReader = None
+        PdfWriter = None
+        PdfMerger = None
 
 # For PDF generation
 try:
@@ -455,22 +468,34 @@ class PDFEngine:
                 if result:
                     result.close()
         else:
-            merger = None
+            # Backend pypdf : PdfMerger a ete retire en pypdf 5+, on
+            # utilise PdfWriter.append(). Le fallback PyPDF2 (PdfMerger
+            # toujours dispo) est conserve pour les anciens environnements.
             try:
-                merger = PdfMerger()
-
-                for path in paths:
-                    merger.append(path)
-
-                merger.write(output_path)
+                if PdfMerger is not None:
+                    merger = PdfMerger()
+                    try:
+                        for path in paths:
+                            merger.append(path)
+                        merger.write(output_path)
+                    finally:
+                        merger.close()
+                else:
+                    writer = PdfWriter()
+                    try:
+                        for path in paths:
+                            writer.append(path)
+                        with open(output_path, "wb") as fh:
+                            writer.write(fh)
+                    finally:
+                        # PdfWriter dispose d'un close() depuis pypdf 4.x
+                        if hasattr(writer, "close"):
+                            writer.close()
                 self.logger.success(f"Merged {len(paths)} PDFs to: {output_path}", "PDFEngine")
                 return True
             except Exception as e:
                 self._set_error(f"Failed to merge PDFs: {e}")
                 return False
-            finally:
-                if merger:
-                    merger.close()
 
     def split_pdf(self, path: str, output_dir: str, pages_per_split: int = 1) -> list[str]:
         """Split PDF into multiple files."""

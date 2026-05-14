@@ -59,7 +59,10 @@ HIDDEN_IMPORTS = [
     "tkinterdnd2",
     # PDF primary
     "fitz", "pymupdf", "fitz.fitz",
-    # PDF secondary
+    # PDF secondary (audit 2026-05-14 : migration PyPDF2 -> pypdf).
+    # Les noms PyPDF2 restent listes en fallback si l'environnement
+    # cible ne dispose pas encore de pypdf.
+    "pypdf", "pypdf.generic",
     "PyPDF2", "PyPDF2.generic",
     # PDF generation
     "reportlab", "reportlab.lib.colors", "reportlab.lib.pagesizes",

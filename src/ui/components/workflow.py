@@ -39,7 +39,7 @@ class WorkflowStep:
 class WorkflowStepWidget(ctk.CTkFrame):
     """Widget for a single workflow step."""
 
-    def __init__(self, master, step: WorkflowStep, on_toggle: Callable[[str, bool], None] | None = None, **kwargs):
+    def __init__(self, master, step: WorkflowStep, on_toggle: Callable[[str, bool], None] | None = None, **kwargs) -> None:
         """Initialize step widget."""
         self.theme = Theme()
         self.colors = self.theme.colors
@@ -51,7 +51,7 @@ class WorkflowStepWidget(ctk.CTkFrame):
 
         self._create_widgets()
 
-    def _create_widgets(self):
+    def _create_widgets(self) -> None:
         """Create step widgets."""
         # Main container
         content = ctk.CTkFrame(self, fg_color="transparent")
@@ -117,7 +117,7 @@ class WorkflowStepWidget(ctk.CTkFrame):
         self.progress_bar.pack(fill="x", padx=12, pady=(0, 8))
         self.progress_bar.set(0)
 
-    def _on_switch_toggle(self):
+    def _on_switch_toggle(self) -> None:
         """Handle switch toggle."""
         enabled = self.switch.get()
         self.step.enabled = enabled
@@ -125,7 +125,7 @@ class WorkflowStepWidget(ctk.CTkFrame):
         if self.on_toggle:
             self.on_toggle(self.step.id, enabled)
 
-    def update_status(self, status: StepStatus, message: str = ""):
+    def update_status(self, status: StepStatus, message: str = "") -> None:
         """Update step status."""
         self.step.status = status
         self.step.message = message
@@ -150,7 +150,7 @@ class WorkflowStepWidget(ctk.CTkFrame):
             self.configure(border_width=0)
             self.progress_frame.pack_forget()
 
-    def update_progress(self, progress: float, message: str = ""):
+    def update_progress(self, progress: float, message: str = "") -> None:
         """Update step progress."""
         self.step.progress = progress
         self.progress_bar.set(progress / 100)
@@ -158,7 +158,7 @@ class WorkflowStepWidget(ctk.CTkFrame):
         if message:
             self.message_label.configure(text=message)
 
-    def set_enabled(self, enabled: bool):
+    def set_enabled(self, enabled: bool) -> None:
         """Set step enabled state."""
         self.step.enabled = enabled
         if enabled:
@@ -197,7 +197,7 @@ class WorkflowPanel(Themeable, ctk.CTkScrollableFrame):
         except Exception:
             pass
 
-    def _create_widgets(self):
+    def _create_widgets(self) -> None:
         """Create workflow widgets."""
         # Header
         header = ctk.CTkFrame(self, fg_color="transparent")
@@ -218,18 +218,18 @@ class WorkflowPanel(Themeable, ctk.CTkScrollableFrame):
         for step in self.steps:
             self._add_step_widget(step)
 
-    def _add_step_widget(self, step: WorkflowStep):
+    def _add_step_widget(self, step: WorkflowStep) -> None:
         """Add step widget."""
         widget = WorkflowStepWidget(self, step, on_toggle=self._on_step_toggle)
         widget.pack(fill="x", padx=8, pady=4)
         self.step_widgets[step.id] = widget
 
-    def _on_step_toggle(self, step_id: str, enabled: bool):
+    def _on_step_toggle(self, step_id: str, enabled: bool) -> None:
         """Handle step toggle."""
         if self.on_step_toggle:
             self.on_step_toggle(step_id, enabled)
 
-    def set_steps(self, steps: list[WorkflowStep]):
+    def set_steps(self, steps: list[WorkflowStep]) -> None:
         """Set workflow steps."""
         # Clear existing
         for widget in self.step_widgets.values():
@@ -243,17 +243,17 @@ class WorkflowPanel(Themeable, ctk.CTkScrollableFrame):
 
         self.count_label.configure(text=f"{len(steps)} étapes")
 
-    def update_step_status(self, step_id: str, status: StepStatus, message: str = ""):
+    def update_step_status(self, step_id: str, status: StepStatus, message: str = "") -> None:
         """Update step status."""
         if step_id in self.step_widgets:
             self.step_widgets[step_id].update_status(status, message)
 
-    def update_step_progress(self, step_id: str, progress: float, message: str = ""):
+    def update_step_progress(self, step_id: str, progress: float, message: str = "") -> None:
         """Update step progress."""
         if step_id in self.step_widgets:
             self.step_widgets[step_id].update_progress(progress, message)
 
-    def reset_all(self):
+    def reset_all(self) -> None:
         """Reset all steps to pending."""
         for widget in self.step_widgets.values():
             widget.update_status(StepStatus.PENDING, "")

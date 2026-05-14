@@ -18,14 +18,14 @@ from .base_page import BasePage
 class HelpPage(BasePage):
     """Help and documentation page."""
 
-    def __init__(self, master, log_callback: Callable | None = None, **kwargs):
+    def __init__(self, master, log_callback: Callable | None = None, **kwargs) -> None:
         """Initialize help page."""
         self.module_name = "Help"
         super().__init__(master, log_callback, **kwargs)
         self.title = "Aide"
         self.description = "Documentation et support"
 
-    def on_show(self):
+    def on_show(self) -> None:
         """Help is passive: no run binding required.
 
         MainWindow.select_page() also hides ``bottom_panel`` (logs +
@@ -37,11 +37,11 @@ class HelpPage(BasePage):
             self.destination_panel.bind_actions(None, None)
         self.log_info("Page d'aide affichée")
 
-    def on_hide(self):
+    def on_hide(self) -> None:
         """Reset any state on hide (kept minimal)."""
         super().on_hide()
 
-    def _create_widgets(self):
+    def _create_widgets(self) -> None:
         """Create help page widgets (full-width single-column layout)."""
         # Hide the default right_panel -- help uses full width.
         self.right_panel.pack_forget()
@@ -175,7 +175,7 @@ class HelpPage(BasePage):
         """Get options - not used for help page."""
         return []
 
-    def _create_section(self, parent, title: str, paragraphs: list):
+    def _create_section(self, parent, title: str, paragraphs: list) -> None:
         """Create a text section."""
         frame = ctk.CTkFrame(parent, fg_color=self.colors.bg_light, corner_radius=10)
         frame.pack(fill="x", pady=10)

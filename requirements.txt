@@ -14,7 +14,10 @@ tkinterdnd2>=0.4.0,<1.0.0
 PyMuPDF>=1.27.0,<2.0.0   # fitz
 
 # PDF Libraries (Secondary)
-PyPDF2>=3.0.0,<4.0.0
+# Audit 2026-05-14 : migration PyPDF2 -> pypdf. PyPDF2 emet un
+# DeprecationWarning a chaque import et n'est plus maintenu. pypdf
+# >= 4.0 expose PdfReader / PdfWriter (PdfMerger retire en pypdf 5+).
+pypdf>=4.0.0,<8.0.0
 
 # Excel/Data Export
 pandas>=2.0.0,<4.0.0

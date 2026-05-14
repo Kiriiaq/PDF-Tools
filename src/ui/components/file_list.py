@@ -47,7 +47,7 @@ class FileListPanel(Themeable, ctk.CTkFrame):
         except Exception as exc:
             logger.debug("apply_theme walker skipped: %s", exc)
 
-    def _create_widgets(self):
+    def _create_widgets(self) -> None:
         """Create file list widgets."""
         # Header
         header = ctk.CTkFrame(self, fg_color="transparent")
@@ -267,7 +267,7 @@ class FileListPanel(Themeable, ctk.CTkFrame):
                 last_error,
             )
 
-    def _add_files(self):
+    def _add_files(self) -> None:
         """Add files via dialog."""
         from tkinter import filedialog
 
@@ -278,7 +278,7 @@ class FileListPanel(Themeable, ctk.CTkFrame):
         if files:
             self.add_files(list(files))
 
-    def _add_folder(self):
+    def _add_folder(self) -> None:
         """Add folder via dialog."""
         from tkinter import filedialog
 
@@ -289,12 +289,12 @@ class FileListPanel(Themeable, ctk.CTkFrame):
             if pdf_files:
                 self.add_files(pdf_files)
 
-    def _remove_selected(self):
+    def _remove_selected(self) -> None:
         """Remove selected files."""
         if self.selected_files:
             self.remove_files(list(self.selected_files))
 
-    def add_files(self, files: list[str]):
+    def add_files(self, files: list[str]) -> None:
         """Add files to the list.
 
         Audit log 2026-05-13 : les chemins arrivent souvent mixtes
@@ -321,7 +321,7 @@ class FileListPanel(Themeable, ctk.CTkFrame):
         if self.on_files_changed:
             self.on_files_changed(self.files)
 
-    def _add_file_item(self, file_path: str):
+    def _add_file_item(self, file_path: str) -> None:
         """Add file item widget.
 
         Audit Lot A (T-030..T-033)
@@ -392,7 +392,7 @@ class FileListPanel(Themeable, ctk.CTkFrame):
 
         self.file_items[file_path] = {"frame": item, "checkbox": checkbox, "var": var}
 
-    def _on_item_select(self, file_path: str):
+    def _on_item_select(self, file_path: str) -> None:
         """Handle item selection.
 
         Audit D-6 : on synchronise le libelle du bouton "Tout/Aucun"
@@ -430,7 +430,7 @@ class FileListPanel(Themeable, ctk.CTkFrame):
         except Exception:
             pass
 
-    def remove_files(self, files: list[str]):
+    def remove_files(self, files: list[str]) -> None:
         """Remove files from the list."""
         for file_path in files:
             if file_path in self.files:
@@ -453,7 +453,7 @@ class FileListPanel(Themeable, ctk.CTkFrame):
         if self.on_files_changed:
             self.on_files_changed(self.files)
 
-    def clear(self):
+    def clear(self) -> None:
         """Clear all files.
 
         Audit RES-1 : on resync le toggle "Tout/Aucun" apres vidage de
@@ -476,7 +476,7 @@ class FileListPanel(Themeable, ctk.CTkFrame):
         if self.on_files_changed:
             self.on_files_changed(self.files)
 
-    def _update_count(self):
+    def _update_count(self) -> None:
         """Update file count label.
 
         Audit D-A6 : regle française = singulier à 0 et 1, pluriel à
@@ -492,14 +492,14 @@ class FileListPanel(Themeable, ctk.CTkFrame):
         """Get list of files."""
         return self.files.copy()
 
-    def _toggle_select_all(self):
+    def _toggle_select_all(self) -> None:
         """Toggle between select all and deselect all."""
         if self._all_selected:
             self.deselect_all()
         else:
             self.select_all()
 
-    def select_all(self):
+    def select_all(self) -> None:
         """Select all files."""
         for file_path, item in self.file_items.items():
             item["var"].set(True)
@@ -507,7 +507,7 @@ class FileListPanel(Themeable, ctk.CTkFrame):
         self._all_selected = True
         self.select_all_btn.configure(text="☐ Aucun")
 
-    def deselect_all(self):
+    def deselect_all(self) -> None:
         """Deselect all files."""
         for item in self.file_items.values():
             item["var"].set(False)

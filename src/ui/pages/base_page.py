@@ -74,11 +74,11 @@ class BasePage(ctk.CTkFrame, ABC):
         self._create_widgets()
         self._load_settings()
 
-    def _on_destroy(self, _event):
+    def _on_destroy(self, _event) -> None:
         """Mark the page as unmappable so background callbacks bail out."""
         self._alive = False
 
-    def _create_layout(self):
+    def _create_layout(self) -> None:
         """Create page layout structure."""
         # Main horizontal split: left (files + options), right (workflow + actions)
         self.left_panel = ctk.CTkFrame(self, fg_color="transparent")
@@ -89,7 +89,7 @@ class BasePage(ctk.CTkFrame, ABC):
         self.right_panel.pack_propagate(False)
 
     @abstractmethod
-    def _create_widgets(self):
+    def _create_widgets(self) -> None:
         """Create page-specific widgets. Override in subclass."""
         pass
 
@@ -103,11 +103,11 @@ class BasePage(ctk.CTkFrame, ABC):
         """Get options for this page. Override in subclass."""
         return []
 
-    def _load_settings(self):
+    def _load_settings(self) -> None:
         """Load settings from config."""
         pass
 
-    def _save_settings(self):
+    def _save_settings(self) -> None:
         """Save settings to config."""
         pass
 
@@ -115,7 +115,7 @@ class BasePage(ctk.CTkFrame, ABC):
         """No-op since the light theme was removed in v1.0.x."""
         return None
 
-    def on_show(self):
+    def on_show(self) -> None:
         """Called when page is shown.
 
         Subclasses that use the shared destination panel should
@@ -125,7 +125,7 @@ class BasePage(ctk.CTkFrame, ABC):
         """
         pass
 
-    def on_hide(self):
+    def on_hide(self) -> None:
         """Called when page is hidden.
 
         Default implementation clears the destination panel's bindings
@@ -180,32 +180,32 @@ class BasePage(ctk.CTkFrame, ABC):
         if self.destination_panel is not None:
             self.destination_panel.set_run_enabled(enabled)
 
-    def log(self, level: LogLevel, message: str):
+    def log(self, level: LogLevel, message: str) -> None:
         """Log a message."""
         if self.log_callback:
             self.log_callback(level, message, self.module_name)
 
-    def log_info(self, message: str):
+    def log_info(self, message: str) -> None:
         """Log info message."""
         self.log(LogLevel.INFO, message)
 
-    def log_success(self, message: str):
+    def log_success(self, message: str) -> None:
         """Log success message."""
         self.log(LogLevel.SUCCESS, message)
 
-    def log_warning(self, message: str):
+    def log_warning(self, message: str) -> None:
         """Log warning message."""
         self.log(LogLevel.WARNING, message)
 
-    def log_error(self, message: str):
+    def log_error(self, message: str) -> None:
         """Log error message."""
         self.log(LogLevel.ERROR, message)
 
-    def log_debug(self, message: str):
+    def log_debug(self, message: str) -> None:
         """Log debug message."""
         self.log(LogLevel.DEBUG, message)
 
-    def start_processing(self, target: Callable, *args, **kwargs):
+    def start_processing(self, target: Callable, *args, **kwargs) -> None:
         """Start background processing.
 
         IMPORTANT: callers must snapshot any Tk variable values they
@@ -243,7 +243,7 @@ class BasePage(ctk.CTkFrame, ABC):
         )
         self._worker.start()
 
-    def cancel_processing(self):
+    def cancel_processing(self) -> None:
         """Cancel current processing.
 
         Audit T-023 : signal visuel renforce (log warning + libelle
@@ -279,11 +279,11 @@ class BasePage(ctk.CTkFrame, ABC):
             # Widget gone between the check and the after() call.
             pass
 
-    def _on_progress(self, progress: float, message: str):
+    def _on_progress(self, progress: float, message: str) -> None:
         """Handle progress update (worker thread -> UI thread)."""
         self._safe_after(lambda: self._update_progress(progress, message))
 
-    def _update_progress(self, progress: float, message: str):
+    def _update_progress(self, progress: float, message: str) -> None:
         """Update progress in UI thread.
 
         Default implementation forwards to the shared destination
@@ -295,7 +295,7 @@ class BasePage(ctk.CTkFrame, ABC):
         if self.destination_panel is not None:
             self.destination_panel.set_progress(progress, message)
 
-    def _on_complete(self, result: TaskResult):
+    def _on_complete(self, result: TaskResult) -> None:
         """Handle processing complete (worker thread -> UI thread)."""
         self._is_processing = False
 
@@ -322,12 +322,12 @@ class BasePage(ctk.CTkFrame, ABC):
 
         self._safe_after(_ui_complete)
 
-    def _handle_complete(self, result: TaskResult):
+    def _handle_complete(self, result: TaskResult) -> None:
         """Handle complete in UI thread."""
         # Override in subclass
         pass
 
-    def _on_error(self, error: str):
+    def _on_error(self, error: str) -> None:
         """Handle processing error (worker thread -> UI thread).
 
         Note: WorkerThread invokes BOTH ``on_error`` AND ``on_complete``
@@ -347,7 +347,7 @@ class BasePage(ctk.CTkFrame, ABC):
         """Create a file list panel."""
         return FileListPanel(parent, on_files_changed=self._on_files_changed)
 
-    def _on_files_changed(self, files: list[str]):
+    def _on_files_changed(self, files: list[str]) -> None:
         """Handle files changed.
 
         Default implementation syncs the SHARED DestinationPanel run-button
@@ -388,7 +388,7 @@ class BasePage(ctk.CTkFrame, ABC):
         """Create a workflow panel."""
         return WorkflowPanel(parent, steps=steps, on_step_toggle=self._on_step_toggle)
 
-    def _on_step_toggle(self, step_id: str, enabled: bool):
+    def _on_step_toggle(self, step_id: str, enabled: bool) -> None:
         """Handle step toggle."""
         # Override in subclass
         pass
@@ -397,7 +397,7 @@ class BasePage(ctk.CTkFrame, ABC):
         """Create an options panel."""
         return OptionsPanel(parent, options=options, on_change=self._on_option_change)
 
-    def _on_option_change(self, option_id: str, value: Any):
+    def _on_option_change(self, option_id: str, value: Any) -> None:
         """Handle option change."""
         # Override in subclass
         pass

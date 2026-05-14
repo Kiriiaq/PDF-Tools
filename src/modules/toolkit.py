@@ -17,12 +17,22 @@ try:
 except ImportError:
     FITZ_AVAILABLE = False
 
+# Preference pour pypdf (PyPDF2 deprecated). PdfMerger n'existe plus
+# dans pypdf 5+ -- ce module ne l'utilise pas directement de toute
+# facon (merge_pdfs delegue a PDFEngine), donc on importe seulement
+# PdfReader/PdfWriter. Le fallback vers PyPDF2 reste pour la compat.
 try:
-    from PyPDF2 import PdfMerger, PdfReader, PdfWriter
+    from pypdf import PdfReader, PdfWriter
 
+    PdfMerger = None  # backend pypdf ne l'expose plus
     PYPDF2_AVAILABLE = True
 except ImportError:
-    PYPDF2_AVAILABLE = False
+    try:
+        from PyPDF2 import PdfMerger, PdfReader, PdfWriter  # type: ignore[no-redef]
+
+        PYPDF2_AVAILABLE = True
+    except ImportError:
+        PYPDF2_AVAILABLE = False
 
 try:
     from PIL import Image

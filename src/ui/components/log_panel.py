@@ -31,7 +31,7 @@ class LogPanel(Themeable, ctk.CTkFrame):
     active palette without a restart.
     """
 
-    def __init__(self, master, **kwargs):
+    def __init__(self, master, **kwargs) -> None:
         """Initialize log panel."""
         self.theme = Theme()
         self.colors = self.theme.colors  # legacy bridge -- still used inside _create_widgets
@@ -52,7 +52,7 @@ class LogPanel(Themeable, ctk.CTkFrame):
 
         self._create_widgets()
 
-    def _create_widgets(self):
+    def _create_widgets(self) -> None:
         """Create log panel widgets."""
         # Header
         self._header_frame = ctk.CTkFrame(self, fg_color="transparent")
@@ -256,7 +256,7 @@ class LogPanel(Themeable, ctk.CTkFrame):
             # tags that ctk's appearance_mode doesn't repaint).
             self._apply_log_tags()
 
-    def _on_level_change(self, level: str):
+    def _on_level_change(self, level: str) -> None:
         """Handle log level change.
 
         Persists into Config so reopening the app restores the filter.
@@ -264,7 +264,7 @@ class LogPanel(Themeable, ctk.CTkFrame):
         self.log_level = LogLevel[level]
         self.config.set("log_level", level)
 
-    def _on_auto_scroll_toggle(self):
+    def _on_auto_scroll_toggle(self) -> None:
         """Handle auto-scroll toggle (session-local, not persisted)."""
         self.auto_scroll = self.auto_scroll_switch.get()
 
@@ -298,7 +298,7 @@ class LogPanel(Themeable, ctk.CTkFrame):
             except Exception:
                 pass
 
-    def _on_export(self):
+    def _on_export(self) -> None:
         """Handle export button click (one-shot text dump)."""
         path = filedialog.asksaveasfilename(
             defaultextension=".txt",
@@ -309,7 +309,7 @@ class LogPanel(Themeable, ctk.CTkFrame):
         if path:
             self.export_to_file(path)
 
-    def add_log(self, entry: LogEntry):
+    def add_log(self, entry: LogEntry) -> None:
         """Add a log entry."""
         if entry.level.value < self.log_level.value:
             return
@@ -339,44 +339,44 @@ class LogPanel(Themeable, ctk.CTkFrame):
         if self.auto_scroll:
             self.log_text._textbox.see("end")
 
-    def log(self, level: LogLevel, message: str, module: str = ""):
+    def log(self, level: LogLevel, message: str, module: str = "") -> None:
         """Log a message."""
         entry = LogEntry(timestamp=datetime.now(), level=level, message=message, module=module)
         self.add_log(entry)
 
-    def info(self, message: str, module: str = ""):
+    def info(self, message: str, module: str = "") -> None:
         """Log info message."""
         self.log(LogLevel.INFO, message, module)
 
-    def success(self, message: str, module: str = ""):
+    def success(self, message: str, module: str = "") -> None:
         """Log success message."""
         self.log(LogLevel.SUCCESS, message, module)
 
-    def warning(self, message: str, module: str = ""):
+    def warning(self, message: str, module: str = "") -> None:
         """Log warning message."""
         self.log(LogLevel.WARNING, message, module)
 
-    def error(self, message: str, module: str = ""):
+    def error(self, message: str, module: str = "") -> None:
         """Log error message."""
         self.log(LogLevel.ERROR, message, module)
 
-    def debug(self, message: str, module: str = ""):
+    def debug(self, message: str, module: str = "") -> None:
         """Log debug message."""
         self.log(LogLevel.DEBUG, message, module)
 
-    def clear(self):
+    def clear(self) -> None:
         """Clear all logs."""
         self.log_text.configure(state="normal")
         self.log_text.delete("1.0", "end")
         self.log_text.configure(state="disabled")
 
-    def export_to_file(self, path: str):
+    def export_to_file(self, path: str) -> None:
         """Export logs to file."""
         content = self.log_text.get("1.0", "end")
         with open(path, "w", encoding="utf-8") as f:
             f.write(content)
 
-    def set_log_level(self, level: LogLevel):
+    def set_log_level(self, level: LogLevel) -> None:
         """Set minimum log level."""
         self.log_level = level
         self.level_menu.set(level.name)

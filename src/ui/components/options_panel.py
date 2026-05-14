@@ -59,7 +59,7 @@ class OptionsPanel(Themeable, ctk.CTkScrollableFrame):
         except Exception:
             pass
 
-    def _create_widgets(self):
+    def _create_widgets(self) -> None:
         """Create options widgets."""
         # Header
         header = ctk.CTkFrame(self, fg_color="transparent")
@@ -89,7 +89,7 @@ class OptionsPanel(Themeable, ctk.CTkScrollableFrame):
         for option in self.options:
             self._create_option_widget(option)
 
-    def _create_option_widget(self, option: OptionDefinition):
+    def _create_option_widget(self, option: OptionDefinition) -> None:
         """Create widget for an option."""
         frame = ctk.CTkFrame(self, fg_color="transparent")
         frame.pack(fill="x", padx=8, pady=6)
@@ -146,7 +146,7 @@ class OptionsPanel(Themeable, ctk.CTkScrollableFrame):
 
         return {"var": var, "widget": switch}
 
-    def _on_bool_change(self, option_id: str, var, switch):
+    def _on_bool_change(self, option_id: str, var, switch) -> None:
         """Handle boolean change."""
         value = var.get()
         self.values[option_id] = value
@@ -200,7 +200,7 @@ class OptionsPanel(Themeable, ctk.CTkScrollableFrame):
 
             return {"var": var, "widget": entry}
 
-    def _on_slider_change(self, option_id: str, var, label):
+    def _on_slider_change(self, option_id: str, var, label) -> None:
         """Handle slider change."""
         value = int(var.get())
         self.values[option_id] = value
@@ -209,7 +209,7 @@ class OptionsPanel(Themeable, ctk.CTkScrollableFrame):
         if self.on_change:
             self.on_change(option_id, value)
 
-    def _on_entry_change(self, option_id: str, var):
+    def _on_entry_change(self, option_id: str, var) -> None:
         """Handle entry change."""
         try:
             value = var.get()
@@ -262,7 +262,7 @@ class OptionsPanel(Themeable, ctk.CTkScrollableFrame):
 
             return {"var": var, "widget": entry}
 
-    def _on_float_slider_change(self, option_id: str, var, label):
+    def _on_float_slider_change(self, option_id: str, var, label) -> None:
         """Handle float slider change."""
         value = var.get()
         self.values[option_id] = value
@@ -287,7 +287,7 @@ class OptionsPanel(Themeable, ctk.CTkScrollableFrame):
 
         return {"var": var, "widget": entry}
 
-    def _on_str_change(self, option_id: str, var):
+    def _on_str_change(self, option_id: str, var) -> None:
         """Handle string change."""
         value = var.get()
         self.values[option_id] = value
@@ -313,7 +313,7 @@ class OptionsPanel(Themeable, ctk.CTkScrollableFrame):
 
         return {"var": var, "widget": dropdown}
 
-    def _on_choice_change(self, option_id: str, value: str):
+    def _on_choice_change(self, option_id: str, value: str) -> None:
         """Handle choice change."""
         self.values[option_id] = value
 
@@ -343,7 +343,7 @@ class OptionsPanel(Themeable, ctk.CTkScrollableFrame):
 
         return {"var": var, "widget": entry, "preview": color_preview}
 
-    def _on_color_change(self, option_id: str, var, preview):
+    def _on_color_change(self, option_id: str, var, preview) -> None:
         """Handle color change."""
         value = var.get()
         self.values[option_id] = value
@@ -384,7 +384,7 @@ class OptionsPanel(Themeable, ctk.CTkScrollableFrame):
 
         return {"var": var, "widget": entry}
 
-    def _browse_file(self, option_id: str, var):
+    def _browse_file(self, option_id: str, var) -> None:
         """Browse for file."""
         from tkinter import filedialog
 
@@ -424,7 +424,7 @@ class OptionsPanel(Themeable, ctk.CTkScrollableFrame):
 
         return {"var": var, "widget": entry}
 
-    def _browse_folder(self, option_id: str, var):
+    def _browse_folder(self, option_id: str, var) -> None:
         """Browse for folder."""
         from tkinter import filedialog
 
@@ -444,7 +444,7 @@ class OptionsPanel(Themeable, ctk.CTkScrollableFrame):
         """Get value for specific option."""
         return self.values.get(option_id)
 
-    def set_value(self, option_id: str, value: Any):
+    def set_value(self, option_id: str, value: Any) -> None:
         """Set value for specific option."""
         if option_id in self.widgets:
             self.values[option_id] = value
@@ -453,12 +453,12 @@ class OptionsPanel(Themeable, ctk.CTkScrollableFrame):
             if "var" in widget_data:
                 widget_data["var"].set(value)
 
-    def reset_to_defaults(self):
+    def reset_to_defaults(self) -> None:
         """Reset all options to defaults."""
         for option in self.options:
             self.set_value(option.id, option.default)
 
-    def set_options(self, options: list[OptionDefinition]):
+    def set_options(self, options: list[OptionDefinition]) -> None:
         """Set new options."""
         # Clear existing
         for widget in self.winfo_children():

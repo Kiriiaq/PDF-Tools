@@ -42,7 +42,7 @@ class MainWindow(ctk.CTk):
     in one place.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize main window.
 
         Ordre d'initialisation (audit D-A8 — ne pas modifier sans
@@ -146,7 +146,7 @@ class MainWindow(ctk.CTk):
 
         self.logger.info("Application démarrée", "Main")
 
-    def _configure_window(self):
+    def _configure_window(self) -> None:
         """Configure main window properties."""
         # Title format follows the audit checklist (Phase G.4):
         # ``{PROJECT_NAME} v{VERSION} - {TAGLINE}``
@@ -273,7 +273,7 @@ class MainWindow(ctk.CTk):
         self.bind_all("<Control-Next>", lambda _e: self._cycle_page(+1))    # PageDown
         self.bind_all("<Control-Prior>", lambda _e: self._cycle_page(-1))   # PageUp
 
-    def _refresh_current_page(self):
+    def _refresh_current_page(self) -> None:
         """Refresh current page."""
         if self.current_page:
             self.current_page.on_hide()
@@ -306,7 +306,7 @@ class MainWindow(ctk.CTk):
         next_id = ordered_ids[next_idx]
         self.select_page(next_id)
 
-    def _cancel_current_operation(self):
+    def _cancel_current_operation(self) -> None:
         """Cancel current operation if any.
 
         Audit T-023 (Lot D) : log explicite « Annulation demandée via
@@ -329,7 +329,7 @@ class MainWindow(ctk.CTk):
             return
         self.logger.info("Annulation demandée via Échap", "Main")
 
-    def _open_files(self):
+    def _open_files(self) -> None:
         """Open file dialog for current page.
 
         D-5 (audit Phase 1) : si la page courante n'a pas de
@@ -364,7 +364,7 @@ class MainWindow(ctk.CTk):
             page_panel.add_files(list(files))
             self.logger.info(f"{len(files)} fichier(s) ouvert(s)", "Main")
 
-    def _create_widgets(self):
+    def _create_widgets(self) -> None:
         """Create main window widgets."""
         # Main container
         self.main_container = ctk.CTkFrame(self, fg_color="transparent")
@@ -425,7 +425,7 @@ class MainWindow(ctk.CTk):
         # Initialize pages
         self._init_pages()
 
-    def _init_pages(self):
+    def _init_pages(self) -> None:
         """Initialize all pages."""
         page_configs = {
             "annotator": {
@@ -469,23 +469,23 @@ class MainWindow(ctk.CTk):
             except Exception as e:
                 self.logger.error(f"Erreur création page {page_id}: {e}", "Main")
 
-    def _setup_logging(self):
+    def _setup_logging(self) -> None:
         """Setup logging callbacks."""
         self.logger.add_callback(self._on_log_entry)
 
-    def _on_log_entry(self, entry):
+    def _on_log_entry(self, entry) -> None:
         """Handle log entry from global logger."""
         self.after(0, lambda: self.log_panel.add_log(entry))
 
-    def _on_page_log(self, level: LogLevel, message: str, module: str = ""):
+    def _on_page_log(self, level: LogLevel, message: str, module: str = "") -> None:
         """Handle log from page."""
         self.logger._log(level, message, module)
 
-    def _on_page_select(self, page_id: str):
+    def _on_page_select(self, page_id: str) -> None:
         """Handle page selection from sidebar."""
         self.select_page(page_id)
 
-    def select_page(self, page_id: str):
+    def select_page(self, page_id: str) -> None:
         """Select and show a page.
 
         Help is a passive page (no run/cancel/progress, no logs to
@@ -550,7 +550,7 @@ class MainWindow(ctk.CTk):
         self.current_page = page
         self.logger.debug(f"Page affichée: {page_id}", "Main")
 
-    def _on_close(self):
+    def _on_close(self) -> None:
         """Handle window close.
 
         Audit D-A7 (Lot D)
@@ -652,7 +652,7 @@ class MainWindow(ctk.CTk):
             # Ne jamais bloquer la navigation pour un effet visuel
             self.logger.debug(f"flash sidebar skip: {exc}", "Main")
 
-    def show_message(self, title: str, message: str, msg_type: str = "info"):
+    def show_message(self, title: str, message: str, msg_type: str = "info") -> None:
         """Show message dialog."""
         from tkinter import messagebox
 

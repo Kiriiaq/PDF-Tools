@@ -18,7 +18,7 @@ from .base_page import BasePage
 class ExtractorPage(BasePage):
     """Page for extracting annotations from PDFs."""
 
-    def __init__(self, master, **kwargs):
+    def __init__(self, master, **kwargs) -> None:
         """Initialize extractor page."""
         self.extractor = PDFExtractor()
         self.files: list[str] = []
@@ -40,7 +40,7 @@ class ExtractorPage(BasePage):
         if self.destination_panel is not None and not getattr(self, "files", []):
             self.destination_panel.set_hint("⚠ Ajoutez au moins un fichier PDF.")
 
-    def _create_widgets(self):
+    def _create_widgets(self) -> None:
         """Create extractor page widgets."""
         # Left panel: Files
         self.file_panel = self.create_file_list_panel(self.left_panel)
@@ -77,7 +77,7 @@ class ExtractorPage(BasePage):
         """Get options."""
         return []
 
-    def _create_options(self):
+    def _create_options(self) -> None:
         """Create options panel."""
         options_frame = ctk.CTkScrollableFrame(
             self.right_panel,
@@ -191,7 +191,7 @@ class ExtractorPage(BasePage):
         # owned by the shared DestinationPanel in the bottom-right
         # of the window.
 
-    def _on_files_changed(self, files: list[str]):
+    def _on_files_changed(self, files: list[str]) -> None:
         """Handle files changed."""
         self.files = files
         self.set_run_enabled(bool(files))
@@ -204,7 +204,7 @@ class ExtractorPage(BasePage):
                 self.destination_panel.set_hint("")
         self.log_info(f"{len(files)} fichier(s) sélectionné(s)")
 
-    def _run_extraction(self):
+    def _run_extraction(self) -> None:
         """Run annotation extraction.
 
         v1.0.x: every Tk variable is snapshotted on the UI thread
@@ -304,7 +304,7 @@ class ExtractorPage(BasePage):
 
         return results
 
-    def _handle_complete(self, result: TaskResult):
+    def _handle_complete(self, result: TaskResult) -> None:
         """Handle extraction complete."""
         if result.status != TaskStatus.COMPLETED:
             if self.destination_panel is not None:

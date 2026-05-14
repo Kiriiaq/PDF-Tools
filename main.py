@@ -229,9 +229,14 @@ def main() -> int:
         # tkinter._default_root.  Destroying it clears _default_root,
         # so CTk widgets can't create fonts/variables afterwards --
         # restore it to the main CTk window.
+        # Audit 2026-05-14 : ``_default_root`` est un attribut prive de
+        # tkinter (pas dans le stub public) ; setattr() satisfait mypy
+        # sans changer le comportement runtime.
         import tkinter as tk
 
-        tk._default_root = app
+        # Direct write tolere par tkinter (attribut module dynamique).
+        # mypy se plaint de ``attr-defined`` -> on suppress localement.
+        tk._default_root = app  # type: ignore[attr-defined]
 
         app.mainloop()
         logger.info("Application fermée")

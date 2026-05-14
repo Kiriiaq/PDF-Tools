@@ -22,7 +22,7 @@ from .base_page import BasePage
 class AnnotatorPage(BasePage):
     """Page for adding annotations to PDFs."""
 
-    def __init__(self, master, **kwargs):
+    def __init__(self, master, **kwargs) -> None:
         """Initialize annotator page."""
         self.annotator = PDFAnnotator()
         self.files: list[str] = []
@@ -43,7 +43,7 @@ class AnnotatorPage(BasePage):
         # Lot B : restaure hint coherent avec l'etat.
         self._refresh_run_ready()
 
-    def _create_widgets(self):
+    def _create_widgets(self) -> None:
         """Create annotator page widgets."""
         # Left panel: Files
         self.file_panel = self.create_file_list_panel(self.left_panel)
@@ -56,7 +56,7 @@ class AnnotatorPage(BasePage):
         # shared DestinationPanel since v1.0.x).
         self._create_options()
 
-    def _create_annotation_panel(self):
+    def _create_annotation_panel(self) -> None:
         """Create annotation text panel."""
         annot_frame = ctk.CTkFrame(
             self.left_panel,
@@ -98,7 +98,7 @@ class AnnotatorPage(BasePage):
         # frappe (le texte d'annotation est une pre-condition).
         self.annotation_text.bind("<KeyRelease>", lambda _e: self._refresh_run_ready())
 
-    def _create_options(self):
+    def _create_options(self) -> None:
         """Create options panel."""
         options_frame = ctk.CTkScrollableFrame(
             self.right_panel,
@@ -266,7 +266,7 @@ class AnnotatorPage(BasePage):
             text_color=self.colors.text_muted,
         ).pack(anchor="w", pady=(4, 0))
 
-    def _on_annot_focus_in(self, _event=None):
+    def _on_annot_focus_in(self, _event=None) -> None:
         """Clear placeholder on focus."""
         if self._annot_placeholder_active:
             self.annotation_text.delete("1.0", "end")
@@ -276,7 +276,7 @@ class AnnotatorPage(BasePage):
         # de disparaitre -- mais le texte est toujours vide).
         self._refresh_run_ready()
 
-    def _on_annot_focus_out(self, _event=None):
+    def _on_annot_focus_out(self, _event=None) -> None:
         """Restore placeholder if empty."""
         if not self.annotation_text.get("1.0", "end").strip():
             self.annotation_text.insert("1.0", self._annot_placeholder)
@@ -286,13 +286,13 @@ class AnnotatorPage(BasePage):
         # etre re-active si le champ est vide).
         self._refresh_run_ready()
 
-    def _select_color(self, color: str):
+    def _select_color(self, color: str) -> None:
         """Select annotation color."""
         for c, btn in self.color_buttons.items():
             btn.configure(border_color=self.colors.text_primary if c == color else c)
         self.annotation_color.set(color)
 
-    def _on_files_changed(self, files: list[str]):
+    def _on_files_changed(self, files: list[str]) -> None:
         """Handle files changed.
 
         Audit RES-6 : le bouton Executer ne s'active que si TOUTES les
@@ -357,7 +357,7 @@ class AnnotatorPage(BasePage):
 
         return pages
 
-    def _run_annotation(self):
+    def _run_annotation(self) -> None:
         """Run annotation operation.
 
         v1.0.x: every Tk variable is snapshotted on the UI thread
@@ -455,7 +455,7 @@ class AnnotatorPage(BasePage):
 
         return results
 
-    def _handle_complete(self, result: TaskResult):
+    def _handle_complete(self, result: TaskResult) -> None:
         """Handle annotation complete (success / failure parity)."""
         if result.status != TaskStatus.COMPLETED:
             if self.destination_panel is not None:
