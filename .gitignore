@@ -6,11 +6,19 @@ __pycache__/
 *.egg-info/
 *.egg
 
-# Build artifacts
-build/
+# Build artifacts -- seuls les ARTEFACTS sont ignorés. Les fichiers
+# sources du dossier build/ (specs, batch, README, rapport) restent
+# versionnés (audit 2026-05-14, prompt "Build executable optimise").
+build/_work/
+build/_work_debug/
+build/dist/
+build/_debug_runtime_hook.py
 dist/
-*.spec
 *.exe
+
+# Specs PyInstaller : les .spec à la RACINE sont des artefacts.
+# Ceux dans build/ sont versionnés (cf. exceptions plus haut).
+/*.spec
 
 # Virtual environments
 venv/
