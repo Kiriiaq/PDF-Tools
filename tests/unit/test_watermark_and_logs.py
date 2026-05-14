@@ -187,6 +187,29 @@ class TestDestinationEntryDisplay:
         )
         panel.destroy()
 
+    def test_open_destination_button_present(self, ctk_root):
+        """R1 (audit vocal 2026-05-13) -- le bouton 📂 « Ouvrir le
+        dossier » doit être présent dans la barre du DestinationPanel
+        et avoir une commande qui ne plante pas même si le chemin
+        n'existe pas.
+        """
+        from src.ui.components.destination_panel import DestinationPanel
+
+        panel = DestinationPanel(ctk_root)
+        assert hasattr(panel, "open_dir_btn"), "open_dir_btn must exist"
+        # Le bouton porte bien l'icône 📂.
+        assert "📂" in panel.open_dir_btn.cget("text")
+        # ``_open_destination`` doit être no-op silencieux sur dossier
+        # inexistant -- il ne doit JAMAIS lever d'exception.
+        panel.output_dir.set(r"C:\definitively-does-not-exist-xyz-9999")
+        try:
+            panel._open_destination()
+        except Exception as exc:
+            raise AssertionError(
+                f"_open_destination must swallow missing-path errors, got: {exc}"
+            ) from exc
+        panel.destroy()
+
     def test_path_entry_redraw_works_while_disabled(self, ctk_root):
         """Le redraw doit fonctionner même quand l'entry est en
         ``state="disabled"`` (cas du toggle "Sauvegarder dans le

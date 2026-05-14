@@ -146,6 +146,25 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
         )
         self.path_entry.pack(side="left", fill="x", expand=True, padx=(0, 6))
 
+        # Bouton "Ouvrir l'explorateur de destination" (R1 audit vocal
+        # 2026-05-13) -- ouvre le dossier sélectionné dans l'Explorateur
+        # Windows. Utile après un traitement réussi pour aller voir les
+        # fichiers produits sans avoir à recopier le chemin à la main.
+        self.open_dir_btn = ctk.CTkButton(
+            self.entry_row,
+            text="📂",
+            width=36,
+            height=28,
+            fg_color=tm.get("bg_elevated"),
+            hover_color=tm.get("border"),
+            text_color=tm.get("text_primary"),
+            border_width=1,
+            border_color=tm.get("border"),
+            font=("Segoe UI", 12, "bold"),
+            command=self._open_destination,
+        )
+        self.open_dir_btn.pack(side="right", padx=(0, 4))
+
         self.browse_btn = ctk.CTkButton(
             self.entry_row,
             text="...",
@@ -335,6 +354,13 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
                 text_color=tm.get("text_primary"),
                 border_color=tm.get("border"),
             )
+        if hasattr(self, "open_dir_btn"):
+            self.open_dir_btn.configure(
+                fg_color=tm.get("bg_elevated"),
+                hover_color=tm.get("border"),
+                text_color=tm.get("text_primary"),
+                border_color=tm.get("border"),
+            )
         if hasattr(self, "origin_switch"):
             self.origin_switch.configure(
                 text_color=tm.get("text_secondary"),
@@ -386,6 +412,72 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
             # ``_force_entry_redraw`` and physically pushes the chosen
             # path into the entry display.
             self.output_dir.set(path)
+
+    def _open_destination(self) -> None:
+        """R1 (audit vocal 2026-05-13) — ouvre le dossier de destination
+        dans l'Explorateur Windows.
+
+        Si "Sauvegarder dans le dossier d'origine" est coché, on ne sait
+        pas où sont les fichiers (un par dossier source), donc on ouvre
+        rien et on log un INFO explicite. Sinon on lance
+        ``os.startfile(path)`` qui ouvre l'Explorateur sur le dossier.
+        Le bouton ne devrait pas planter l'app si le chemin n'existe
+        plus (cas où l'utilisateur a renseigné un dossier puis l'a
+        supprimé entre-temps).
+        """
+        # Import logger lazily to avoid coupling DestinationPanel to the
+        # global logger at module import time (used in tests in isolation).
+        try:
+            from ...core.logger import get_logger
+
+            logger = get_logger()
+        except Exception:
+            logger = None
+
+        if self.save_in_origin.get():
+            if logger is not None:
+                logger.info(
+                    "Mode « dossier d'origine » : les fichiers sont écrits "
+                    "à côté de chaque source, pas dans un dossier unique.",
+                    "Destination",
+                )
+            return
+
+        path = (self.output_dir.get() or "").strip()
+        if not path:
+            if logger is not None:
+                logger.warning("Aucun dossier de destination renseigné", "Destination")
+            return
+
+        target = Path(path)
+        if not target.exists():
+            if logger is not None:
+                logger.warning(
+                    f"Le dossier '{path}' n'existe pas (encore) — créez-le ou "
+                    "lancez une opération pour qu'il soit créé.",
+                    "Destination",
+                )
+            return
+
+        try:
+            # ``os.startfile`` est la méthode standard Windows pour
+            # ouvrir un dossier dans l'Explorateur. Sur macOS/Linux on
+            # tomberait sur AttributeError → fallback subprocess.
+            import os as _os
+
+            if hasattr(_os, "startfile"):
+                _os.startfile(str(target))  # type: ignore[attr-defined]
+            else:
+                # Non-Windows fallback : ``xdg-open`` (Linux) / ``open`` (mac)
+                import subprocess
+
+                cmd = "open" if _os.uname().sysname == "Darwin" else "xdg-open"  # type: ignore[attr-defined]
+                subprocess.Popen([cmd, str(target)])  # noqa: S603,S607
+            if logger is not None:
+                logger.info(f"Ouverture du dossier : {target}", "Destination")
+        except Exception as exc:
+            if logger is not None:
+                logger.error(f"Impossible d'ouvrir '{target}' : {exc}", "Destination")
 
     def _on_path_changed(self) -> None:
         """React to a ``output_dir`` write -- repaint the entry display.
