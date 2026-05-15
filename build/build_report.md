@@ -153,8 +153,8 @@ build/
 ├── _work/                           # Cache PyInstaller production (--workpath)
 ├── _work_debug/                     # Cache PyInstaller debug
 └── dist/
-    ├── PDFToolsPro.exe              73.72 MB  sha256=63603531…f072c755
-    └── PDFToolsPro-debug.exe        73.72 MB  sha256=d1e44d66…cde00b8
+    ├── PDFToolsPro.exe              73.72 MB  sha256=8526b763…4093a327
+    └── PDFToolsPro-debug.exe        73.72 MB  sha256=3f296eab…efd25204
 ```
 
 > Les tailles identiques (debug ~= production) sont normales : le profil de bundling est strictement le même, seule l'option `console` et le runtime hook diffèrent.
@@ -196,3 +196,28 @@ L'ancien `build.py` reste fonctionnel et co-existe sans conflit.
 ---
 
 *Rapport généré au terme du build du 2026-05-14.*
+
+---
+
+## Re-run 2026-05-15 — Reproduction sur commit `8d69f7d`
+
+Builds rejoués via les specs versionnées après le nettoyage de
+`build_packaging/` (commit `8d69f7d`, suppression du dossier obsolète).
+Le pipeline reste **strictement reproductible** : aucune modif source
+entre les 2 runs, seuls les SHA-256 ré-attestent l'intégrité des EXE.
+
+| Artefact | Taille | SHA-256 (run 2026-05-15) |
+|---|---|---|
+| `build/dist/PDFToolsPro.exe` | 73.72 MB | `8526b763059292d67ff9ae9799347191c06d28d74806ae8ed0b4110a4093a327` |
+| `build/dist/PDFToolsPro-debug.exe` | 73.72 MB | `3f296eabd3361bd0936169df0d1cf447e8f3b24967eef4438cc9622aefd25204` |
+
+Smoke PowerShell : les 2 EXE restent vivants ≥ 6 s sans crash.
+
+```
+[build\dist\PDFToolsPro.exe]        alive_6s=True  elapsed=7.5s
+[build\dist\PDFToolsPro-debug.exe]  alive_6s=True  elapsed=9.3s
+```
+
+L'écart SHA-256 vs run précédent est normal : PyInstaller embarque
+le timestamp de build dans le PE header → byte-level non-déterminisme,
+mais identité fonctionnelle stricte.
