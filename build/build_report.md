@@ -221,3 +221,32 @@ Smoke PowerShell : les 2 EXE restent vivants ≥ 6 s sans crash.
 L'écart SHA-256 vs run précédent est normal : PyInstaller embarque
 le timestamp de build dans le PE header → byte-level non-déterminisme,
 mais identité fonctionnelle stricte.
+
+---
+
+## Re-run 2026-05-15 (12:18) — Après Lots 2 + 3 audit vocal #2
+
+Builds rejoués en séquence **debug puis light** sur le commit incluant
+les Lots audit vocal #2 (`371ab26` Lot 3, `550fad6` Lot 2,
+`06473e2` Lot 2.3, `f4b62b3` Lot 2.2, `f84d521` Lot 1, `5974a60`
+Lot 1 quick wins) :
+
+| Artefact | Taille | SHA-256 |
+|---|---|---|
+| `build/dist/PDFToolsPro-debug.exe` | 73.78 MB | `e17148bc05128e761fbd4de33314d49f7b866428e01b4fdfffabab2a0348fd59` |
+| `build/dist/PDFToolsPro.exe` | 73.77 MB | `2dc02553e3a50acb15cdc4065fb1fa1d1a1253db5c05e24fa10cf43708ac8220` |
+
+Smoke PowerShell :
+
+```
+[build\dist\PDFToolsPro-debug.exe] alive_6s=True  elapsed=9.8s
+[build\dist\PDFToolsPro.exe]       alive_6s=True  elapsed=7.3s
+```
+
+**Verdict** : les 2 EXE intègrent toutes les fonctionnalités UX des
+Lots 1-3 (alignement workflow, Excel→PDF dédié, preview position
+annotation, datasheet tags renommage, etc.), démarrent proprement
+et restent vivants ≥ 6 s sans crash.
+
+Léger gain de +0.06 MB sur les binaires (additions Lot 3, principalement
+la datasheet HTML embarquée et le mini-canvas preview annotation).
