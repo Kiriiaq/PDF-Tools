@@ -256,22 +256,11 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
         )
         self.hint_label.pack(fill="x", padx=12, pady=(0, 6))
 
-        # --- Progress (audit T-036 + Lot C) ------------------------------
-        # 1. Titre "Progression" explicite au-dessus (l'ancienne version
-        #    avait juste un label dynamique "Pret -- 0%" qui ne nommait
-        #    pas la zone -- le testeur disait "je ne sais pas ou elle est").
-        # 2. Hauteur 14 -> 18 px pour augmenter la presence visuelle.
-        # 3. pady (6,4) -> (8,4) pour aerer.
-        # 4. corner_radius pour differencier visuellement du label statique.
-        self.progress_section_label = ctk.CTkLabel(
-            self,
-            text="Progression",
-            font=("Segoe UI", 11, "bold"),
-            text_color=tm.get("text_primary"),
-            anchor="w",
-        )
-        self.progress_section_label.pack(fill="x", padx=12, pady=(0, 2))
-
+        # --- Progress ----------------------------------------------------
+        # Lot 1.1 (audit vocal #2) : retrait du libellé "Progression"
+        # statique au-dessus de la barre -- l'étiquette dynamique sous
+        # la barre ("Prêt — 0 %", "Traitement de X.pdf — 47 %", ...)
+        # nomme déjà la zone, le titre était redondant.
         self.progress_bar = ctk.CTkProgressBar(
             self,
             height=18,
@@ -333,7 +322,6 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
         # hint_label utilise `warning` pour signaler "il manque qqch".
         for lbl, key in (
             (getattr(self, "dest_label", None), "text_primary"),
-            (getattr(self, "progress_section_label", None), "text_primary"),
             (getattr(self, "progress_label", None), "text_primary"),
             (getattr(self, "hint_label", None), "warning"),
         ):

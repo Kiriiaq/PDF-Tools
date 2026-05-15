@@ -332,19 +332,27 @@ class ToolkitPage(BasePage):
 
         # Enable run button on the shared destination panel based on
         # the per-operation input requirement.
+        # Lot 1.5 (audit vocal #2) : REORDER exige EXACTEMENT un PDF
+        # car le widget de réorganisation charge un seul document.
         if self.current_operation == OperationType.IMAGES_TO_PDF:
             has_input = bool(self.image_files)
+        elif self.current_operation == OperationType.REORDER:
+            has_input = len(self.files) == 1
         else:
             has_input = bool(self.files)
         self.set_run_enabled(has_input)
 
-        # Lot B : maj du hint apres choix d'une operation -- soit on
-        # signale qu'il manque encore des fichiers, soit on efface le
+        # Lot B + 1.5 : maj du hint apres choix d'une operation -- soit
+        # on signale qu'il manque encore des fichiers, soit on efface le
         # hint (toutes les pre-conditions sont remplies).
         if self.destination_panel is not None:
             if not has_input:
                 if self.current_operation == OperationType.IMAGES_TO_PDF:
                     self.destination_panel.set_hint("⚠ Ajoutez au moins une image.")
+                elif self.current_operation == OperationType.REORDER:
+                    self.destination_panel.set_hint(
+                        f"⚠ Réorganiser : un seul PDF à la fois (actuellement : {len(self.files)})."
+                    )
                 else:
                     self.destination_panel.set_hint("⚠ Ajoutez au moins un fichier PDF.")
             else:
@@ -598,11 +606,20 @@ class ToolkitPage(BasePage):
             text_color=self.colors.text_primary,
             show="*",
             placeholder_text="Mot de passe requis",
-        ).pack(fill="x", pady=(0, 12))
+        ).pack(fill="x", pady=(0, 2))
+        # Lot 1.4 (audit vocal #2) : exemple visible sous le champ.
+        ctk.CTkLabel(
+            self.specific_options_frame,
+            text="ex. : « MotDePasse2026 ! » — sera demandé à chaque ouverture du PDF.",
+            font=("Segoe UI", 10),
+            text_color=self.colors.text_muted,
+            anchor="w",
+            wraplength=380,
+        ).pack(anchor="w", pady=(0, 12))
 
         ctk.CTkLabel(
             self.specific_options_frame,
-            text="Mot de passe proprietaire (optionnel)",
+            text="Mot de passe propriétaire (optionnel)",
             font=("Segoe UI", 12),
             text_color=self.colors.text_primary,
         ).pack(anchor="w", pady=(0, 4))
@@ -616,7 +633,17 @@ class ToolkitPage(BasePage):
             text_color=self.colors.text_primary,
             show="*",
             placeholder_text="Laisser vide si non requis",
-        ).pack(fill="x")
+        ).pack(fill="x", pady=(0, 2))
+        ctk.CTkLabel(
+            self.specific_options_frame,
+            text="ex. : « Admin@2026 » — autorise les droits avancés (impression, copie...). "
+            "Laisser vide = même mot de passe que l'utilisateur.",
+            font=("Segoe UI", 10),
+            text_color=self.colors.text_muted,
+            anchor="w",
+            wraplength=380,
+            justify="left",
+        ).pack(anchor="w")
 
     def _create_unlock_options(self) -> None:
         """Create unlock options."""
@@ -636,7 +663,18 @@ class ToolkitPage(BasePage):
             text_color=self.colors.text_primary,
             show="*",
             placeholder_text="Saisissez le mot de passe",
-        ).pack(fill="x")
+        ).pack(fill="x", pady=(0, 2))
+        # Lot 1.4 : exemple sous le champ.
+        ctk.CTkLabel(
+            self.specific_options_frame,
+            text="ex. : « MotDePasse2026 ! » — le mot de passe utilisateur du PDF "
+            "(propriétaire si l'utilisateur est inconnu).",
+            font=("Segoe UI", 10),
+            text_color=self.colors.text_muted,
+            anchor="w",
+            wraplength=380,
+            justify="left",
+        ).pack(anchor="w")
 
     def _create_watermark_options(self) -> None:
         """Create watermark options."""
@@ -679,17 +717,42 @@ class ToolkitPage(BasePage):
         ).pack(fill="x")
 
     def _create_metadata_options(self) -> None:
-        """Create metadata options."""
+        """Create metadata options.
+
+        Lot 1.4 (audit vocal #2) : chaque champ est doublé d'un exemple
+        concret sous l'entry pour guider l'utilisateur (au-delà du seul
+        placeholder qui disparaît à la frappe).
+        """
         fields = [
-            ("Titre", "title", "ex: Mon document PDF"),
-            ("Auteur", "author", "ex: Jean Dupont"),
-            ("Sujet", "subject", "ex: Rapport annuel 2024"),
-            ("Mots-cles", "keywords", "ex: finance, rapport, 2024"),
+            (
+                "Titre",
+                "title",
+                "ex: Mon document PDF",
+                "Apparaît dans les propriétés du PDF (Adobe Reader → Fichier → Propriétés).",
+            ),
+            (
+                "Auteur",
+                "author",
+                "ex: Jean Dupont",
+                "Nom de la personne ou organisation qui signe le document.",
+            ),
+            (
+                "Sujet",
+                "subject",
+                "ex: Rapport annuel 2024",
+                "Description courte du contenu, indexée par les moteurs de recherche.",
+            ),
+            (
+                "Mots-clés",
+                "keywords",
+                "ex: finance, rapport, 2024",
+                "Liste séparée par des virgules — utile pour l'archivage et la recherche.",
+            ),
         ]
 
         self.metadata_vars = {}
 
-        for label, key, placeholder in fields:
+        for label, key, placeholder, example in fields:
             ctk.CTkLabel(
                 self.specific_options_frame, text=label, font=("Segoe UI", 12), text_color=self.colors.text_primary
             ).pack(anchor="w", pady=(8, 4))
@@ -704,7 +767,17 @@ class ToolkitPage(BasePage):
                 border_color=self.colors.border,
                 text_color=self.colors.text_primary,
                 placeholder_text=placeholder,
-            ).pack(fill="x")
+            ).pack(fill="x", pady=(0, 2))
+
+            ctk.CTkLabel(
+                self.specific_options_frame,
+                text=example,
+                font=("Segoe UI", 10),
+                text_color=self.colors.text_muted,
+                anchor="w",
+                wraplength=380,
+                justify="left",
+            ).pack(anchor="w")
 
     def _create_pdf_to_images_options(self) -> None:
         """Create PDF to images options."""
@@ -755,15 +828,21 @@ class ToolkitPage(BasePage):
 
         # Enable/disable run button on the shared destination panel.
         # Special case: IMAGES_TO_PDF uses ``self.image_files``.
+        # Lot 1.5 (audit vocal #2) : REORDER n'a de sens que sur UN
+        # SEUL PDF (le widget reorder charge un document à la fois).
+        # Si 0 ou ≥ 2 PDFs sélectionnés, Executer reste désactivé.
         if self.current_operation == OperationType.IMAGES_TO_PDF:
             self.set_run_enabled(bool(self.image_files))
+        elif self.current_operation == OperationType.REORDER:
+            self.set_run_enabled(len(files) == 1)
         elif files and self.current_operation:
             self.set_run_enabled(True)
         else:
             self.set_run_enabled(False)
 
-        # Lot B : hint dynamique pour expliquer pourquoi Executer reste
-        # grise (cas typique : fichiers ajoutes mais operation pas choisie).
+        # Lot B + 1.5 : hint dynamique pour expliquer pourquoi Executer
+        # reste grise (cas typique : fichiers ajoutes mais operation pas
+        # choisie, OU plus d'un PDF pour réorganiser).
         if self.destination_panel is not None:
             has_input = bool(self.image_files if self.current_operation == OperationType.IMAGES_TO_PDF else files)
             if not has_input:
@@ -774,6 +853,10 @@ class ToolkitPage(BasePage):
             elif self.current_operation is None:
                 self.destination_panel.set_hint(
                     "⚠ Choisissez une opération à exécuter dans la grille à gauche."
+                )
+            elif self.current_operation == OperationType.REORDER and len(files) != 1:
+                self.destination_panel.set_hint(
+                    f"⚠ Réorganiser : un seul PDF à la fois (actuellement : {len(files)})."
                 )
             else:
                 self.destination_panel.set_hint("")

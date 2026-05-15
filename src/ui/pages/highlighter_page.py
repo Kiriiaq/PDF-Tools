@@ -209,10 +209,13 @@ class HighlighterPage(BasePage):
             header, text="Mots à surligner", font=("Segoe UI", 14, "bold"), text_color=self.colors.text_primary
         ).pack(side="left")
 
-        # Add word button
+        # Lot 1.3 (audit vocal #2) : bouton "+ Mot supplémentaire" pour
+        # bien marquer qu'il sert à AJOUTER un mot, pas à valider/lancer.
+        # La simple frappe dans le champ ci-dessous est déjà comptée
+        # comme recherche -- pas besoin de cliquer pour "confirmer".
         add_btn = ctk.CTkButton(
             header,
-            text="+ Ajouter",
+            text="+ Mot",
             width=90,
             height=32,
             fg_color=self.colors.primary,
@@ -222,6 +225,20 @@ class HighlighterPage(BasePage):
             command=self._add_word_row,
         )
         add_btn.pack(side="right")
+
+        # Hint inline pour lever toute ambiguïté (Lot 1.3) : l'utilisateur
+        # voyait le bouton "+ Ajouter" et pensait qu'il fallait l'appuyer
+        # pour valider le mot tapé. On précise que la simple frappe suffit.
+        ctk.CTkLabel(
+            words_frame,
+            text="Tape directement ton mot ci-dessous — la recherche est "
+            "active dès la première lettre. Le bouton « + Mot » sert à ajouter "
+            "des mots supplémentaires (avec couleurs différentes).",
+            font=("Segoe UI", 10),
+            text_color=self.colors.text_muted,
+            wraplength=520,
+            justify="left",
+        ).pack(fill="x", padx=12, pady=(0, 6))
 
         # Words container
         self.words_container = ctk.CTkScrollableFrame(words_frame, fg_color="transparent", height=180)

@@ -391,14 +391,16 @@ class TestCloseDuringProcessing:
 class TestProgressPanelLayout:
     """Lot C -- la barre de progression doit etre identifiable visuellement."""
 
-    def test_progress_section_label_exists(self, main_window):
-        """Lot C / T-036 : un libelle statique "Progression" doit nommer
-        la zone, sinon le testeur ne sait pas ou regarder."""
+    def test_progress_section_label_removed(self, main_window):
+        """Lot 1.1 (audit vocal #2) -- le libellé statique 'Progression'
+        a été retiré, l'étiquette dynamique sous la barre suffit à
+        identifier la zone ('Prêt — 0 %' → 'Traitement X — 47 %').
+        """
         dp = main_window.destination_panel
-        assert hasattr(dp, "progress_section_label"), (
-            "DestinationPanel doit exposer progress_section_label (Lot C)."
+        assert not hasattr(dp, "progress_section_label"), (
+            "progress_section_label a été retiré au Lot 1.1 -- "
+            "la zone est nommée par le label dynamique sous la barre."
         )
-        assert dp.progress_section_label.cget("text") == "Progression"
 
     def test_progress_bar_height_increased(self, main_window):
         """Lot C / T-036 : la barre est passee de 14 a 18 px pour augmenter
