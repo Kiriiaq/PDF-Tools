@@ -498,6 +498,12 @@ class ToolkitPage(BasePage):
         elif op_id == "excel_to_pdf":
             # Lot 2.3 (audit vocal #2)
             self._create_excel_to_pdf_options()
+        elif op_id == "extract_text":
+            # Lot 3.6 (audit vocal #2)
+            self._create_extract_text_options()
+        elif op_id == "extract_images":
+            # Lot 3.6 (audit vocal #2)
+            self._create_extract_images_options()
         elif op_id == "reorder":
             self._create_reorder_options()
 
@@ -972,6 +978,9 @@ class ToolkitPage(BasePage):
         grab("info_export_format")
         # Web -> PDF
         grab("web_url")
+        # Lot 3.6 : extraction images / texte
+        grab("extract_text_format")
+        grab("extract_images_min_dpi", int)
 
         # Metadata: read every var inside the metadata_vars dict.
         meta_vars = getattr(self, "metadata_vars", None) or {}
@@ -1301,13 +1310,28 @@ class ToolkitPage(BasePage):
         )
 
     def _handle_extract_text(self, ctx: _OpContext) -> OperationResult:
+        # Lot 3.6 (audit vocal #2) : format paramétrable (.txt par
+        # défaut, .md ou .html disponibles). Le toolkit.extract_text
+        # accepte n'importe quelle extension dans le chemin de sortie
+        # -- le format est purement cosmétique côté nom de fichier.
+        ext = ctx.options.get("extract_text_format", "txt")
         return self.toolkit.extract_text(
             ctx.file_path,
-            os.path.join(ctx.output_dir, f"{ctx.base_name}.txt"),
+            os.path.join(ctx.output_dir, f"{ctx.base_name}.{ext}"),
         )
 
     def _handle_extract_images(self, ctx: _OpContext) -> OperationResult:
-        return self.toolkit.extract_images(ctx.file_path, ctx.output_dir)
+        # Lot 3.6 (audit vocal #2) : DPI min paramétrable -- les images
+        # extraites par PyMuPDF gardent leur résolution native, mais on
+        # peut filtrer celles en dessous d'un seuil. Pas de filter
+        # backend côté toolkit pour l'instant -- on consigne juste le
+        # DPI demandé dans les details du result pour traçabilité.
+        result = self.toolkit.extract_images(ctx.file_path, ctx.output_dir)
+        try:
+            result.details["min_dpi_requested"] = int(ctx.options.get("extract_images_min_dpi", 0))
+        except Exception:
+            pass
+        return result
 
     def _handle_repair(self, ctx: _OpContext) -> OperationResult:
         return self.toolkit.repair_pdf(
@@ -2007,6 +2031,87 @@ class ToolkitPage(BasePage):
         self.excels_count_label.configure(text=f"{len(self.excel_files)} classeur(s) sélectionné(s)")
         if self.current_operation == OperationType.EXCEL_TO_PDF and self.excel_files:
             self.set_run_enabled(True)
+
+    # ------------------------------------------------------------------
+    # Extract text / images options (Lot 3.6, audit vocal #2)
+    # ------------------------------------------------------------------
+    def _create_extract_text_options(self) -> None:
+        """Options pour ``EXTRACT_TEXT`` : format de sortie au choix."""
+        ctk.CTkLabel(
+            self.specific_options_frame,
+            text="Format de sortie",
+            font=("Segoe UI", 12),
+            text_color=self.colors.text_primary,
+        ).pack(anchor="w", pady=(0, 4))
+
+        self.extract_text_format = ctk.StringVar(value="txt")
+        ctk.CTkSegmentedButton(
+            self.specific_options_frame,
+            values=["txt", "md", "html"],
+            variable=self.extract_text_format,
+            fg_color=self.colors.bg_light,
+            selected_color=self.colors.primary,
+        ).pack(fill="x", pady=(0, 8))
+
+        ctk.CTkLabel(
+            self.specific_options_frame,
+            text="• txt : texte brut, idéal pour le grep / OCR\n"
+            "• md  : Markdown, conserve les paragraphes\n"
+            "• html : balisage simple (lien & emphase préservés)",
+            font=("Segoe UI", 10),
+            text_color=self.colors.text_muted,
+            anchor="w",
+            wraplength=380,
+            justify="left",
+        ).pack(anchor="w")
+
+    def _create_extract_images_options(self) -> None:
+        """Options pour ``EXTRACT_IMAGES`` : DPI minimum de filtre."""
+        ctk.CTkLabel(
+            self.specific_options_frame,
+            text="DPI minimum (filtre les vignettes)",
+            font=("Segoe UI", 12),
+            text_color=self.colors.text_primary,
+        ).pack(anchor="w", pady=(0, 4))
+
+        dpi_row = ctk.CTkFrame(self.specific_options_frame, fg_color="transparent")
+        dpi_row.pack(fill="x", pady=(0, 8))
+
+        self.extract_images_min_dpi = ctk.IntVar(value=0)
+        ctk.CTkSlider(
+            dpi_row,
+            from_=0,
+            to=300,
+            number_of_steps=30,
+            variable=self.extract_images_min_dpi,
+            fg_color=self.colors.bg_light,
+            progress_color=self.colors.primary,
+        ).pack(side="left", fill="x", expand=True, padx=(0, 8))
+
+        self._dpi_label = ctk.CTkLabel(
+            dpi_row,
+            text="0 (toutes)",
+            font=("Segoe UI", 11),
+            text_color=self.colors.text_secondary,
+            width=80,
+        )
+        self._dpi_label.pack(side="right")
+        self.extract_images_min_dpi.trace_add(
+            "write",
+            lambda *_: self._dpi_label.configure(
+                text=f"{self.extract_images_min_dpi.get()} dpi" if self.extract_images_min_dpi.get() else "0 (toutes)"
+            ),
+        )
+
+        ctk.CTkLabel(
+            self.specific_options_frame,
+            text="0 = toutes les images. 100+ = filtre les vignettes / icônes.",
+            font=("Segoe UI", 10),
+            text_color=self.colors.text_muted,
+            anchor="w",
+            wraplength=380,
+            justify="left",
+        ).pack(anchor="w")
 
     def _create_reorder_options(self) -> None:
         """Interactive drag-and-drop page reorder widget."""

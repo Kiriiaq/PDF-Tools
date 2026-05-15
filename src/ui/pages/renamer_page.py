@@ -148,10 +148,30 @@ class RenamerPage(BasePage):
             text_color=self.colors.text_muted,
         ).pack(anchor="w", pady=(0, 4))
 
-        # Tags help
+        # Tags help — Lot 3.4 (audit vocal #2) : ligne avec libellé +
+        # bouton "?" qui ouvre la datasheet complète des tags.
+        tags_help_row = ctk.CTkFrame(content, fg_color="transparent")
+        tags_help_row.pack(fill="x")
+
         ctk.CTkLabel(
-            content, text="Tags disponibles :", font=("Segoe UI", 11), text_color=self.colors.text_secondary
-        ).pack(anchor="w")
+            tags_help_row,
+            text="Tags disponibles :",
+            font=("Segoe UI", 11),
+            text_color=self.colors.text_secondary,
+        ).pack(side="left")
+
+        ctk.CTkButton(
+            tags_help_row,
+            text="❓ Aide",
+            width=70,
+            height=22,
+            fg_color=self.colors.surface,
+            hover_color=self.colors.surface_hover,
+            border_width=1,
+            border_color=self.colors.border,
+            font=("Segoe UI", 10),
+            command=self._open_tags_datasheet,
+        ).pack(side="right")
 
         # Tags grid
         tags_frame = ctk.CTkFrame(content, fg_color="transparent")
@@ -190,6 +210,132 @@ class RenamerPage(BasePage):
         """Insert tag into template."""
         current = self.template.get()
         self.template.set(current + tag)
+
+    def _open_tags_datasheet(self) -> None:
+        """Lot 3.4 (audit vocal #2) — ouvre une fenêtre d'aide listant
+        chaque tag avec sa description ET un exemple de rendu.
+
+        Utilise un ``CTkToplevel`` modal léger ; ne bloque pas la
+        fenêtre principale (l'utilisateur peut comparer en parallèle).
+        """
+        # Re-use the window if already open.
+        existing = getattr(self, "_tags_help_window", None)
+        if existing is not None:
+            try:
+                if existing.winfo_exists():
+                    existing.lift()
+                    existing.focus_set()
+                    return
+            except Exception:
+                self._tags_help_window = None
+
+        win = ctk.CTkToplevel(self)
+        win.title("Tags de renommage — Aide")
+        win.geometry("560x520")
+        win.resizable(True, True)
+        win.transient(self.winfo_toplevel())
+        self._tags_help_window = win
+
+        # Force ce Toplevel à hériter de l'icône et du thème dark.
+        try:
+            win.configure(fg_color=self.colors.bg_dark)
+        except Exception:
+            pass
+
+        # Header
+        header = ctk.CTkLabel(
+            win,
+            text="📑  Tags disponibles pour le modèle de nommage",
+            font=("Segoe UI", 14, "bold"),
+            text_color=self.colors.text_primary,
+        )
+        header.pack(fill="x", padx=16, pady=(16, 4))
+
+        ctk.CTkLabel(
+            win,
+            text="Clique sur un tag pour l'insérer dans le modèle de nommage. "
+            "Les tags sont remplacés à la volée par les métadonnées extraites du PDF.",
+            font=("Segoe UI", 10),
+            text_color=self.colors.text_secondary,
+            wraplength=520,
+            justify="left",
+        ).pack(fill="x", padx=16, pady=(0, 12))
+
+        # Datasheet — chaque tag avec description longue + exemple
+        # de rendu sur un PDF type. Les exemples sont normés sur un
+        # article académique 2024 publié dans Nature par Doe et al.
+        datasheet = [
+            ("{YYYY}", "Année de publication sur 4 chiffres", "2024"),
+            ("{YY}", "Année sur 2 chiffres", "24"),
+            ("{MM}", "Mois sur 2 chiffres (zero-padded)", "03"),
+            ("{Mon}", "Mois abrégé en anglais", "Mar"),
+            ("{T}", "Titre complet de l'article", "Highlights of quantum entanglement"),
+            ("{Tabbr}", "Titre tronqué à 60 caractères", "Highlights of quantum entanglement"),
+            ("{A1}", "Premier auteur uniquement (nom de famille)", "Doe"),
+            ("{A3etal}", "Jusqu'à 3 auteurs + « et al. » au-delà", "Doe, Smith, Patel et al."),
+            ("{Aall}", "TOUS les auteurs séparés par virgules", "Doe, Smith, Patel, Müller, Tanaka"),
+            ("{J}", "Journal complet", "Nature Physics"),
+            ("{Jabbr}", "Journal abrégé (ISO 4)", "Nat. Phys."),
+            ("{DOI}", "DOI complet (slash transformé en tiret)", "10.1038-s41567-024-02567-y"),
+            ("{Vol}", "Volume", "20"),
+            ("{Issue}", "Numéro", "3"),
+            ("{Pages}", "Pages (début–fin)", "234-241"),
+        ]
+
+        scroll = ctk.CTkScrollableFrame(win, fg_color=self.colors.bg_medium, corner_radius=8)
+        scroll.pack(fill="both", expand=True, padx=16, pady=(0, 12))
+
+        for tag, desc, example in datasheet:
+            row = ctk.CTkFrame(scroll, fg_color=self.colors.surface, corner_radius=6)
+            row.pack(fill="x", padx=8, pady=4)
+
+            # Tag cliquable à gauche
+            ctk.CTkButton(
+                row,
+                text=tag,
+                width=90,
+                height=28,
+                fg_color=self.colors.primary,
+                hover_color=self.colors.primary_hover,
+                text_color=self.colors.text_on_accent,
+                font=("Consolas", 11, "bold"),
+                command=lambda t=tag: self._insert_tag(t),
+            ).pack(side="left", padx=8, pady=6)
+
+            # Texte (description + exemple)
+            text_frame = ctk.CTkFrame(row, fg_color="transparent")
+            text_frame.pack(side="left", fill="x", expand=True, padx=(4, 8), pady=4)
+
+            ctk.CTkLabel(
+                text_frame,
+                text=desc,
+                font=("Segoe UI", 11),
+                text_color=self.colors.text_primary,
+                anchor="w",
+                wraplength=380,
+                justify="left",
+            ).pack(fill="x", anchor="w")
+            ctk.CTkLabel(
+                text_frame,
+                text=f"→ ex. : {example}",
+                font=("Consolas", 10),
+                text_color=self.colors.text_muted,
+                anchor="w",
+                wraplength=380,
+                justify="left",
+            ).pack(fill="x", anchor="w")
+
+        # Bouton Fermer
+        ctk.CTkButton(
+            win,
+            text="Fermer",
+            width=100,
+            height=32,
+            fg_color=self.colors.primary,
+            hover_color=self.colors.primary_hover,
+            text_color=self.colors.text_on_accent,
+            command=win.destroy,
+        ).pack(pady=(0, 12))
 
     def _create_options(self) -> None:
         """Create options panel."""

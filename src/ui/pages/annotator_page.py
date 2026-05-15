@@ -156,10 +156,46 @@ class AnnotatorPage(BasePage):
 
         ctk.CTkLabel(
             content,
-            text="Astuce : X entre 0 et 600, Y entre 0 et 800 (points PDF)",
+            text="Astuce : X entre 0 et 600, Y entre 0 et 800 (points PDF). "
+            "L'origine (0, 0) est en HAUT-GAUCHE.",
             font=("Segoe UI", 10),
             text_color=self.colors.text_muted,
-        ).pack(anchor="w", pady=(0, 12))
+            wraplength=380,
+            justify="left",
+        ).pack(anchor="w", pady=(0, 6))
+
+        # Lot 3.2 (audit vocal #2) : preview visuelle de la position.
+        # Mini-canvas à l'échelle d'une page PDF (200×267 = ratio A4)
+        # avec un rectangle rouge qui suit X/Y/font_size en temps réel.
+        # Origine PDF (0,0) en haut-gauche → conversion directe vers
+        # coordonnées canvas Tk (qui ont aussi (0,0) en haut-gauche).
+        preview_label = ctk.CTkLabel(
+            content,
+            text="Aperçu de la position :",
+            font=("Segoe UI", 11),
+            text_color=self.colors.text_secondary,
+        )
+        preview_label.pack(anchor="w", pady=(0, 4))
+
+        import tkinter as _tk
+
+        self._preview_canvas_w = 200
+        self._preview_canvas_h = 267  # ratio A4 ~ 600×800 → ÷3
+        self._preview_canvas = _tk.Canvas(
+            content,
+            width=self._preview_canvas_w,
+            height=self._preview_canvas_h,
+            bg=self.colors.bg_light,
+            highlightthickness=1,
+            highlightbackground=self.colors.border,
+            bd=0,
+        )
+        self._preview_canvas.pack(anchor="w", pady=(0, 12))
+
+        # Rafraîchir le preview à chaque changement de X / Y / font_size.
+        self.pos_x.trace_add("write", lambda *_: self._refresh_position_preview())
+        self.pos_y.trace_add("write", lambda *_: self._refresh_position_preview())
+        # font_size est créée plus bas -- on connecte sa trace après.
 
         # Font size
         ctk.CTkLabel(content, text="Taille de police", font=("Segoe UI", 12), text_color=self.colors.text_primary).pack(
@@ -185,6 +221,10 @@ class AnnotatorPage(BasePage):
         self.font_label.pack(side="right")
 
         self.font_size.trace_add("write", lambda *_: self.font_label.configure(text=f"{self.font_size.get()}pt"))
+        # Lot 3.2 : re-render preview à chaque changement de taille de police.
+        self.font_size.trace_add("write", lambda *_: self._refresh_position_preview())
+        # Premier rendu après que tous les widgets soient créés.
+        self.after(0, self._refresh_position_preview)
 
         # Color
         ctk.CTkLabel(content, text="Couleur", font=("Segoe UI", 12), text_color=self.colors.text_primary).pack(
@@ -197,22 +237,37 @@ class AnnotatorPage(BasePage):
         self.annotation_color = ctk.StringVar(value="#FFFF00")
         self.color_buttons = {}
 
-        colors = ["#FFFF00", "#FF6B6B", "#4ECDC4", "#45B7D1", "#96CEB4", "#FFEAA7"]
-        for color in colors:
-            btn = ctk.CTkButton(
-                color_frame,
-                text="",
-                width=30,
-                height=30,
-                fg_color=color,
-                hover_color=color,
-                corner_radius=4,
-                border_width=3,
-                border_color=color,
-                command=lambda c=color: self._select_color(c),
-            )
-            btn.pack(side="left", padx=2)
-            self.color_buttons[color] = btn
+        # Lot 3.1 (audit vocal #2) : palette élargie 6 → 16 couleurs.
+        # Disposée sur 2 lignes de 8, classée par famille (jaunes / oranges /
+        # rouges / verts / bleus / violets / neutres) pour repérage rapide.
+        colors_palette = [
+            # Ligne 1 : couleurs vives "marker"
+            "#FFFF00", "#FFA500", "#FF6B6B", "#FF00FF",
+            "#00FFFF", "#45B7D1", "#4ECDC4", "#96CEB4",
+            # Ligne 2 : couleurs douces "pastel"
+            "#FFEAA7", "#FFD3B6", "#FFAAA5", "#FF8B94",
+            "#A8E6CF", "#DCEDC1", "#C7CEEA", "#B5B9FF",
+        ]
+        # Sub-frame pour 2 rangées
+        for row_idx in range(2):
+            row_frame = ctk.CTkFrame(color_frame, fg_color="transparent")
+            row_frame.pack(fill="x", pady=1)
+            for col_idx in range(8):
+                color = colors_palette[row_idx * 8 + col_idx]
+                btn = ctk.CTkButton(
+                    row_frame,
+                    text="",
+                    width=28,
+                    height=28,
+                    fg_color=color,
+                    hover_color=color,
+                    corner_radius=4,
+                    border_width=3,
+                    border_color=color,
+                    command=lambda c=color: self._select_color(c),
+                )
+                btn.pack(side="left", padx=2)
+                self.color_buttons[color] = btn
 
         # Highlight default selection
         self.color_buttons["#FFFF00"].configure(border_color=self.colors.text_primary)
@@ -264,7 +319,39 @@ class AnnotatorPage(BasePage):
             text="Syntaxe : '1', '1,3,5', '1-10', ou 'all' pour toutes",
             font=("Segoe UI", 10),
             text_color=self.colors.text_muted,
-        ).pack(anchor="w", pady=(4, 0))
+        ).pack(anchor="w", pady=(4, 12))
+
+        # Lot 3.3 (audit vocal #2) — options avancées d'annotation
+        # =====================================================
+        # 1. Famille de police (helv = Helvetica, cour = Courier,
+        #    tiro = Times Roman). PyMuPDF accepte ces 3 noms standards
+        #    sans embarquer de TTF, donc pas de soucis de polices
+        #    manquantes au runtime.
+        ctk.CTkLabel(
+            content, text="Police", font=("Segoe UI", 12), text_color=self.colors.text_primary
+        ).pack(anchor="w", pady=(0, 4))
+        self.annotation_font = ctk.StringVar(value="Helvetica")
+        ctk.CTkSegmentedButton(
+            content,
+            values=["Helvetica", "Courier", "Times"],
+            variable=self.annotation_font,
+            fg_color=self.colors.bg_light,
+            selected_color=self.colors.primary,
+        ).pack(fill="x", pady=(0, 12))
+
+        # 2. Rotation du texte (en degrés : 0 / 90 / 180 / 270).
+        ctk.CTkLabel(
+            content, text="Rotation", font=("Segoe UI", 12), text_color=self.colors.text_primary
+        ).pack(anchor="w", pady=(0, 4))
+        self.annotation_rotation = ctk.StringVar(value="0")
+        ctk.CTkSegmentedButton(
+            content,
+            values=["0°", "90°", "180°", "270°"],
+            variable=self.annotation_rotation,
+            fg_color=self.colors.bg_light,
+            selected_color=self.colors.primary,
+            command=lambda _v: self._refresh_position_preview(),
+        ).pack(fill="x", pady=(0, 12))
 
     def _on_annot_focus_in(self, _event=None) -> None:
         """Clear placeholder on focus."""
@@ -291,6 +378,66 @@ class AnnotatorPage(BasePage):
         for c, btn in self.color_buttons.items():
             btn.configure(border_color=self.colors.text_primary if c == color else c)
         self.annotation_color.set(color)
+        # Lot 3.2 : couleur affichée dans le rectangle preview.
+        self._refresh_position_preview()
+
+    def _refresh_position_preview(self) -> None:
+        """Lot 3.2 (audit vocal #2) — repaint le rectangle d'aperçu.
+
+        Conversion coordonnées PDF (origine haut-gauche, 600×800 pts)
+        vers coordonnées canvas Tk (origine haut-gauche, 200×267 px).
+        Le facteur est exactement 1/3 (canvas dimensionné A4-like).
+        """
+        canvas = getattr(self, "_preview_canvas", None)
+        if canvas is None:
+            return
+        try:
+            canvas.delete("all")
+        except Exception:
+            return
+
+        # Lecture safe des Tk vars (peut échouer si elles ne sont pas
+        # encore créées dans le ordre d'init).
+        try:
+            x = int(self.pos_x.get())
+            y = int(self.pos_y.get())
+            font_pt = int(self.font_size.get())
+        except Exception:
+            return
+        color = self.annotation_color.get() if hasattr(self, "annotation_color") else "#FFFF00"
+
+        # Échelle PDF → canvas (600 pt → 200 px ; 800 pt → 267 px).
+        scale_x = self._preview_canvas_w / 600.0
+        scale_y = self._preview_canvas_h / 800.0
+        cx = x * scale_x
+        cy = y * scale_y
+        # Largeur estimée = font_pt * 4 (suffisant pour un mot court),
+        # hauteur = font_pt. Échelle identique.
+        w = (font_pt * 4) * scale_x
+        h = font_pt * scale_y * 1.2  # 1.2 = leading typique
+
+        # Clamp dans le canvas pour éviter les rectangles hors-cadre.
+        cx = max(0, min(cx, self._preview_canvas_w - 4))
+        cy = max(0, min(cy, self._preview_canvas_h - 4))
+        x2 = min(cx + max(8, w), self._preview_canvas_w - 1)
+        y2 = min(cy + max(6, h), self._preview_canvas_h - 1)
+
+        # Rectangle de l'annotation (couleur de fond légère + bordure).
+        canvas.create_rectangle(
+            cx, cy, x2, y2,
+            fill=color,
+            outline=self.colors.text_primary,
+            width=1,
+        )
+        # Petit indicateur "(X,Y)" à proximité du coin haut-gauche.
+        canvas.create_text(
+            min(cx + 4, self._preview_canvas_w - 30),
+            max(cy - 8, 4),
+            text=f"({x},{y})",
+            fill=self.colors.text_secondary,
+            font=("Segoe UI", 7),
+            anchor="w",
+        )
 
     def _on_files_changed(self, files: list[str]) -> None:
         """Handle files changed.

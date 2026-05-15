@@ -315,6 +315,51 @@ class HighlighterPage(BasePage):
             font=("Segoe UI", 12),
         ).pack(anchor="w", pady=(0, 8))
 
+        # Lot 3.5 (audit vocal #2) — options recherche avancées
+        # =====================================================
+        # 1. Première occurrence par page seulement -- utile pour les
+        #    documents répétitifs (ex. nom de société dans un en-tête).
+        self.first_occurrence_only = ctk.BooleanVar(value=False)
+        ctk.CTkCheckBox(
+            content,
+            text="Seulement la 1ʳᵉ occurrence par page",
+            variable=self.first_occurrence_only,
+            fg_color=self.colors.primary,
+            font=("Segoe UI", 12),
+        ).pack(anchor="w", pady=(0, 8))
+
+        # 2. Limite max d'occurrences total (anti-runaway sur très gros
+        #    PDFs ; 0 = pas de limite).
+        ctk.CTkLabel(
+            content,
+            text="Limite d'occurrences par fichier (0 = illimité)",
+            font=("Segoe UI", 12),
+            text_color=self.colors.text_primary,
+        ).pack(anchor="w", pady=(0, 4))
+        limit_row = ctk.CTkFrame(content, fg_color="transparent")
+        limit_row.pack(fill="x", pady=(0, 8))
+        self.max_highlights = ctk.IntVar(value=0)
+        ctk.CTkSlider(
+            limit_row,
+            from_=0,
+            to=500,
+            number_of_steps=25,
+            variable=self.max_highlights,
+            fg_color=self.colors.bg_light,
+            progress_color=self.colors.primary,
+        ).pack(side="left", fill="x", expand=True, padx=(0, 8))
+        self._max_hl_label = ctk.CTkLabel(
+            limit_row, text="0 (illimité)", font=("Segoe UI", 11),
+            text_color=self.colors.text_secondary, width=80,
+        )
+        self._max_hl_label.pack(side="right")
+        self.max_highlights.trace_add(
+            "write",
+            lambda *_: self._max_hl_label.configure(
+                text=f"{self.max_highlights.get()}" if self.max_highlights.get() else "0 (illimité)"
+            ),
+        )
+
         # Output suffix
         ctk.CTkLabel(
             content, text="Suffixe du fichier de sortie", font=("Segoe UI", 12), text_color=self.colors.text_primary
