@@ -69,11 +69,14 @@ def _input_label(result: Any) -> str:
 
 
 # Operations that consume the entire batch as a single call (no per-file loop).
+# Lot 2.3/2.4 (audit vocal #2) -- EXCEL_TO_PDF a basculé en batch op
+# multi-input (un PDF par classeur fourni).
 _BATCH_OPS = frozenset(
     {
         OperationType.MERGE,
         OperationType.WEB_TO_PDF,
         OperationType.IMAGES_TO_PDF,
+        OperationType.EXCEL_TO_PDF,
     }
 )
 
@@ -338,10 +341,13 @@ class ToolkitPage(BasePage):
 
         # Enable run button on the shared destination panel based on
         # the per-operation input requirement.
-        # Lot 1.5 (audit vocal #2) : REORDER exige EXACTEMENT un PDF
-        # car le widget de réorganisation charge un seul document.
+        # Lot 1.5 + 2.3/2.4 (audit vocal #2) : gating spécifique.
         if self.current_operation == OperationType.IMAGES_TO_PDF:
             has_input = bool(self.image_files)
+        elif self.current_operation == OperationType.EXCEL_TO_PDF:
+            has_input = bool(self.excel_files)
+        elif self.current_operation == OperationType.WEB_TO_PDF:
+            has_input = bool(self.web_urls)
         elif self.current_operation == OperationType.REORDER:
             has_input = len(self.files) == 1
         else:
@@ -355,6 +361,10 @@ class ToolkitPage(BasePage):
             if not has_input:
                 if self.current_operation == OperationType.IMAGES_TO_PDF:
                     self.destination_panel.set_hint("⚠ Ajoutez au moins une image.")
+                elif self.current_operation == OperationType.EXCEL_TO_PDF:
+                    self.destination_panel.set_hint("⚠ Ajoutez au moins un classeur Excel.")
+                elif self.current_operation == OperationType.WEB_TO_PDF:
+                    self.destination_panel.set_hint("⚠ Ajoutez au moins une URL.")
                 elif self.current_operation == OperationType.REORDER:
                     self.destination_panel.set_hint(
                         f"⚠ Réorganiser : un seul PDF à la fois (actuellement : {len(self.files)})."
@@ -364,7 +374,42 @@ class ToolkitPage(BasePage):
             else:
                 self.destination_panel.set_hint("")
 
+        # Lot 2.5 (audit vocal #2) : griser le ``file_panel`` (sélecteur
+        # de PDFs principal) quand l'opération n'utilise PAS de PDF en
+        # entrée -- IMAGES_TO_PDF / EXCEL_TO_PDF / WEB_TO_PDF disposent
+        # de leur propre sélecteur dédié dans les options, le panel PDF
+        # est alors inutile et gris-grisé évite la confusion.
+        non_pdf_input_ops = (
+            OperationType.IMAGES_TO_PDF,
+            OperationType.EXCEL_TO_PDF,
+            OperationType.WEB_TO_PDF,
+        )
+        self._set_file_panel_relevant(self.current_operation not in non_pdf_input_ops)
+
         self.log_info(f"Opération sélectionnée : {op_info['title']}")
+
+    def _set_file_panel_relevant(self, relevant: bool) -> None:
+        """Toggle l'aspect "grisé" du file_panel principal.
+
+        Quand ``relevant=False`` (mode conversion vers PDF), le panneau
+        est rendu visuellement secondaire (opacité réduite par
+        désaturation du fond + texte muted) pour signaler "non utilisé
+        ici". On ne le ``state="disabled"`` PAS car CTkFrame ne supporte
+        pas un vrai état désactivé -- on bascule juste les couleurs et
+        on retire le focus.
+        """
+        panel = getattr(self, "file_panel", None)
+        if panel is None:
+            return
+        try:
+            if relevant:
+                panel.configure(fg_color=self.colors.bg_medium)
+            else:
+                # Fond plus sombre + bordure muette pour effet "grisé".
+                panel.configure(fg_color=self.colors.bg_dark)
+        except Exception:
+            # Ne jamais casser la nav si la configuration échoue.
+            pass
 
     def _get_operation_info(self, op_id: str) -> dict:
         """Get operation info."""
@@ -950,10 +995,18 @@ class ToolkitPage(BasePage):
         if not self.current_operation:
             return
 
-        # Per-operation input check
+        # Per-operation input check (Lot 2.3 + 2.4 audit vocal #2)
         if self.current_operation == OperationType.IMAGES_TO_PDF:
             if not self.image_files:
                 self.log_warning("Aucune image sélectionnée")
+                return
+        elif self.current_operation == OperationType.EXCEL_TO_PDF:
+            if not self.excel_files:
+                self.log_warning("Aucun classeur Excel sélectionné")
+                return
+        elif self.current_operation == OperationType.WEB_TO_PDF:
+            if not self.web_urls:
+                self.log_warning("Aucune URL ajoutée (utilise « + Ajouter » après avoir tapé l'URL)")
                 return
         elif not self.files:
             return
@@ -998,6 +1051,11 @@ class ToolkitPage(BasePage):
             reorder_snapshot = self.reorder_widget.get_new_order()
 
         options = self._snapshot_options()
+        # Lot 2.3 + 2.4 : on injecte les snapshots ``excel_files`` /
+        # ``web_urls`` dans le dict ``options`` pour que le worker batch
+        # les lise sans toucher aux attributs Tk.
+        options["excel_files"] = list(self.excel_files)
+        options["web_urls"] = list(self.web_urls)
         files_snapshot = list(self.files)
         image_files_snapshot = list(self.image_files)
         current_op = self.current_operation
@@ -1076,16 +1134,54 @@ class ToolkitPage(BasePage):
                 # images_to_pdf n'accepte pas is_cancelled aujourd'hui
                 # (op typiquement rapide). Pas de wiring necessaire.
                 result = self.toolkit.images_to_pdf(list(image_files), output_path)
+                if progress_callback:
+                    progress_callback(100.0, "Terminé")
+                return [result]
             elif op is OperationType.MERGE:
                 output_path = os.path.join(output_dir, "merged.pdf")
                 # Wiring du pre-check D-5 effectif (audit RES-2).
                 result = self.toolkit.merge_pdfs(
                     files, output_path, is_cancelled=is_cancelled,
                 )
+                if progress_callback:
+                    progress_callback(100.0, "Terminé")
+                return [result]
             elif op is OperationType.WEB_TO_PDF:
-                url = options.get("web_url", "")
-                output_path = os.path.join(output_dir, "webpage.pdf")
-                result = self.toolkit.web_to_pdf(url, output_path)
+                # Lot 2.4 (audit vocal #2) : multi-URLs supportées.
+                urls = options.get("web_urls", [])
+                if not urls:
+                    # Fallback rétro-compat : ancien champ single
+                    legacy = options.get("web_url", "")
+                    if legacy and legacy not in ("https://", "http://"):
+                        urls = [legacy]
+                results: list[OperationResult] = []
+                for i, url in enumerate(urls):
+                    if is_cancelled and is_cancelled():
+                        break
+                    if progress_callback:
+                        progress_callback((i + 1) / max(1, len(urls)) * 100.0, f"URL {i + 1}/{len(urls)}")
+                    # Nom déduit du domaine pour éviter les collisions.
+                    from urllib.parse import urlparse
+
+                    host = urlparse(url).hostname or f"page_{i + 1}"
+                    output_path = os.path.join(output_dir, f"{host.replace('.', '_')}.pdf")
+                    results.append(self.toolkit.web_to_pdf(url, output_path))
+                return results
+            elif op is OperationType.EXCEL_TO_PDF:
+                # Lot 2.3 (audit vocal #2) : multi-classeurs, un PDF par
+                # classeur. Lit ``self.excel_files`` (snapshot dans
+                # ``_run_operation`` → param ``excel_files``).
+                xls_list = options.get("excel_files", [])
+                results = []
+                for i, xls in enumerate(xls_list):
+                    if is_cancelled and is_cancelled():
+                        break
+                    if progress_callback:
+                        progress_callback((i + 1) / max(1, len(xls_list)) * 100.0, f"Classeur {i + 1}/{len(xls_list)}")
+                    base = Path(xls).stem
+                    output_path = os.path.join(output_dir, f"{base}.pdf")
+                    results.append(self.toolkit.excel_to_pdf(xls, output_path))
+                return results
             else:
                 return []
         except Exception as exc:
@@ -1163,7 +1259,9 @@ class ToolkitPage(BasePage):
             OperationType.ROTATE: self._handle_rotate,
             OperationType.PDF_TO_WORD: self._handle_pdf_to_word,
             OperationType.PDF_TO_PPTX: self._handle_pdf_to_pptx,
-            OperationType.EXCEL_TO_PDF: self._handle_excel_to_pdf,
+            # EXCEL_TO_PDF déplacé en BATCH op (Lot 2.3 audit vocal #2) :
+            # son entrée n'est plus dans ``self.files`` mais dans
+            # ``self.excel_files`` -- traité dans ``_execute_batch_op``.
             OperationType.EXTRACT_FORM_FIELDS: self._handle_extract_form_fields,
             OperationType.PDF_INFO: self._handle_pdf_info,
             OperationType.EXTRACT_PAGES: self._handle_extract_pages,
