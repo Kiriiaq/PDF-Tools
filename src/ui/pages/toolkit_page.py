@@ -97,6 +97,9 @@ class ToolkitPage(BasePage):
         # Lot 2.3 (audit vocal #2) -- EXCEL_TO_PDF idem : sa propre liste
         # de fichiers ``.xlsx`` / ``.xls`` indépendante de ``self.files``.
         self.excel_files: list[str] = []
+        # Lot 2.4 (audit vocal #2) -- WEB_TO_PDF accepte plusieurs URLs ;
+        # une URL = un PDF en sortie.
+        self.web_urls: list[str] = []
         # REORDER uses an interactive drag-and-drop widget whose canonical
         # state is kept in this reference (None until the user selects the op).
         self.reorder_widget: PageReorderPanel | None = None
@@ -1421,30 +1424,157 @@ class ToolkitPage(BasePage):
             self.log_error(f"Opération échouée pour les {n_ko} fichier(s)")
 
     def _create_web_to_pdf_options(self) -> None:
-        """Create web to PDF options."""
+        """Create web to PDF options.
+
+        Lot 2.4 (audit vocal #2) : pareil que ``_create_excel_to_pdf_options``
+        en logique mais avec saisie d'URL au lieu de filedialog. La
+        liste des URLs est stockée dans ``self.web_urls`` (multi-URLs
+        supportées : un PDF par URL ajoutée).
+        """
+        container = ctk.CTkFrame(self.specific_options_frame, fg_color="transparent")
+        container.pack(fill="both", expand=True)
+
         ctk.CTkLabel(
-            self.specific_options_frame,
-            text="URL de la page web",
-            font=("Segoe UI", 12),
+            container,
+            text="URLs à convertir en PDF",
+            font=("Segoe UI", 12, "bold"),
             text_color=self.colors.text_primary,
         ).pack(anchor="w", pady=(0, 4))
 
+        # Saisie + bouton + Ajouter
+        entry_row = ctk.CTkFrame(container, fg_color="transparent")
+        entry_row.pack(fill="x", pady=(0, 6))
+
         self.web_url = ctk.StringVar(value="https://")
-        ctk.CTkEntry(
-            self.specific_options_frame,
+        url_entry = ctk.CTkEntry(
+            entry_row,
             textvariable=self.web_url,
             fg_color=self.colors.bg_light,
             border_color=self.colors.border,
             text_color=self.colors.text_primary,
             placeholder_text="ex: https://fr.wikipedia.org/wiki/PDF",
-        ).pack(fill="x")
+        )
+        url_entry.pack(side="left", fill="x", expand=True, padx=(0, 6))
+        url_entry.bind("<Return>", lambda _e: self._add_web_url())
 
-        ctk.CTkLabel(
-            self.specific_options_frame,
-            text="Collez l'URL complete avec https:// ou http://",
+        ctk.CTkButton(
+            entry_row,
+            text="+ Ajouter",
+            width=90,
+            height=28,
+            fg_color=self.colors.primary,
+            hover_color=self.colors.primary_hover,
+            text_color=self.colors.text_on_accent,
+            font=("Segoe UI", 11),
+            command=self._add_web_url,
+        ).pack(side="right")
+
+        # Buttons row (vider)
+        btn_row = ctk.CTkFrame(container, fg_color="transparent")
+        btn_row.pack(fill="x", pady=(0, 6))
+
+        ctk.CTkButton(
+            btn_row,
+            text="Vider",
+            height=28,
+            width=70,
+            fg_color=self.colors.surface,
+            hover_color=self.colors.error,
+            font=("Segoe UI", 11),
+            command=self._clear_web_urls,
+        ).pack(side="left")
+
+        self.urls_list_frame = ctk.CTkScrollableFrame(
+            container,
+            fg_color=self.colors.bg_dark,
+            height=140,
+            corner_radius=8,
+        )
+        self.urls_list_frame.pack(fill="both", expand=True, pady=(0, 6))
+
+        self.urls_count_label = ctk.CTkLabel(
+            container,
+            text="0 URL(s) ajoutée(s)",
             font=("Segoe UI", 10),
             text_color=self.colors.text_muted,
-        ).pack(anchor="w", pady=(4, 0))
+        )
+        self.urls_count_label.pack(anchor="w")
+
+        ctk.CTkLabel(
+            container,
+            text="Astuce : tape Entrée dans le champ pour ajouter rapidement. Une URL = un PDF en sortie.",
+            font=("Segoe UI", 9),
+            text_color=self.colors.text_muted,
+            wraplength=380,
+            justify="left",
+        ).pack(anchor="w")
+
+        self._refresh_urls_list()
+
+    def _add_web_url(self) -> None:
+        """Ajoute l'URL courante à ``self.web_urls`` si elle est valide."""
+        url = (self.web_url.get() or "").strip()
+        if not url or url == "https://" or url == "http://":
+            self.log_warning("URL vide ou incomplète")
+            return
+        if not url.startswith(("http://", "https://")):
+            url = "https://" + url
+        if url in self.web_urls:
+            self.log_info(f"URL déjà ajoutée : {url}")
+            return
+        self.web_urls.append(url)
+        self.web_url.set("https://")
+        self._refresh_urls_list()
+
+    def _clear_web_urls(self) -> None:
+        self.web_urls = []
+        self._refresh_urls_list()
+
+    def _remove_web_url(self, url: str) -> None:
+        if url in self.web_urls:
+            self.web_urls.remove(url)
+            self._refresh_urls_list()
+
+    def _refresh_urls_list(self) -> None:
+        if not hasattr(self, "urls_list_frame"):
+            return
+        for widget in self.urls_list_frame.winfo_children():
+            widget.destroy()
+
+        if not self.web_urls:
+            ctk.CTkLabel(
+                self.urls_list_frame,
+                text="Aucune URL ajoutée",
+                font=("Segoe UI", 11),
+                text_color=self.colors.text_muted,
+            ).pack(pady=20)
+        else:
+            for i, url in enumerate(self.web_urls):
+                row = ctk.CTkFrame(self.urls_list_frame, fg_color="transparent")
+                row.pack(fill="x", pady=2, padx=4)
+
+                ctk.CTkLabel(
+                    row,
+                    text=f"{i + 1}. {url}",
+                    font=("Segoe UI", 10),
+                    text_color=self.colors.text_primary,
+                    anchor="w",
+                ).pack(side="left", fill="x", expand=True)
+
+                ctk.CTkButton(
+                    row,
+                    text="X",
+                    width=24,
+                    height=22,
+                    fg_color=self.colors.surface,
+                    hover_color=self.colors.error,
+                    font=("Segoe UI", 10),
+                    command=lambda u=url: self._remove_web_url(u),
+                ).pack(side="right")
+
+        self.urls_count_label.configure(text=f"{len(self.web_urls)} URL(s) ajoutée(s)")
+        if self.current_operation == OperationType.WEB_TO_PDF and self.web_urls:
+            self.set_run_enabled(True)
 
     def _create_extract_forms_options(self) -> None:
         """Create extract form fields options."""
@@ -1633,6 +1763,151 @@ class ToolkitPage(BasePage):
         # as soon as the user has images loaded, even if no PDF is
         # selected in the left panel.
         if self.current_operation == OperationType.IMAGES_TO_PDF and self.image_files:
+            self.set_run_enabled(True)
+
+    # ------------------------------------------------------------------
+    # Excel → PDF dedicated selector (Lot 2.3, audit vocal #2)
+    # ------------------------------------------------------------------
+    def _create_excel_to_pdf_options(self) -> None:
+        """Dedicated Excel selector for the EXCEL_TO_PDF operation.
+
+        Identique au pattern Images→PDF mais pour des classeurs Excel
+        (``.xlsx`` / ``.xls``). Le panneau ``FileListPanel`` principal
+        à gauche n'accepte que des PDFs ; on offre donc un sélecteur
+        dédié dans les options à droite, stockant la sélection dans
+        ``self.excel_files``.
+        """
+        container = ctk.CTkFrame(self.specific_options_frame, fg_color="transparent")
+        container.pack(fill="both", expand=True)
+
+        ctk.CTkLabel(
+            container,
+            text="Classeurs Excel à convertir en PDF",
+            font=("Segoe UI", 12, "bold"),
+            text_color=self.colors.text_primary,
+        ).pack(anchor="w", pady=(0, 4))
+
+        # Buttons row
+        btn_row = ctk.CTkFrame(container, fg_color="transparent")
+        btn_row.pack(fill="x", pady=(0, 6))
+
+        ctk.CTkButton(
+            btn_row,
+            text="+ Ajouter des Excels",
+            height=32,
+            fg_color=self.colors.primary,
+            hover_color=self.colors.primary_hover,
+            text_color=self.colors.text_on_accent,
+            font=("Segoe UI", 11),
+            command=self._add_excels,
+        ).pack(side="left", padx=(0, 6))
+
+        ctk.CTkButton(
+            btn_row,
+            text="Vider",
+            height=32,
+            width=70,
+            fg_color=self.colors.surface,
+            hover_color=self.colors.error,
+            font=("Segoe UI", 11),
+            command=self._clear_excels,
+        ).pack(side="left")
+
+        self.excels_list_frame = ctk.CTkScrollableFrame(
+            container,
+            fg_color=self.colors.bg_dark,
+            height=160,
+            corner_radius=8,
+        )
+        self.excels_list_frame.pack(fill="both", expand=True, pady=(0, 6))
+
+        self.excels_count_label = ctk.CTkLabel(
+            container,
+            text="0 classeur(s) sélectionné(s)",
+            font=("Segoe UI", 10),
+            text_color=self.colors.text_muted,
+        )
+        self.excels_count_label.pack(anchor="w")
+
+        ctk.CTkLabel(
+            container,
+            text="Formats acceptés : XLSX, XLS, XLSM (un PDF est produit par classeur).",
+            font=("Segoe UI", 9),
+            text_color=self.colors.text_muted,
+        ).pack(anchor="w")
+
+        self._refresh_excels_list()
+
+    def _add_excels(self) -> None:
+        """File dialog → ajout dans ``self.excel_files``."""
+        from tkinter import filedialog
+
+        files = filedialog.askopenfilenames(
+            title="Sélectionner des fichiers Excel",
+            filetypes=[
+                ("Excel", "*.xlsx *.xls *.xlsm"),
+                ("XLSX", "*.xlsx"),
+                ("XLS", "*.xls"),
+                ("XLSM (macros)", "*.xlsm"),
+                ("Tous les fichiers", "*.*"),
+            ],
+        )
+        if not files:
+            return
+        for f in files:
+            normalized = os.path.normpath(f)
+            if normalized not in self.excel_files:
+                self.excel_files.append(normalized)
+        self._refresh_excels_list()
+
+    def _clear_excels(self) -> None:
+        self.excel_files = []
+        self._refresh_excels_list()
+
+    def _remove_excel(self, path: str) -> None:
+        if path in self.excel_files:
+            self.excel_files.remove(path)
+            self._refresh_excels_list()
+
+    def _refresh_excels_list(self) -> None:
+        if not hasattr(self, "excels_list_frame"):
+            return
+        for widget in self.excels_list_frame.winfo_children():
+            widget.destroy()
+
+        if not self.excel_files:
+            ctk.CTkLabel(
+                self.excels_list_frame,
+                text="Aucun classeur sélectionné",
+                font=("Segoe UI", 11),
+                text_color=self.colors.text_muted,
+            ).pack(pady=20)
+        else:
+            for i, path in enumerate(self.excel_files):
+                row = ctk.CTkFrame(self.excels_list_frame, fg_color="transparent")
+                row.pack(fill="x", pady=2, padx=4)
+
+                ctk.CTkLabel(
+                    row,
+                    text=f"{i + 1}. {Path(path).name}",
+                    font=("Segoe UI", 10),
+                    text_color=self.colors.text_primary,
+                    anchor="w",
+                ).pack(side="left", fill="x", expand=True)
+
+                ctk.CTkButton(
+                    row,
+                    text="X",
+                    width=24,
+                    height=22,
+                    fg_color=self.colors.surface,
+                    hover_color=self.colors.error,
+                    font=("Segoe UI", 10),
+                    command=lambda p=path: self._remove_excel(p),
+                ).pack(side="right")
+
+        self.excels_count_label.configure(text=f"{len(self.excel_files)} classeur(s) sélectionné(s)")
+        if self.current_operation == OperationType.EXCEL_TO_PDF and self.excel_files:
             self.set_run_enabled(True)
 
     def _create_reorder_options(self) -> None:
