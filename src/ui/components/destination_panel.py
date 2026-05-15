@@ -209,8 +209,12 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
         # à droite du titre (Lot 2.1).
 
         # --- Action buttons -----------------------------------------------
+        # Lot 3 bis (audit vocal #2) : ``pady=(16, 8)`` au lieu de
+        # ``(0, 8)`` pour séparer visuellement les boutons Exécuter /
+        # Annuler du bloc d'entry/switch au-dessus. Évite que les
+        # actions se confondent avec les champs de saisie.
         self.actions_row = ctk.CTkFrame(self, fg_color="transparent")
-        self.actions_row.pack(fill="x", padx=12, pady=(0, 8))
+        self.actions_row.pack(fill="x", padx=12, pady=(16, 8))
 
         # Run button — audit T-034 : couleur de texte disabled distincte
         # + bordure renforcee pour rester reperable a l'etat desactive.
