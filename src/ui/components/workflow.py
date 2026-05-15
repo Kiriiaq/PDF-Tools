@@ -52,29 +52,67 @@ class WorkflowStepWidget(ctk.CTkFrame):
         self._create_widgets()
 
     def _create_widgets(self) -> None:
-        """Create step widgets."""
-        # Main container
+        """Create step widgets.
+
+        Lot 2.2 (audit vocal #2) : layout en deux rangées.
+
+        Rangée 1 (haute, alignée verticalement) :
+            [icon] [titre]                              [switch]
+        Rangée 2 (description) :
+            [    ] [description]
+        Rangée 3 (message dynamique) :
+            [    ] [Traitement... 42 %]
+
+        Avant cette refonte, le switch était à droite de l'``info_frame``
+        complet (icon + nom + desc + message), donc visuellement centré
+        verticalement contre 3 lignes de texte. Le testeur disait
+        "les toggles ne sont pas au même niveau que les titres".
+        """
+        # Container principal
         content = ctk.CTkFrame(self, fg_color="transparent")
         content.pack(fill="x", padx=12, pady=10)
 
-        # Left: Status icon
+        # ----- Rangée 1 : icon + titre (gauche) + switch (droite) -----
+        top_row = ctk.CTkFrame(content, fg_color="transparent")
+        top_row.pack(fill="x")
+
+        # Status icon
         self.status_label = ctk.CTkLabel(
-            content, text=self.theme.get_status_icon(self.step.status.value), font=("Segoe UI", 16), width=30
+            top_row, text=self.theme.get_status_icon(self.step.status.value), font=("Segoe UI", 16), width=30
         )
         self.status_label.pack(side="left")
 
-        # Center: Step info
-        info_frame = ctk.CTkFrame(content, fg_color="transparent")
-        info_frame.pack(side="left", fill="x", expand=True, padx=10)
-
+        # Titre (à côté de l'icon)
         self.name_label = ctk.CTkLabel(
-            info_frame,
+            top_row,
             text=self.step.name,
             font=("Segoe UI", 13, "bold"),
             text_color=self.colors.text_primary,
             anchor="w",
         )
-        self.name_label.pack(fill="x")
+        self.name_label.pack(side="left", fill="x", expand=True, padx=10)
+
+        # Switch (extrême droite, sur la même ligne que le titre)
+        self.switch = ctk.CTkSwitch(
+            top_row,
+            text="",
+            width=40,
+            fg_color=self.colors.bg_light,
+            progress_color=self.colors.primary,
+            command=self._on_switch_toggle,
+        )
+        self.switch.pack(side="right")
+
+        if self.step.enabled:
+            self.switch.select()
+        else:
+            self.switch.deselect()
+
+        # ----- Rangée 2 + 3 : description + message (sous le titre) ----
+        # Indenté à 40 px à gauche pour s'aligner sous le titre (icon
+        # = 30 px + padx 10 = 40 px).
+        info_frame = ctk.CTkFrame(content, fg_color="transparent")
+        info_frame.pack(fill="x", padx=(40, 0))
 
         if self.step.description:
             self.desc_label = ctk.CTkLabel(
@@ -91,22 +129,6 @@ class WorkflowStepWidget(ctk.CTkFrame):
             info_frame, text="", font=("Segoe UI", 10), text_color=self.colors.text_muted, anchor="w"
         )
         self.message_label.pack(fill="x")
-
-        # Right: Enable switch
-        self.switch = ctk.CTkSwitch(
-            content,
-            text="",
-            width=40,
-            fg_color=self.colors.bg_light,
-            progress_color=self.colors.primary,
-            command=self._on_switch_toggle,
-        )
-        self.switch.pack(side="right")
-
-        if self.step.enabled:
-            self.switch.select()
-        else:
-            self.switch.deselect()
 
         # Progress bar (initially hidden)
         self.progress_frame = ctk.CTkFrame(self, fg_color="transparent")
