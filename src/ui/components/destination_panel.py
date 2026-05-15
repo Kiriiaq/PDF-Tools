@@ -120,14 +120,35 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
         tm = ThemeManager()
 
         # --- Destination block --------------------------------------------
+        # Lot 2.1 (audit vocal #2) : titre "Destination" + switch
+        # "Sauvegarder dans le dossier d'origine" sur la MEME ligne
+        # (titre à gauche, switch à droite). Avant cette refonte, le
+        # switch occupait une ligne complète sous l'entry, ce qui
+        # gaspille un précieux espace vertical dans un panel déjà
+        # contraint en hauteur.
+        self.header_row = ctk.CTkFrame(self, fg_color="transparent")
+        self.header_row.pack(fill="x", padx=12, pady=(10, 4))
+
         self.dest_label = ctk.CTkLabel(
-            self,
+            self.header_row,
             text="Destination",
             font=("Segoe UI", 12, "bold"),
             text_color=tm.get("text_primary"),
             anchor="w",
         )
-        self.dest_label.pack(fill="x", padx=12, pady=(10, 4))
+        self.dest_label.pack(side="left")
+
+        self.origin_switch = ctk.CTkSwitch(
+            self.header_row,
+            text="Dossier d'origine",
+            variable=self.save_in_origin,
+            font=("Segoe UI", 10),
+            text_color=tm.get("text_secondary"),
+            progress_color=tm.get("accent"),
+            switch_width=32,
+            switch_height=16,
+        )
+        self.origin_switch.pack(side="right")
 
         self.entry_row = ctk.CTkFrame(self, fg_color="transparent")
         self.entry_row.pack(fill="x", padx=12)
@@ -184,16 +205,8 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
         # l'entry) a été retiré -- le path_entry affiche désormais
         # vraiment le chemin choisi (via _force_entry_redraw) donc le
         # rappel sous le champ n'a plus de raison d'exister.
-
-        self.origin_switch = ctk.CTkSwitch(
-            self,
-            text="Sauvegarder dans le dossier d'origine",
-            variable=self.save_in_origin,
-            font=("Segoe UI", 11),
-            text_color=tm.get("text_secondary"),
-            progress_color=tm.get("accent"),
-        )
-        self.origin_switch.pack(fill="x", padx=12, pady=(8, 12))
+        # NB2 : ``origin_switch`` est maintenant dans ``header_row``
+        # à droite du titre (Lot 2.1).
 
         # --- Action buttons -----------------------------------------------
         self.actions_row = ctk.CTkFrame(self, fg_color="transparent")

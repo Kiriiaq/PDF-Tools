@@ -94,6 +94,9 @@ class ToolkitPage(BasePage):
         # that is independent of ``self.files`` (the PDF FileListPanel). See
         # ``_create_images_to_pdf_options`` for the dedicated selector.
         self.image_files: list[str] = []
+        # Lot 2.3 (audit vocal #2) -- EXCEL_TO_PDF idem : sa propre liste
+        # de fichiers ``.xlsx`` / ``.xls`` indépendante de ``self.files``.
+        self.excel_files: list[str] = []
         # REORDER uses an interactive drag-and-drop widget whose canonical
         # state is kept in this reference (None until the user selects the op).
         self.reorder_widget: PageReorderPanel | None = None
@@ -444,6 +447,9 @@ class ToolkitPage(BasePage):
             self._create_pdf_info_options()
         elif op_id == "images_to_pdf":
             self._create_images_to_pdf_options()
+        elif op_id == "excel_to_pdf":
+            # Lot 2.3 (audit vocal #2)
+            self._create_excel_to_pdf_options()
         elif op_id == "reorder":
             self._create_reorder_options()
 
