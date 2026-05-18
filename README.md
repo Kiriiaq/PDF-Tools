@@ -31,6 +31,14 @@
 - **Surlignage automatique** : Surligner des mots/expressions dans plusieurs PDFs
 - **Renommeur intelligent** : Renommer selon les metadonnees (titre, auteur, date)
 - **Annotateur** : Ajouter des annotations et commentaires
+- **Audit features (NEW)** : 33 nouvelles operations issues de l'audit
+  strategique — OCR, PDF -> Excel/Markdown/PDFA, split par signets/regex,
+  imposition livret, filigrane image, suppression filigrane, edition XMP
+  Dublin Core, export Markdown vers Obsidian/Notion, filtres et URI
+  handler dans l'extracteur, profils multi-listes avec NER auto,
+  enrichissement CrossRef et rangement en arborescence pour le renommeur,
+  notes ancrees, remplissage formulaires en masse, etc.
+  Voir [CHANGELOG.md](CHANGELOG.md) pour la liste complete.
 
 ### Mots-cles
 
