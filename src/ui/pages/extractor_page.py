@@ -129,7 +129,8 @@ class ExtractorPage(BasePage):
         format_frame = ctk.CTkFrame(content, fg_color="transparent")
         format_frame.pack(fill="x", pady=(0, 12))
 
-        for fmt, label in [("xlsx", "Excel"), ("csv", "CSV"), ("json", "JSON")]:
+        # Audit Lot — E2 : ajout 'markdown' aux formats d'export.
+        for fmt, label in [("xlsx", "Excel"), ("csv", "CSV"), ("json", "JSON"), ("markdown", "Markdown")]:
             ctk.CTkRadioButton(
                 format_frame,
                 text=label,
@@ -137,7 +138,35 @@ class ExtractorPage(BasePage):
                 value=fmt,
                 fg_color=self.colors.primary,
                 font=("Segoe UI", 11),
-            ).pack(side="left", padx=(0, 16))
+            ).pack(side="left", padx=(0, 12))
+
+        # E2 — options Markdown (visibles si format == 'markdown')
+        self.md_flavor = ctk.StringVar(value="obsidian")
+        self.md_use_links = ctk.BooleanVar(value=False)
+        self._md_frame = ctk.CTkFrame(content, fg_color=self.colors.bg_light, corner_radius=6)
+        ctk.CTkLabel(
+            self._md_frame, text="Saveur Markdown",
+            font=("Segoe UI", 11), text_color=self.colors.text_primary,
+        ).pack(anchor="w", padx=8, pady=(6, 2))
+        ctk.CTkSegmentedButton(
+            self._md_frame, values=["obsidian", "notion", "standard"],
+            variable=self.md_flavor, selected_color=self.colors.primary,
+        ).pack(fill="x", padx=8, pady=(0, 6))
+        ctk.CTkCheckBox(
+            self._md_frame,
+            text="Liens pdftools:// vers les pages (E9)",
+            variable=self.md_use_links, fg_color=self.colors.primary,
+            font=("Segoe UI", 11),
+        ).pack(anchor="w", padx=8, pady=(0, 6))
+
+        def _update_md_visibility(*_):
+            if self.export_format.get() == "markdown":
+                self._md_frame.pack(fill="x", pady=(0, 12))
+            else:
+                self._md_frame.pack_forget()
+
+        self.export_format.trace_add("write", _update_md_visibility)
+        _update_md_visibility()
 
         # Screenshots option
         self.include_screenshots = ctk.BooleanVar(value=True)
@@ -186,10 +215,68 @@ class ExtractorPage(BasePage):
             font=("Segoe UI", 12),
         ).pack(anchor="w", pady=(0, 8))
 
+        # ============================================================
+        # Audit Lot — E5 Filtres + E9 URI handler
+        # ============================================================
+        separator = ctk.CTkFrame(content, fg_color=self.colors.border, height=1)
+        separator.pack(fill="x", pady=(8, 12))
+
+        ctk.CTkLabel(
+            content, text="Filtres (E5)",
+            font=("Segoe UI", 12, "bold"),
+            text_color=self.colors.text_primary,
+        ).pack(anchor="w", pady=(0, 4))
+
+        self.filter_authors = ctk.StringVar(value="")
+        ctk.CTkEntry(
+            content, textvariable=self.filter_authors,
+            placeholder_text="Auteurs (CSV : alice,bob)",
+        ).pack(fill="x", pady=(0, 4))
+        self.filter_regex = ctk.StringVar(value="")
+        ctk.CTkEntry(
+            content, textvariable=self.filter_regex,
+            placeholder_text=r"Regex sur contenu (ex: \bimportant\b)",
+        ).pack(fill="x", pady=(0, 12))
+
+        ctk.CTkLabel(
+            content,
+            text="Laisse vide pour ne pas filtrer. Filtres combinables en ET.",
+            font=("Segoe UI", 10),
+            text_color=self.colors.text_muted,
+        ).pack(anchor="w", pady=(0, 12))
+
+        # E9 — bouton enregistrer handler pdftools://
+        ctk.CTkButton(
+            content, text="Activer les liens pdftools:// (E9)",
+            command=self._register_uri_handler,
+            fg_color=self.colors.surface,
+            hover_color=self.colors.surface_hover,
+            border_width=1,
+            border_color=self.colors.border,
+        ).pack(fill="x", pady=(0, 8))
+        ctk.CTkLabel(
+            content,
+            text="Enregistre le protocole pdftools:// dans Windows pour cliquer depuis Excel/Markdown.",
+            font=("Segoe UI", 10),
+            text_color=self.colors.text_muted,
+            wraplength=360,
+            justify="left",
+        ).pack(anchor="w")
+
         # NOTE: the duplicate "Dossier de sortie" entry that used to
         # live here was removed in v1.0.x. The destination is now
         # owned by the shared DestinationPanel in the bottom-right
         # of the window.
+
+    def _register_uri_handler(self) -> None:
+        """E9 — enregistre le protocole pdftools:// dans Windows."""
+        from ...modules.extractor import register_uri_handler
+
+        ok = register_uri_handler()
+        if ok:
+            self.log_success("Handler pdftools:// enregistre dans Windows")
+        else:
+            self.log_warning("Echec enregistrement handler (non-Windows ou droits insuffisants)")
 
     def _on_files_changed(self, files: list[str]) -> None:
         """Handle files changed."""
@@ -223,6 +310,12 @@ class ExtractorPage(BasePage):
         include_screenshots = bool(self.include_screenshots.get())
         include_all_fields = bool(self.include_all_fields.get())
         screenshot_context_px = int(self.screenshot_context.get())
+        # Audit Lot — snapshots E5 + E2
+        filter_authors = self.filter_authors.get() if hasattr(self, "filter_authors") else ""
+        filter_regex = self.filter_regex.get() if hasattr(self, "filter_regex") else ""
+        md_flavor = self.md_flavor.get() if hasattr(self, "md_flavor") else "obsidian"
+        md_use_links = bool(self.md_use_links.get()) if hasattr(self, "md_use_links") else False
+
         dest_dir = self.destination_panel.get_output_dir() if self.destination_panel is not None else None
         # Without an explicit destination we default to the Desktop
         # so the worker has a writable path; the Excel/CSV/JSON file
@@ -249,6 +342,10 @@ class ExtractorPage(BasePage):
             include_screenshots=include_screenshots,
             include_all_fields=include_all_fields,
             screenshot_context_px=screenshot_context_px,
+            filter_authors=filter_authors,
+            filter_regex=filter_regex,
+            md_flavor=md_flavor,
+            md_use_links=md_use_links,
         )
 
     def _execute_extraction(
@@ -261,8 +358,15 @@ class ExtractorPage(BasePage):
         screenshot_context_px: int,
         progress_callback=None,
         is_cancelled=None,
+        # Audit Lot — nouveaux params optionnels (defaults retrocompatibles)
+        filter_authors: str = "",
+        filter_regex: str = "",
+        md_flavor: str = "obsidian",
+        md_use_links: bool = False,
     ):
         """Execute extraction in background. All inputs are plain values."""
+        from ...modules.extractor import AnnotationFilter
+
         results = []
         total = len(files)
         screenshot_dir = None
@@ -270,6 +374,13 @@ class ExtractorPage(BasePage):
         if include_screenshots:
             screenshot_dir = os.path.join(output_dir, "screenshots")
             os.makedirs(screenshot_dir, exist_ok=True)
+
+        # E5 — filtre commun a tous les fichiers
+        authors_set = {a.strip() for a in filter_authors.split(",") if a.strip()}
+        annotation_filter = AnnotationFilter(
+            authors=authors_set or None,
+            content_regex=filter_regex.strip() or None,
+        ) if (authors_set or filter_regex.strip()) else None
 
         for i, file_path in enumerate(files):
             if is_cancelled and is_cancelled():
@@ -287,6 +398,10 @@ class ExtractorPage(BasePage):
                 screenshot_context_px=screenshot_context_px,
             )
 
+            # Apply E5 filter if defined
+            if annotation_filter is not None and result.success:
+                result = result.filter(annotation_filter)
+
             if result.success and result.annotations:
                 if export_format == "xlsx":
                     export_path = os.path.join(output_dir, f"{base_name}_annotations.xlsx")
@@ -297,6 +412,12 @@ class ExtractorPage(BasePage):
                 elif export_format == "json":
                     export_path = os.path.join(output_dir, f"{base_name}_annotations.json")
                     self.extractor.export_to_json(result, export_path)
+                elif export_format == "markdown":
+                    export_path = os.path.join(output_dir, f"{base_name}_annotations.md")
+                    self.extractor.export_to_markdown(
+                        result, export_path,
+                        flavor=md_flavor, use_pdftools_links=md_use_links,
+                    )
 
                 result.output_path = export_path
 
