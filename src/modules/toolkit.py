@@ -1711,3 +1711,97 @@ class PDFToolkit:
             result.error = str(e)
             self.logger.error(f"Booklet failed: {e}", "Toolkit")
         return result
+
+    # ============================================================
+    # ===== Audit Lot — Phase 3 : Filigrane / Meta (T22-T24) =====
+    # ============================================================
+
+    def add_image_watermark(
+        self,
+        input_path: str,
+        output_path: str,
+        image_path: str,
+        opacity: float = 0.3,
+        rotation: float = 0,
+        anchor: str = "center",
+        scale: float = 0.5,
+        tile: bool = False,
+        pages: list[int] | None = None,
+        progress_callback: Callable[[float, str], None] | None = None,
+    ) -> OperationResult:
+        """T22 — Ajoute un filigrane image avec ancrage et options avancees."""
+        result = OperationResult(success=False, operation=OperationType.WATERMARK_IMAGE, input_files=[input_path])
+        try:
+            from . import watermark_advanced as wa
+
+            wm_res = wa.add_image_watermark(
+                input_path, output_path, image_path,
+                opacity=opacity, rotation=rotation, anchor=anchor, scale=scale,
+                tile=tile, pages=pages, progress_callback=progress_callback,
+            )
+            result.success = wm_res.success
+            result.output_files = [output_path] if wm_res.success else []
+            result.error = wm_res.error
+            result.details = wm_res.details
+            if wm_res.success:
+                result.message = f"Filigrane image applique sur {wm_res.pages_affected} page(s)"
+        except Exception as e:  # noqa: BLE001
+            result.error = str(e)
+            self.logger.error(f"Image watermark failed: {e}", "Toolkit")
+        return result
+
+    def remove_watermark(
+        self,
+        input_path: str,
+        output_path: str,
+        mode: str = "safe",
+        threshold: float = 0.8,
+        progress_callback: Callable[[float, str], None] | None = None,
+    ) -> OperationResult:
+        """T23 — Supprime les filigranes (safe = nos tags, heuristic = recurrents)."""
+        result = OperationResult(success=False, operation=OperationType.WATERMARK_REMOVE, input_files=[input_path])
+        try:
+            from . import watermark_advanced as wa
+
+            wm_res = wa.remove_watermark(
+                input_path, output_path, mode=mode, threshold=threshold,
+                progress_callback=progress_callback,
+            )
+            result.success = wm_res.success
+            result.output_files = [output_path] if wm_res.success else []
+            result.error = wm_res.error
+            result.details = wm_res.details
+            if wm_res.success:
+                result.message = f"Filigranes traites sur {wm_res.pages_affected} page(s)"
+        except Exception as e:  # noqa: BLE001
+            result.error = str(e)
+            self.logger.error(f"Remove watermark failed: {e}", "Toolkit")
+        return result
+
+    def set_xmp_metadata(
+        self,
+        input_path: str,
+        output_path: str,
+        dc_fields: dict[str, str] | None = None,
+        license: str | None = None,
+        progress_callback: Callable[[float, str], None] | None = None,
+    ) -> OperationResult:
+        """T24 — Edite les metadonnees XMP (Dublin Core + licences CC)."""
+        result = OperationResult(success=False, operation=OperationType.XMP_METADATA, input_files=[input_path])
+        try:
+            from . import watermark_advanced as wa
+
+            xmp_res = wa.set_xmp_metadata(
+                input_path, output_path, dc_fields=dc_fields, license=license,
+                progress_callback=progress_callback,
+            )
+            result.success = xmp_res.success
+            result.output_files = [output_path] if xmp_res.success else []
+            result.error = xmp_res.error
+            result.details = xmp_res.details
+            if xmp_res.success:
+                result.message = f"{xmp_res.fields_set} champ(s) XMP ecrit(s)"
+        except Exception as e:  # noqa: BLE001
+            result.error = str(e)
+            self.logger.error(f"XMP metadata failed: {e}", "Toolkit")
+        return result
