@@ -643,6 +643,9 @@ class AuditFeaturesPage(BasePage):
             command=self._do_register_uri,
         ).pack(side="left", padx=6)
 
+        # E3 + E5 supplements
+        self._add_e3_e5_cards(scroll)
+
     def _do_export_markdown(self):
         out = self._resolved_output("_annotations", ".md")
         if not out:
@@ -672,6 +675,74 @@ class AuditFeaturesPage(BasePage):
             return "Handler URI enregistre" if ok else "Echec (Windows uniquement)"
 
         self._run_async(task, "E9 URI handler")
+
+    def _add_e3_e5_cards(self, scroll) -> None:
+        """E3 + E5 cards appended after E2/E9."""
+        # E3 group_by_color
+        card = self._make_card(
+            scroll, "E3 — Statistiques par couleur",
+            "Compte les annotations par categorie (mapping couleur->label).",
+        )
+        row = ctk.CTkFrame(card, fg_color="transparent")
+        row.pack(fill="x", padx=10, pady=(0, 8))
+        ctk.CTkButton(row, text="Analyser", width=120, command=self._do_color_stats).pack(side="right")
+
+        # E5 filtres
+        card = self._make_card(
+            scroll, "E5 — Filtres d'annotations",
+            "Filtre par auteur / type / page / regex avant export Excel.",
+        )
+        col = ctk.CTkFrame(card, fg_color="transparent")
+        col.pack(fill="x", padx=10, pady=(0, 8))
+        row = ctk.CTkFrame(col, fg_color="transparent")
+        row.pack(fill="x", pady=2)
+        ctk.CTkLabel(row, text="Auteurs (CSV):").pack(side="left")
+        self.e5_authors = ctk.CTkEntry(row, placeholder_text="alice,bob")
+        self.e5_authors.pack(side="left", fill="x", expand=True, padx=6)
+        row = ctk.CTkFrame(col, fg_color="transparent")
+        row.pack(fill="x", pady=2)
+        ctk.CTkLabel(row, text="Regex contenu:").pack(side="left")
+        self.e5_regex = ctk.CTkEntry(row, placeholder_text=r"\\bimportant\\b")
+        self.e5_regex.pack(side="left", fill="x", expand=True, padx=6)
+        ctk.CTkButton(col, text="Filtrer + export Excel", command=self._do_filter_export).pack(pady=4)
+
+    def _do_color_stats(self):
+        from ...modules.extractor import PDFExtractor
+
+        extractor = PDFExtractor()
+
+        def task():
+            result = extractor.extract_annotations(self.selected_file)
+            if not result.success:
+                return result.error
+            groups = PDFExtractor.group_by_color(result.annotations)
+            return " | ".join(f"{k}={len(v)}" for k, v in sorted(groups.items()))
+
+        self._run_async(task, "E3 Statistiques couleur")
+
+    def _do_filter_export(self):
+        from ...modules.extractor import AnnotationFilter, PDFExtractor
+
+        out = self._resolved_output("_filtered", ".xlsx")
+        if not out:
+            return
+        authors = {a.strip() for a in self.e5_authors.get().split(",") if a.strip()}
+        regex = self.e5_regex.get().strip() or None
+        flt = AnnotationFilter(
+            authors=authors or None,
+            content_regex=regex,
+        )
+        extractor = PDFExtractor()
+
+        def task():
+            result = extractor.extract_annotations(self.selected_file)
+            if not result.success:
+                return result.error
+            filtered = result.filter(flt)
+            extractor.export_to_excel(filtered, out)
+            return f"{filtered.annotation_count}/{result.annotation_count} apres filtre"
+
+        self._run_async(task, "E5 Filtre + Excel")
 
     # ============================================================
     # Tab Surligneur (H1-H10 — sample uniquement)
@@ -721,6 +792,165 @@ class AuditFeaturesPage(BasePage):
         self.h10_colors.insert(0, "date=#FFFF00,amount=#FF6B6B")
         self.h10_colors.pack(side="left", padx=6, fill="x", expand=True)
         ctk.CTkButton(row, text="Executer", width=100, command=self._do_highlight_named).pack(side="right")
+
+        # H2 Import Excel/CSV
+        card = self._make_card(
+            scroll, "H2 — Surligner depuis Excel/CSV",
+            "Importe une liste de mots (colonnes word,color,category,style,...).",
+        )
+        col = ctk.CTkFrame(card, fg_color="transparent")
+        col.pack(fill="x", padx=10, pady=(0, 8))
+        row = ctk.CTkFrame(col, fg_color="transparent")
+        row.pack(fill="x", pady=2)
+        ctk.CTkLabel(row, text="Fichier:").pack(side="left")
+        self.h2_file = ctk.CTkEntry(row)
+        self.h2_file.pack(side="left", fill="x", expand=True, padx=6)
+        ctk.CTkButton(row, text="...", width=40, command=self._pick_h2_file).pack(side="left")
+        ctk.CTkButton(col, text="Executer", command=self._do_highlight_from_xlsx).pack(pady=4)
+
+        # H3 Fuzzy matching
+        card = self._make_card(
+            scroll, "H3 — Fuzzy matching (test rapide)",
+            "Verifie un mot vs une variante : exact/accents/stem/levenshtein.",
+        )
+        col = ctk.CTkFrame(card, fg_color="transparent")
+        col.pack(fill="x", padx=10, pady=(0, 8))
+        row = ctk.CTkFrame(col, fg_color="transparent")
+        row.pack(fill="x", pady=2)
+        self.h3_word1 = ctk.CTkEntry(row, placeholder_text="Mot 1", width=150)
+        self.h3_word1.pack(side="left", padx=2)
+        self.h3_word2 = ctk.CTkEntry(row, placeholder_text="Mot 2", width=150)
+        self.h3_word2.pack(side="left", padx=2)
+        self.h3_mode = ctk.CTkOptionMenu(
+            row, values=["exact", "accents", "stem", "levenshtein"], width=120
+        )
+        self.h3_mode.pack(side="left", padx=2)
+        ctk.CTkButton(row, text="Tester", width=80, command=self._do_fuzzy_test).pack(side="left", padx=2)
+
+        # H5 Styles + H6 Comments
+        card = self._make_card(
+            scroll, "H5+H6 — Mot avec style + commentaire",
+            "Surligne un mot precis avec un style et un commentaire popup.",
+        )
+        col = ctk.CTkFrame(card, fg_color="transparent")
+        col.pack(fill="x", padx=10, pady=(0, 8))
+        row = ctk.CTkFrame(col, fg_color="transparent")
+        row.pack(fill="x", pady=2)
+        self.h5_word = ctk.CTkEntry(row, placeholder_text="Mot a marquer")
+        self.h5_word.pack(side="left", fill="x", expand=True, padx=2)
+        self.h5_style = ctk.CTkOptionMenu(
+            row, values=["highlight", "underline", "strikeout", "squiggly"], width=120
+        )
+        self.h5_style.pack(side="left", padx=2)
+        row2 = ctk.CTkFrame(col, fg_color="transparent")
+        row2.pack(fill="x", pady=2)
+        self.h5_comment = ctk.CTkEntry(row2, placeholder_text="Commentaire {word} {page} (optionnel)")
+        self.h5_comment.pack(side="left", fill="x", expand=True, padx=2)
+        ctk.CTkButton(row2, text="Executer", width=100, command=self._do_highlight_styled).pack(side="right")
+
+        # H9 Export occurrences (apres highlight)
+        card = self._make_card(
+            scroll, "H9 — Surligner + exporter occurrences",
+            "Surligne un mot et exporte un Excel des occurrences avec contexte.",
+        )
+        col = ctk.CTkFrame(card, fg_color="transparent")
+        col.pack(fill="x", padx=10, pady=(0, 8))
+        self.h9_word = ctk.CTkEntry(col, placeholder_text="Mot a surligner")
+        self.h9_word.pack(fill="x", pady=2)
+        row = ctk.CTkFrame(col, fg_color="transparent")
+        row.pack(fill="x", pady=2)
+        ctk.CTkLabel(row, text="Contexte (chars):").pack(side="left")
+        self.h9_context = ctk.CTkEntry(row, width=80)
+        self.h9_context.insert(0, "40")
+        self.h9_context.pack(side="left", padx=6)
+        ctk.CTkButton(row, text="Executer", width=100, command=self._do_export_occurrences).pack(side="right")
+
+    def _pick_h2_file(self):
+        path = filedialog.askopenfilename(
+            filetypes=[("Excel/CSV", "*.xlsx *.xls *.csv"), ("Tous", "*.*")]
+        )
+        if path:
+            self.h2_file.delete(0, "end")
+            self.h2_file.insert(0, path)
+
+    def _do_highlight_from_xlsx(self):
+        path = self.h2_file.get().strip()
+        if not path:
+            messagebox.showerror("Erreur", "Selectionnez un fichier Excel/CSV.")
+            return
+        out = self._resolved_output("_h2")
+        if not out:
+            return
+        from ...modules.highlighter import PDFHighlighter, load_words_from_xlsx
+
+        def task():
+            words = load_words_from_xlsx(path)
+            if not words:
+                return "aucun mot charge"
+            highlighter = PDFHighlighter()
+            result = highlighter.highlight_words(self.selected_file, out, words)
+            return f"{result.total_highlights} matches ({len(words)} mots charges)"
+
+        self._run_async(task, "H2 Import Excel/CSV")
+
+    def _do_fuzzy_test(self):
+        from ...modules.fuzzy_matching import is_match
+
+        def task():
+            w1 = self.h3_word1.get()
+            w2 = self.h3_word2.get()
+            mode = self.h3_mode.get()
+            result = is_match(w1, w2, mode=mode, max_distance=2)
+            return f"'{w1}' vs '{w2}' mode={mode} -> {result}"
+
+        self._run_async(task, "H3 Fuzzy test")
+
+    def _do_highlight_styled(self):
+        from ...modules.highlighter import HighlightWord, PDFHighlighter
+
+        word = self.h5_word.get().strip()
+        if not word:
+            messagebox.showerror("Erreur", "Saisissez un mot.")
+            return
+        out = self._resolved_output("_h5")
+        if not out:
+            return
+        hw = HighlightWord(
+            word=word,
+            color="#FFFF00",
+            style=self.h5_style.get(),
+            comment_template=self.h5_comment.get() or None,
+        )
+        highlighter = PDFHighlighter()
+        self._run_async(
+            lambda: f"{highlighter.highlight_words(self.selected_file, out, [hw]).total_highlights} matches",
+            "H5+H6 Styles + comments",
+        )
+
+    def _do_export_occurrences(self):
+        from ...modules.highlighter import HighlightWord, PDFHighlighter
+
+        word = self.h9_word.get().strip()
+        if not word:
+            messagebox.showerror("Erreur", "Saisissez un mot.")
+            return
+        out_pdf = self._resolved_output("_h9")
+        out_xlsx = self._resolved_output("_h9_occurrences", ".xlsx")
+        if not out_pdf or not out_xlsx:
+            return
+        try:
+            ctx = int(self.h9_context.get() or 40)
+        except ValueError:
+            ctx = 40
+        hw = HighlightWord(word=word)
+        highlighter = PDFHighlighter()
+
+        def task():
+            result = highlighter.highlight_words(self.selected_file, out_pdf, [hw])
+            highlighter.export_occurrences(result, out_xlsx, context_chars=ctx)
+            return f"{result.total_highlights} matches -> {out_xlsx}"
+
+        self._run_async(task, "H9 Export occurrences")
 
     def _do_highlight_profile(self):
         out = self._resolved_output("_highlighted")
@@ -780,6 +1010,7 @@ class AuditFeaturesPage(BasePage):
     def _build_renamer_tab(self, parent: Any) -> None:
         scroll = ctk.CTkScrollableFrame(parent)
         scroll.pack(fill="both", expand=True)
+        self._renamer_scroll = scroll  # reference utilisee par _do_rename_tree
 
         # R1 CrossRef
         card = self._make_card(
@@ -813,6 +1044,9 @@ class AuditFeaturesPage(BasePage):
         ctk.CTkCheckBox(row, text="Enrichir CrossRef", variable=self.r7_crossref).pack(side="left", padx=8)
         ctk.CTkButton(row, text="Executer", width=100, command=self._do_rename_tree).pack(side="right")
 
+        # R4 + R8 + R10 supplements
+        self._add_renamer_extras()
+
     def _do_crossref(self):
         from ...modules.renamer import PDFRenamer
 
@@ -842,6 +1076,105 @@ class AuditFeaturesPage(BasePage):
             ).output_path or "echec",
             "R7 Arborescence",
         )
+
+    def _add_renamer_extras(self) -> None:
+        """Cards R4/R8/R10 ajoutees dans _build_renamer_tab."""
+        scroll = self._renamer_scroll
+
+        # R4 Templates conditionnels
+        card = self._make_card(
+            scroll,
+            "R4 — Templates conditionnels (test)",
+            "Teste un template avec syntaxes {var?sep}, {[var]}, {var|fallback}.",
+        )
+        col = ctk.CTkFrame(card, fg_color="transparent")
+        col.pack(fill="x", padx=10, pady=(0, 8))
+        self.r4_template = ctk.CTkEntry(col)
+        self.r4_template.insert(0, "{YYYY?-}{A1?-}{T}")
+        self.r4_template.pack(fill="x", pady=2)
+        ctk.CTkButton(col, text="Tester sur PDF source", command=self._do_test_template).pack(pady=4)
+
+        # R8 Doublons
+        card = self._make_card(
+            scroll,
+            "R8 — Detection doublons (dossier entier)",
+            "Scanne tous les PDFs du dossier de sortie + recommande.",
+        )
+        col = ctk.CTkFrame(card, fg_color="transparent")
+        col.pack(fill="x", padx=10, pady=(0, 8))
+        row = ctk.CTkFrame(col, fg_color="transparent")
+        row.pack(fill="x", pady=2)
+        ctk.CTkLabel(row, text="Niveau:").pack(side="left")
+        self.r8_level = ctk.CTkOptionMenu(
+            row, values=["hash", "doi", "title", "text"], width=120
+        )
+        self.r8_level.pack(side="left", padx=6)
+        ctk.CTkButton(row, text="Scanner", width=100, command=self._do_find_duplicates).pack(side="right")
+
+        # R10 Biblio exports
+        card = self._make_card(
+            scroll,
+            "R10 — Export bibliographique",
+            "Genere BibTeX / RIS / CSL-JSON depuis le PDF source.",
+        )
+        row = ctk.CTkFrame(card, fg_color="transparent")
+        row.pack(fill="x", padx=10, pady=(0, 8))
+        ctk.CTkButton(row, text="BibTeX", width=90, command=lambda: self._do_export_biblio("bib")).pack(side="left", padx=2)
+        ctk.CTkButton(row, text="RIS", width=90, command=lambda: self._do_export_biblio("ris")).pack(side="left", padx=2)
+        ctk.CTkButton(row, text="CSL-JSON", width=90, command=lambda: self._do_export_biblio("json")).pack(side="left", padx=2)
+
+    def _do_test_template(self):
+        from ...modules.renamer import PDFRenamer
+
+        renamer = PDFRenamer()
+
+        def task():
+            metadata = renamer.extract_metadata(self.selected_file)
+            rendered = renamer.build_filename(metadata, self.r4_template.get())
+            return f"-> {rendered}"
+
+        self._run_async(task, "R4 Test template")
+
+    def _do_find_duplicates(self):
+        from ...modules.renamer import PDFRenamer
+
+        renamer = PDFRenamer()
+        # On scanne le dossier du PDF source
+        folder = Path(self.selected_file).parent
+        pdfs = [str(p) for p in folder.glob("*.pdf")]
+        if len(pdfs) < 2:
+            messagebox.showinfo("Info", "Au moins 2 PDFs requis dans le dossier source.")
+            return
+
+        def task():
+            groups = renamer.find_duplicates(pdfs, level=self.r8_level.get())
+            if not groups:
+                return "Aucun doublon trouve"
+            summary = " | ".join(f"groupe de {len(g)}" for g in groups)
+            return f"{len(groups)} groupe(s): {summary}"
+
+        self._run_async(task, "R8 Doublons")
+
+    def _do_export_biblio(self, fmt: str):
+        from ...modules.renamer import PDFRenamer
+
+        ext_map = {"bib": ".bib", "ris": ".ris", "json": ".json"}
+        out = self._resolved_output("", ext_map[fmt])
+        if not out:
+            return
+        renamer = PDFRenamer()
+
+        def task():
+            metadata = renamer.extract_metadata(self.selected_file)
+            if fmt == "bib":
+                ok = renamer.export_bibtex([metadata], out)
+            elif fmt == "ris":
+                ok = renamer.export_ris([metadata], out)
+            else:
+                ok = renamer.export_csl_json([metadata], out)
+            return f"OK -> {out}" if ok else "echec"
+
+        self._run_async(task, f"R10 {fmt.upper()}")
 
     # ============================================================
     # Tab Annotations (A4-A8)
@@ -894,6 +1227,68 @@ class AuditFeaturesPage(BasePage):
         ctk.CTkCheckBox(row, text="Aplatir", variable=self.a7_flatten).pack(side="left", padx=8)
         ctk.CTkButton(row, text="Executer", width=100, command=self._do_form_fill).pack(side="right")
 
+        # A5 CSV annotations
+        card = self._make_card(
+            scroll, "A5 — Annotations depuis CSV/Excel",
+            "1 ligne = 1 annotation. Voir assets/templates/annotations_template.csv",
+        )
+        col = ctk.CTkFrame(card, fg_color="transparent")
+        col.pack(fill="x", padx=10, pady=(0, 8))
+        row = ctk.CTkFrame(col, fg_color="transparent")
+        row.pack(fill="x", pady=2)
+        ctk.CTkLabel(row, text="Fichier:").pack(side="left")
+        self.a5_file = ctk.CTkEntry(row)
+        self.a5_file.pack(side="left", fill="x", expand=True, padx=6)
+        ctk.CTkButton(row, text="...", width=40, command=self._pick_a5_file).pack(side="left")
+        ctk.CTkButton(col, text="Executer", command=self._do_annotate_from_csv).pack(pady=4)
+
+        # A6 Create form field
+        card = self._make_card(
+            scroll, "A6 — Creer un champ AcroForm",
+            "Ajoute un champ text/checkbox/combo/signature dans le PDF.",
+        )
+        col = ctk.CTkFrame(card, fg_color="transparent")
+        col.pack(fill="x", padx=10, pady=(0, 8))
+        row1 = ctk.CTkFrame(col, fg_color="transparent")
+        row1.pack(fill="x", pady=2)
+        ctk.CTkLabel(row1, text="Page (1-N):").pack(side="left")
+        self.a6_page = ctk.CTkEntry(row1, width=60)
+        self.a6_page.insert(0, "1")
+        self.a6_page.pack(side="left", padx=4)
+        ctk.CTkLabel(row1, text="Type:").pack(side="left", padx=(8, 0))
+        self.a6_type = ctk.CTkOptionMenu(
+            row1, values=["text", "checkbox", "combo", "signature"], width=120
+        )
+        self.a6_type.pack(side="left", padx=4)
+        row2 = ctk.CTkFrame(col, fg_color="transparent")
+        row2.pack(fill="x", pady=2)
+        ctk.CTkLabel(row2, text="Nom:").pack(side="left")
+        self.a6_name = ctk.CTkEntry(row2, width=200)
+        self.a6_name.insert(0, "field_1")
+        self.a6_name.pack(side="left", padx=4)
+        ctk.CTkLabel(row2, text="Rect x,y,w,h:").pack(side="left", padx=(8, 0))
+        self.a6_rect = ctk.CTkEntry(row2, width=200)
+        self.a6_rect.insert(0, "100,100,200,30")
+        self.a6_rect.pack(side="left", padx=4)
+        ctk.CTkButton(col, text="Executer", command=self._do_add_form_field).pack(pady=4)
+
+        # A8 Ink demo (saut + lignes droites pre-definies)
+        card = self._make_card(
+            scroll, "A8 — Ink strokes (demo)",
+            "Persiste une trace ink predefinie (capture stylet reste UI canvas).",
+        )
+        row = ctk.CTkFrame(card, fg_color="transparent")
+        row.pack(fill="x", padx=10, pady=(0, 8))
+        ctk.CTkLabel(row, text="Couleur:").pack(side="left")
+        self.a8_color = ctk.CTkEntry(row, width=100)
+        self.a8_color.insert(0, "#0000FF")
+        self.a8_color.pack(side="left", padx=4)
+        ctk.CTkLabel(row, text="Epaisseur:").pack(side="left", padx=(8, 0))
+        self.a8_width = ctk.CTkEntry(row, width=60)
+        self.a8_width.insert(0, "1.5")
+        self.a8_width.pack(side="left", padx=4)
+        ctk.CTkButton(row, text="Demo signature", width=140, command=self._do_ink_demo).pack(side="right")
+
     def _do_anchored(self):
         out = self._resolved_output("_anchored")
         if not out:
@@ -931,4 +1326,79 @@ class AuditFeaturesPage(BasePage):
         self._run_async(
             lambda: f"{len(annotator.fill_form_batch(self.selected_file, data_file, out_dir, name_template=self.a7_name.get(), flatten=self.a7_flatten.get()))} PDFs generes",
             "A7 Form fill",
+        )
+
+    def _pick_a5_file(self):
+        path = filedialog.askopenfilename(
+            filetypes=[("Excel/CSV", "*.xlsx *.xls *.csv"), ("Tous", "*.*")]
+        )
+        if path:
+            self.a5_file.delete(0, "end")
+            self.a5_file.insert(0, path)
+
+    def _do_annotate_from_csv(self):
+        path = self.a5_file.get().strip()
+        if not path:
+            messagebox.showerror("Erreur", "Selectionnez un CSV/Excel.")
+            return
+        out_dir = self.output_dir or str(Path(self.selected_file).parent / "_annotated")
+        Path(out_dir).mkdir(parents=True, exist_ok=True)
+        from ...modules.annotator import PDFAnnotator
+
+        annotator = PDFAnnotator()
+        self._run_async(
+            lambda: f"{sum(r.annotations_added for r in annotator.annotate_from_csv(path, out_dir, default_pdf=self.selected_file))} annotations creees",
+            "A5 Annotations CSV",
+        )
+
+    def _do_add_form_field(self):
+        try:
+            page = int(self.a6_page.get()) - 1
+            parts = [float(x.strip()) for x in self.a6_rect.get().split(",")]
+            if len(parts) != 4:
+                raise ValueError("Rect doit etre 'x,y,w,h'")
+            x, y, w, h = parts
+        except ValueError as e:
+            messagebox.showerror("Erreur", f"Parametre invalide: {e}")
+            return
+        out = self._resolved_output("_form")
+        if not out:
+            return
+        from ...modules.annotator import PDFAnnotator
+
+        annotator = PDFAnnotator()
+        self._run_async(
+            lambda: "champ cree" if annotator.add_form_field(
+                self.selected_file, out, page,
+                self.a6_type.get(),
+                (x, y, x + w, y + h),
+                self.a6_name.get(),
+            ) else "echec",
+            f"A6 Form field {self.a6_type.get()}",
+        )
+
+    def _do_ink_demo(self):
+        """Demo : trace une 'signature' bidon en milieu de page 1."""
+        out = self._resolved_output("_ink")
+        if not out:
+            return
+        try:
+            width = float(self.a8_width.get())
+        except ValueError:
+            width = 1.5
+        color = self.a8_color.get() or "#0000FF"
+
+        # Signature stylisee : 4 points formant un trait + boucle
+        strokes = [
+            [(100, 200), (150, 195), (200, 210), (250, 200), (300, 215)],
+            [(120, 230), (140, 220), (160, 240), (180, 235)],
+        ]
+        from ...modules.annotator import PDFAnnotator
+
+        annotator = PDFAnnotator()
+        self._run_async(
+            lambda: "ink ajoute" if annotator.save_ink_strokes(
+                self.selected_file, out, 0, strokes, color=color, width=width
+            ) else "echec",
+            "A8 Ink demo",
         )
