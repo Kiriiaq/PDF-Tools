@@ -1410,3 +1410,48 @@ class PDFToolkit:
             result.error = str(e)
             self.logger.error(f"OCR failed: {e}", "Toolkit")
         return result
+
+    def pdf_to_excel(
+        self,
+        input_path: str,
+        output_path: str,
+        strategy: str = "auto",
+        coerce_numeric: bool = True,
+        progress_callback: Callable[[float, str], None] | None = None,
+        is_cancelled: Callable[[], bool] | None = None,
+    ) -> OperationResult:
+        """T2 — Extrait les tables d'un PDF vers Excel multi-feuilles.
+
+        Strategie ``auto`` : lattice (bordures) puis fallback stream.
+        Necessite ``pdfplumber`` installe.
+        """
+        result = OperationResult(success=False, operation=OperationType.PDF_TO_EXCEL, input_files=[input_path])
+        try:
+            from . import table_extractor
+
+            extraction = table_extractor.extract_tables_to_excel(
+                input_path,
+                output_path,
+                strategy=strategy,
+                coerce_numeric=coerce_numeric,
+                progress_callback=progress_callback,
+                is_cancelled=is_cancelled,
+            )
+            if extraction.success:
+                result.success = True
+                result.output_files = [output_path]
+                result.message = f"{extraction.tables_found} table(s) extraite(s)"
+                result.details = {
+                    "tables_found": extraction.tables_found,
+                    "pages_with_tables": extraction.pages_with_tables,
+                    "strategy": strategy,
+                }
+            else:
+                result.error = extraction.error or "Extraction incomplete"
+        except ImportError as e:
+            result.error = f"Module table_extractor manquant: {e}"
+            self.logger.error(result.error, "Toolkit")
+        except Exception as e:
+            result.error = str(e)
+            self.logger.error(f"PDF->Excel failed: {e}", "Toolkit")
+        return result
