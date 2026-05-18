@@ -1455,3 +1455,70 @@ class PDFToolkit:
             result.error = str(e)
             self.logger.error(f"PDF->Excel failed: {e}", "Toolkit")
         return result
+
+    def pdf_to_markdown(
+        self,
+        input_path: str,
+        output_path: str,
+        write_images: bool = False,
+        page_chunks: bool = False,
+        progress_callback: Callable[[float, str], None] | None = None,
+    ) -> OperationResult:
+        """T3 — Convertit un PDF en Markdown structure.
+
+        Utilise ``pymupdf4llm`` (extension officielle PyMuPDF) qui
+        detecte automatiquement la hierarchie de titres, les listes,
+        les liens et les tables.
+
+        Args:
+            write_images: extraire les images vers ``{base}_assets/``.
+            page_chunks: si True, un fichier .md par page.
+        """
+        result = OperationResult(success=False, operation=OperationType.PDF_TO_MARKDOWN, input_files=[input_path])
+        try:
+            import pymupdf4llm
+
+            if progress_callback:
+                progress_callback(0, "Conversion Markdown...")
+
+            output_path_obj = Path(output_path)
+            image_path = None
+            if write_images:
+                image_path = output_path_obj.parent / f"{output_path_obj.stem}_assets"
+                image_path.mkdir(parents=True, exist_ok=True)
+
+            md_text = pymupdf4llm.to_markdown(
+                input_path,
+                write_images=write_images,
+                image_path=str(image_path) if image_path else None,
+                page_chunks=page_chunks,
+            )
+
+            if page_chunks and isinstance(md_text, list):
+                # Un fichier par chunk
+                base = output_path_obj.with_suffix("")
+                output_files = []
+                for i, chunk in enumerate(md_text, start=1):
+                    chunk_path = base.parent / f"{base.name}_p{i:03d}.md"
+                    chunk_text = chunk.get("text", "") if isinstance(chunk, dict) else str(chunk)
+                    chunk_path.write_text(chunk_text, encoding="utf-8")
+                    output_files.append(str(chunk_path))
+                result.output_files = output_files
+                result.message = f"{len(output_files)} fichier(s) Markdown generes"
+            else:
+                output_path_obj.write_text(md_text if isinstance(md_text, str) else str(md_text), encoding="utf-8")
+                result.output_files = [output_path]
+                result.message = "Markdown genere"
+
+            if progress_callback:
+                progress_callback(100, "Markdown termine")
+
+            result.success = True
+            result.details = {"write_images": write_images, "page_chunks": page_chunks}
+        except ImportError:
+            result.error = "pymupdf4llm non installe (pip install pymupdf4llm)"
+            self.logger.error(result.error, "Toolkit")
+        except Exception as e:
+            result.error = str(e)
+            self.logger.error(f"PDF->Markdown failed: {e}", "Toolkit")
+        return result
