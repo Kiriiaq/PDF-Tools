@@ -415,6 +415,119 @@ class RenamerPage(BasePage):
 
         self.max_length.trace_add("write", lambda *_: self.length_label.configure(text=str(self.max_length.get())))
 
+        # ============================================================
+        # Audit Lot — R1 CrossRef + R7 arborescence + R10 biblio
+        # ============================================================
+        ctk.CTkFrame(content, fg_color=self.colors.border, height=1).pack(fill="x", pady=(12, 12))
+
+        ctk.CTkLabel(
+            content, text="Enrichissement & rangement (audit)",
+            font=("Segoe UI", 12, "bold"),
+            text_color=self.colors.text_primary,
+        ).pack(anchor="w", pady=(0, 8))
+
+        # R1 — CrossRef toggle
+        self.use_crossref = ctk.BooleanVar(value=False)
+        ctk.CTkCheckBox(
+            content,
+            text="Enrichir via CrossRef si DOI detecte (R1)",
+            variable=self.use_crossref,
+            fg_color=self.colors.primary,
+            font=("Segoe UI", 12),
+        ).pack(anchor="w", pady=(0, 4))
+        ctk.CTkLabel(
+            content,
+            text="Recupere titre/auteurs/journal canoniques depuis api.crossref.org. "
+                 "Cache local + fallback offline.",
+            font=("Segoe UI", 10),
+            text_color=self.colors.text_muted,
+            wraplength=360,
+            justify="left",
+        ).pack(anchor="w", pady=(0, 8))
+
+        # R7 — Mode arborescence toggle
+        self.tree_mode = ctk.BooleanVar(value=False)
+        ctk.CTkCheckBox(
+            content,
+            text="Mode arborescence : template avec / cree des sous-dossiers (R7)",
+            variable=self.tree_mode,
+            fg_color=self.colors.primary,
+            font=("Segoe UI", 12),
+        ).pack(anchor="w", pady=(0, 4))
+        ctk.CTkLabel(
+            content,
+            text="Ex de template : {YYYY}/{Jabbr}/{A3etal}_{Tshort}.pdf. "
+                 "Bascule rename_file vers rename_with_tree avec mode=copy.",
+            font=("Segoe UI", 10),
+            text_color=self.colors.text_muted,
+            wraplength=360,
+            justify="left",
+        ).pack(anchor="w", pady=(0, 8))
+
+        # R10 — Exports bibliographiques
+        ctk.CTkLabel(
+            content, text="Export bibliographique (R10)",
+            font=("Segoe UI", 12, "bold"),
+            text_color=self.colors.text_primary,
+        ).pack(anchor="w", pady=(8, 4))
+
+        biblio_row = ctk.CTkFrame(content, fg_color="transparent")
+        biblio_row.pack(fill="x", pady=(0, 4))
+        for label, fmt in (("BibTeX", "bib"), ("RIS", "ris"), ("CSL-JSON", "json")):
+            ctk.CTkButton(
+                biblio_row, text=label, width=80,
+                fg_color=self.colors.surface,
+                hover_color=self.colors.surface_hover,
+                border_width=1, border_color=self.colors.border,
+                command=lambda f=fmt: self._export_biblio(f),
+            ).pack(side="left", padx=(0, 6))
+        ctk.CTkLabel(
+            content,
+            text="Genere un fichier pour les PDFs charges. Bibliographie consolidee.",
+            font=("Segoe UI", 10),
+            text_color=self.colors.text_muted,
+        ).pack(anchor="w")
+
+    def _export_biblio(self, fmt: str) -> None:
+        """R10 — Exporte les metadonnees vers BibTeX/RIS/CSL-JSON."""
+        from tkinter import filedialog
+        if not self.files:
+            self.log_warning("Aucun fichier PDF charge")
+            return
+        ext = {"bib": ".bib", "ris": ".ris", "json": ".json"}[fmt]
+        ftype = {"bib": "BibTeX", "ris": "RIS", "json": "CSL-JSON"}[fmt]
+        out = filedialog.asksaveasfilename(
+            defaultextension=ext,
+            filetypes=[(ftype, f"*{ext}"), ("Tous", "*.*")],
+            title=f"Exporter en {ftype}",
+        )
+        if not out:
+            return
+
+        def task():
+            metas = []
+            for f in self.files:
+                try:
+                    metas.append(self.renamer.extract_metadata(f))
+                except Exception as e:  # noqa: BLE001
+                    self.log_warning(f"{Path(f).name} : metadata KO ({e})")
+            if not metas:
+                return False
+            if fmt == "bib":
+                return self.renamer.export_bibtex(metas, out)
+            if fmt == "ris":
+                return self.renamer.export_ris(metas, out)
+            return self.renamer.export_csl_json(metas, out)
+
+        try:
+            ok = task()
+            if ok:
+                self.log_success(f"Export {ftype} -> {out}")
+            else:
+                self.log_warning(f"Export {ftype} echoue")
+        except Exception as e:  # noqa: BLE001
+            self.log_error(f"Export {ftype} : {e}")
+
     def _on_files_changed(self, files: list[str]) -> None:
         """Handle files changed.
 
@@ -557,6 +670,9 @@ class RenamerPage(BasePage):
         max_length = int(self.max_length.get())
         handle_duplicates = bool(self.handle_duplicates.get())
         files_snapshot = list(self.files)
+        # Audit Lot — snapshots R1 + R7
+        use_crossref = bool(self.use_crossref.get()) if hasattr(self, "use_crossref") else False
+        tree_mode = bool(self.tree_mode.get()) if hasattr(self, "tree_mode") else False
 
         self.start_processing(
             self._execute_renaming,
@@ -566,6 +682,8 @@ class RenamerPage(BasePage):
             replace_spaces=replace_spaces,
             max_length=max_length,
             handle_duplicates=handle_duplicates,
+            use_crossref=use_crossref,
+            tree_mode=tree_mode,
         )
 
     def _execute_renaming(
@@ -578,6 +696,9 @@ class RenamerPage(BasePage):
         handle_duplicates: bool,
         progress_callback=None,
         is_cancelled=None,
+        # Audit Lot — defaults retrocompatibles
+        use_crossref: bool = False,
+        tree_mode: bool = False,
     ):
         """Execute renaming in background. All inputs are plain values.
 
@@ -599,8 +720,28 @@ class RenamerPage(BasePage):
             if progress_callback:
                 progress_callback((i + 1) / total * 100, f"Renommage de {base_name}")
 
+            # Audit Lot — R7 Arborescence : court-circuit complet vers
+            # rename_with_tree() qui delegue tout (extract + render +
+            # mkdir + copy/move).
+            if tree_mode:
+                tree_result = self.renamer.rename_with_tree(
+                    file_path,
+                    str(Path(file_path).parent),  # racine = dossier source
+                    template=template,
+                    mode="copy",
+                    use_crossref=use_crossref,
+                )
+                results.append(tree_result)
+                continue
+
             # 1) Compute proposed new name via dry-run
             preview = self.renamer.rename_file(file_path, template, dry_run=True)
+
+            # Audit Lot — R1 CrossRef : enrichit la metadata du dry-run
+            if use_crossref and preview.success and preview.metadata and preview.metadata.doi:
+                preview.metadata = self.renamer.enrich_via_crossref(preview.metadata)
+                # Recalculer le nom propose avec la metadata enrichie
+                preview.new_name = self.renamer.build_filename(preview.metadata, template)
 
             if not preview.success:
                 results.append(preview)
