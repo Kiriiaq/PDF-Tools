@@ -1522,3 +1522,36 @@ class PDFToolkit:
             result.error = str(e)
             self.logger.error(f"PDF->Markdown failed: {e}", "Toolkit")
         return result
+
+    def pdf_to_pdfa(
+        self,
+        input_path: str,
+        output_path: str,
+        level: str = "2b",
+        progress_callback: Callable[[float, str], None] | None = None,
+    ) -> OperationResult:
+        """T4 — Convertit vers PDF/A pour archivage long terme.
+
+        Niveaux supportes : ``1b``, ``2b``, ``2u``, ``3b``.
+        Requiert ``pikepdf`` installe.
+        """
+        result = OperationResult(success=False, operation=OperationType.PDF_TO_PDFA, input_files=[input_path])
+        try:
+            from . import pdfa
+
+            pdfa_result = pdfa.convert_to_pdfa(input_path, output_path, level=level, progress_callback=progress_callback)
+            if pdfa_result.success:
+                result.success = True
+                result.output_files = [output_path]
+                result.message = f"PDF/A-{level} genere"
+                result.details = pdfa_result.details
+                result.details["issues"] = pdfa_result.issues
+            else:
+                result.error = pdfa_result.error
+        except ImportError as e:
+            result.error = f"Module pdfa indisponible: {e}"
+            self.logger.error(result.error, "Toolkit")
+        except Exception as e:
+            result.error = str(e)
+            self.logger.error(f"PDF/A conversion failed: {e}", "Toolkit")
+        return result
