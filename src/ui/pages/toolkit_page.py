@@ -165,10 +165,17 @@ class ToolkitPage(BasePage):
         title.pack(side="left")
 
         # Operations by category
+        # Audit Lot — les ops T1-T4/T8-T11/T22-T24 sont integrees dans
+        # leurs categories naturelles plutot que dans une page separee.
         self.operations = {
             "Organiser": [
                 ("merge", "Fusionner", "Combiner plusieurs PDFs en un seul"),
                 ("split", "Diviser", "Separer un PDF en plusieurs fichiers"),
+                ("split_by_bookmarks", "Diviser par signets", "T8 — Decoupe selon le TOC (1 chapitre = 1 PDF)"),
+                ("split_by_size", "Diviser par taille", "T9 — Decoupe en parts <= N Mo (email-friendly)"),
+                ("split_by_pattern", "Diviser par regex", "T10 — Decoupe a chaque page ou un motif texte apparait"),
+                ("nup_imposition", "Imposition N-up", "T11 — 2/4/6/8/9/16 pages par feuille"),
+                ("booklet", "Booklet", "T11 — Reimposition livret recto-verso"),
                 ("reorder", "Réorganiser", "Modifier l'ordre des pages"),
                 ("extract_pages", "Extraire pages", "Extraire des pages specifiques"),
                 ("remove_pages", "Supprimer pages", "Retirer des pages"),
@@ -176,12 +183,16 @@ class ToolkitPage(BasePage):
             ],
             "Optimiser": [
                 ("compress", "Compresser", "Réduire la taille du fichier"),
+                ("ocr", "OCR", "T1 — Rendre cherchable un PDF scanne (Tesseract requis)"),
                 ("repair", "Reparer", "Tenter de reparer un PDF corrompu"),
                 ("pdf_info", "Info PDF", "Analyser le contenu du PDF"),
             ],
             "Convertir": [
                 ("pdf_to_images", "PDF vers images", "Convertir les pages en images"),
                 ("images_to_pdf", "Images vers PDF", "Creer un PDF depuis des images"),
+                ("pdf_to_excel", "PDF vers Excel", "T2 — Extraction des tables vers classeur multi-feuilles"),
+                ("pdf_to_markdown", "PDF vers Markdown", "T3 — Conversion structuree (Obsidian/Notion/LLM)"),
+                ("pdf_to_pdfa", "PDF vers PDF/A", "T4 — Archivage long terme (ISO 19005)"),
                 ("pdf_to_word", "PDF vers Word", "Convertir en document Word"),
                 ("pdf_to_pptx", "PDF vers PPT", "Convertir en presentation"),
                 ("excel_to_pdf", "Excel vers PDF", "Convertir Excel en PDF"),
@@ -195,8 +206,11 @@ class ToolkitPage(BasePage):
             "Securiser": [
                 ("protect", "Proteger", "Ajouter un mot de passe"),
                 ("unlock", "Deverrouiller", "Retirer la protection"),
-                ("watermark", "Filigrane", "Ajouter un filigrane"),
-                ("metadata", "Métadonnées", "Modifier les informations"),
+                ("watermark", "Filigrane", "Ajouter un filigrane (texte ou image)"),
+                ("watermark_image", "Filigrane image", "T22 — Logo avec ancrage, opacite, rotation, mode tile"),
+                ("watermark_remove", "Retirer filigrane", "T23 — Mode safe (tags PDFTools) ou heuristique"),
+                ("metadata", "Métadonnées", "Modifier titre, auteur, sujet, mots-cles"),
+                ("xmp_metadata", "Metadonnees XMP", "T24 — Dublin Core (15 champs) + licences CC"),
             ],
         }
 
@@ -327,6 +341,19 @@ class ToolkitPage(BasePage):
             "web_to_pdf": OperationType.WEB_TO_PDF,
             "extract_forms": OperationType.EXTRACT_FORM_FIELDS,
             "pdf_info": OperationType.PDF_INFO,
+            # Audit Lot — integrations directes dans Toolkit
+            "ocr": OperationType.OCR,
+            "pdf_to_excel": OperationType.PDF_TO_EXCEL,
+            "pdf_to_markdown": OperationType.PDF_TO_MARKDOWN,
+            "pdf_to_pdfa": OperationType.PDF_TO_PDFA,
+            "split_by_bookmarks": OperationType.SPLIT_BY_BOOKMARKS,
+            "split_by_size": OperationType.SPLIT_BY_SIZE,
+            "split_by_pattern": OperationType.SPLIT_BY_PATTERN,
+            "nup_imposition": OperationType.NUP_IMPOSITION,
+            "booklet": OperationType.BOOKLET,
+            "watermark_image": OperationType.WATERMARK_IMAGE,
+            "watermark_remove": OperationType.WATERMARK_REMOVE,
+            "xmp_metadata": OperationType.XMP_METADATA,
         }
 
         self.current_operation = op_map.get(op_id)
@@ -457,6 +484,55 @@ class ToolkitPage(BasePage):
             "web_to_pdf": {"title": "Web vers PDF", "desc": "Capturez une page web et convertissez-la en PDF."},
             "extract_forms": {"title": "Champs formulaire", "desc": "Extrayez tous les champs de formulaire du PDF."},
             "pdf_info": {"title": "Info PDF", "desc": "Analysez et affichez les informations detaillees du PDF."},
+            # Audit Lot — integrations directes
+            "ocr": {
+                "title": "OCR — Rendre cherchable",
+                "desc": "Ajoute un calque texte invisible sur les pages images-only via Tesseract. Necessite Tesseract.exe + Poppler installes au niveau OS.",
+            },
+            "pdf_to_excel": {
+                "title": "PDF vers Excel (tables)",
+                "desc": "Detecte automatiquement les tableaux du PDF et les exporte vers un classeur Excel multi-feuilles (pdfplumber).",
+            },
+            "pdf_to_markdown": {
+                "title": "PDF vers Markdown",
+                "desc": "Conversion structuree preservant titres, listes, liens et tables. Ideal pour Obsidian, Notion, ou pipelines LLM.",
+            },
+            "pdf_to_pdfa": {
+                "title": "PDF vers PDF/A",
+                "desc": "Archivage long terme conforme ISO 19005 (niveaux 1b/2b/2u/3b). Necessite pikepdf.",
+            },
+            "split_by_bookmarks": {
+                "title": "Diviser par signets",
+                "desc": "Decoupe le PDF selon sa table des matieres (1 entree de niveau N = 1 PDF). Choisis le niveau de profondeur.",
+            },
+            "split_by_size": {
+                "title": "Diviser par taille max",
+                "desc": "Decoupe greedy en parts dont chacune fait au maximum N Mo. Ideal pour envoyer par email.",
+            },
+            "split_by_pattern": {
+                "title": "Diviser par regex",
+                "desc": "Decoupe a chaque page ou un motif texte apparait (factures, releves bancaires, bulletins). Premier groupe capture = nom de fichier.",
+            },
+            "nup_imposition": {
+                "title": "Imposition N-up",
+                "desc": "Place 2/4/6/8/9/16 pages source sur une seule feuille. Economie d'impression.",
+            },
+            "booklet": {
+                "title": "Booklet (livret)",
+                "desc": "Reimposition recto-verso avec pliage central. Imprimer recto-verso bord long pour obtenir un livret lisible.",
+            },
+            "watermark_image": {
+                "title": "Filigrane image (logo)",
+                "desc": "Ajoute un logo PNG/JPG avec 9 ancrages, rotation, opacite et mode tile (mosaique anti-copie).",
+            },
+            "watermark_remove": {
+                "title": "Retirer les filigranes",
+                "desc": "Mode safe : retire uniquement les filigranes ajoutes par PDF Tools (taggues). Mode heuristic : retire les images recurrentes sur >= 80% des pages.",
+            },
+            "xmp_metadata": {
+                "title": "Metadonnees XMP",
+                "desc": "Edition Dublin Core (15 champs) et licences Creative Commons. Utile pour archivage et conformite DAM.",
+            },
         }
         return info.get(op_id, {"title": op_id, "desc": ""})
 
@@ -506,6 +582,29 @@ class ToolkitPage(BasePage):
             self._create_extract_images_options()
         elif op_id == "reorder":
             self._create_reorder_options()
+        # Audit Lot — options des nouvelles operations
+        elif op_id == "ocr":
+            self._create_ocr_options()
+        elif op_id == "pdf_to_excel":
+            self._create_pdf_to_excel_options()
+        elif op_id == "pdf_to_markdown":
+            self._create_pdf_to_markdown_options()
+        elif op_id == "pdf_to_pdfa":
+            self._create_pdf_to_pdfa_options()
+        elif op_id == "split_by_bookmarks":
+            self._create_split_by_bookmarks_options()
+        elif op_id == "split_by_size":
+            self._create_split_by_size_options()
+        elif op_id == "split_by_pattern":
+            self._create_split_by_pattern_options()
+        elif op_id in ("nup_imposition", "booklet"):
+            self._create_imposition_options(op_id)
+        elif op_id == "watermark_image":
+            self._create_watermark_image_options()
+        elif op_id == "watermark_remove":
+            self._create_watermark_remove_options()
+        elif op_id == "xmp_metadata":
+            self._create_xmp_metadata_options()
 
     def _create_compress_options(self) -> None:
         """Create compression options."""
@@ -993,6 +1092,26 @@ class ToolkitPage(BasePage):
                     pass
             opts["metadata"] = meta_snapshot
 
+        # Audit Lot — options des nouvelles operations
+        grab("ocr_langs")
+        grab("ocr_dpi", int)
+        grab("table_strategy")
+        grab("md_images", bool)
+        grab("md_chunks", bool)
+        grab("pdfa_level")
+        grab("toc_level", int)
+        grab("max_mb", float)
+        grab("split_pattern")
+        grab("split_name")
+        grab("nup_n", int)
+        grab("paper")
+        grab("watermark_image_path")
+        grab("watermark_anchor")
+        grab("watermark_scale", float)
+        grab("watermark_tile", bool)
+        grab("watermark_remove_mode")
+        grab("xmp_license")
+
         return opts
 
     def _run_operation(self) -> None:
@@ -1277,6 +1396,19 @@ class ToolkitPage(BasePage):
             OperationType.REMOVE_PAGES: self._handle_remove_pages,
             OperationType.METADATA: self._handle_metadata,
             OperationType.REORDER: self._handle_reorder,
+            # Audit Lot — handlers integres
+            OperationType.OCR: self._handle_ocr,
+            OperationType.PDF_TO_EXCEL: self._handle_pdf_to_excel,
+            OperationType.PDF_TO_MARKDOWN: self._handle_pdf_to_markdown,
+            OperationType.PDF_TO_PDFA: self._handle_pdf_to_pdfa,
+            OperationType.SPLIT_BY_BOOKMARKS: self._handle_split_by_bookmarks,
+            OperationType.SPLIT_BY_SIZE: self._handle_split_by_size,
+            OperationType.SPLIT_BY_PATTERN: self._handle_split_by_pattern,
+            OperationType.NUP_IMPOSITION: self._handle_nup_imposition,
+            OperationType.BOOKLET: self._handle_booklet,
+            OperationType.WATERMARK_IMAGE: self._handle_watermark_image,
+            OperationType.WATERMARK_REMOVE: self._handle_watermark_remove,
+            OperationType.XMP_METADATA: self._handle_xmp_metadata,
         }
 
     # -- Per-file handlers (one each) -----------------------------------
@@ -1459,6 +1591,127 @@ class ToolkitPage(BasePage):
             ctx.file_path,
             os.path.join(ctx.output_dir, f"{ctx.base_name}_reordered.pdf"),
             list(ctx.reorder_snapshot),
+        )
+
+    # ================================================================
+    # Audit Lot — Handlers integres dans ToolkitPage
+    # ================================================================
+    # Chaque handler delegue a la methode metier correspondante de
+    # PDFToolkit (livree par feat/audit-implementations) avec des
+    # valeurs par defaut sensees. Pour les options critiques
+    # (pattern regex, image source...), on snapshote l'option depuis
+    # l'UI via ctx.options (rempli par _snapshot_options).
+
+    def _handle_ocr(self, ctx: _OpContext) -> OperationResult:
+        return self.toolkit.ocr_pdf(
+            ctx.file_path,
+            os.path.join(ctx.output_dir, f"{ctx.base_name}_ocr.pdf"),
+            langs=ctx.options.get("ocr_langs", "fra+eng"),
+            dpi=int(ctx.options.get("ocr_dpi", 300)),
+        )
+
+    def _handle_pdf_to_excel(self, ctx: _OpContext) -> OperationResult:
+        return self.toolkit.pdf_to_excel(
+            ctx.file_path,
+            os.path.join(ctx.output_dir, f"{ctx.base_name}_tables.xlsx"),
+            strategy=ctx.options.get("table_strategy", "auto"),
+        )
+
+    def _handle_pdf_to_markdown(self, ctx: _OpContext) -> OperationResult:
+        return self.toolkit.pdf_to_markdown(
+            ctx.file_path,
+            os.path.join(ctx.output_dir, f"{ctx.base_name}.md"),
+            write_images=bool(ctx.options.get("md_images", False)),
+            page_chunks=bool(ctx.options.get("md_chunks", False)),
+        )
+
+    def _handle_pdf_to_pdfa(self, ctx: _OpContext) -> OperationResult:
+        return self.toolkit.pdf_to_pdfa(
+            ctx.file_path,
+            os.path.join(ctx.output_dir, f"{ctx.base_name}_pdfa.pdf"),
+            level=ctx.options.get("pdfa_level", "2b"),
+        )
+
+    def _handle_split_by_bookmarks(self, ctx: _OpContext) -> OperationResult:
+        return self.toolkit.split_by_bookmarks(
+            ctx.file_path,
+            os.path.join(ctx.output_dir, f"{ctx.base_name}_signets"),
+            level=int(ctx.options.get("toc_level", 1)),
+            name_prefix=ctx.base_name,
+        )
+
+    def _handle_split_by_size(self, ctx: _OpContext) -> OperationResult:
+        return self.toolkit.split_by_size(
+            ctx.file_path,
+            os.path.join(ctx.output_dir, f"{ctx.base_name}_parts"),
+            max_mb=float(ctx.options.get("max_mb", 25)),
+        )
+
+    def _handle_split_by_pattern(self, ctx: _OpContext) -> OperationResult | None:
+        pattern = ctx.options.get("split_pattern", "").strip()
+        if not pattern:
+            self.log_error("Pattern regex requis pour Diviser par regex")
+            return None
+        return self.toolkit.split_by_pattern(
+            ctx.file_path,
+            os.path.join(ctx.output_dir, f"{ctx.base_name}_pattern"),
+            pattern=pattern,
+            name_template=ctx.options.get("split_name", "{1}"),
+        )
+
+    def _handle_nup_imposition(self, ctx: _OpContext) -> OperationResult:
+        n = int(ctx.options.get("nup_n", 4))
+        return self.toolkit.make_nup(
+            ctx.file_path,
+            os.path.join(ctx.output_dir, f"{ctx.base_name}_nup{n}.pdf"),
+            n=n,
+            paper=ctx.options.get("paper", "a4"),
+        )
+
+    def _handle_booklet(self, ctx: _OpContext) -> OperationResult:
+        return self.toolkit.make_booklet(
+            ctx.file_path,
+            os.path.join(ctx.output_dir, f"{ctx.base_name}_booklet.pdf"),
+            paper=ctx.options.get("paper", "a4"),
+        )
+
+    def _handle_watermark_image(self, ctx: _OpContext) -> OperationResult | None:
+        image_path = ctx.options.get("watermark_image_path", "").strip()
+        if not image_path:
+            self.log_error("Image requise pour Filigrane image")
+            return None
+        return self.toolkit.add_image_watermark(
+            ctx.file_path,
+            os.path.join(ctx.output_dir, f"{ctx.base_name}_watermarked.pdf"),
+            image_path,
+            anchor=ctx.options.get("watermark_anchor", "center"),
+            scale=float(ctx.options.get("watermark_scale", 0.5)),
+            tile=bool(ctx.options.get("watermark_tile", False)),
+        )
+
+    def _handle_watermark_remove(self, ctx: _OpContext) -> OperationResult:
+        return self.toolkit.remove_watermark(
+            ctx.file_path,
+            os.path.join(ctx.output_dir, f"{ctx.base_name}_cleaned.pdf"),
+            mode=ctx.options.get("watermark_remove_mode", "safe"),
+        )
+
+    def _handle_xmp_metadata(self, ctx: _OpContext) -> OperationResult:
+        # Reuse metadata snapshot from the standard "Métadonnées" form
+        meta_snapshot = ctx.options.get("metadata", {}) or {}
+        # Map les champs UI vers les noms Dublin Core
+        dc = {
+            "title": meta_snapshot.get("title", ""),
+            "creator": meta_snapshot.get("author", ""),
+            "subject": meta_snapshot.get("subject", ""),
+            "description": meta_snapshot.get("keywords", ""),
+        }
+        dc = {k: v for k, v in dc.items() if v}
+        return self.toolkit.set_xmp_metadata(
+            ctx.file_path,
+            os.path.join(ctx.output_dir, f"{ctx.base_name}_xmp.pdf"),
+            dc_fields=dc,
+            license=ctx.options.get("xmp_license") or None,
         )
 
     def _parse_pages(self, pages_str: str) -> list[int]:
@@ -2151,6 +2404,252 @@ class ToolkitPage(BasePage):
         if self.files:
             count = self.reorder_widget.load_pdf(self.files[0])
             self.log_info(f"Réorganisation : {count} page(s) chargée(s) depuis {Path(self.files[0]).name}")
+
+    # ================================================================
+    # Audit Lot — Options creators pour les nouvelles operations
+    # ================================================================
+
+    def _option_label(self, text: str, *, bold: bool = True) -> ctk.CTkLabel:
+        """Helper : cree un label d'option avec le style standard."""
+        return ctk.CTkLabel(
+            self.specific_options_frame,
+            text=text,
+            font=("Segoe UI", 12, "bold" if bold else "normal"),
+            text_color=self.colors.text_primary,
+        )
+
+    def _option_hint(self, text: str) -> ctk.CTkLabel:
+        """Helper : label d'aide sous une option."""
+        return ctk.CTkLabel(
+            self.specific_options_frame,
+            text=text,
+            font=("Segoe UI", 10),
+            text_color=self.colors.text_muted,
+            wraplength=380,
+            justify="left",
+        )
+
+    def _create_ocr_options(self) -> None:
+        """T1 — Options OCR."""
+        self._option_label("Langues Tesseract").pack(anchor="w", pady=(0, 4))
+        self.ocr_langs = ctk.StringVar(value="fra+eng")
+        ctk.CTkEntry(
+            self.specific_options_frame, textvariable=self.ocr_langs, width=200,
+            placeholder_text="fra+eng",
+        ).pack(anchor="w", pady=(0, 8))
+        self._option_hint("Codes Tesseract joints par +. Ex: fra, eng, deu, ita...").pack(anchor="w", pady=(0, 12))
+
+        self._option_label("Resolution DPI").pack(anchor="w", pady=(0, 4))
+        self.ocr_dpi = ctk.IntVar(value=300)
+        ctk.CTkSegmentedButton(
+            self.specific_options_frame, values=["150", "300", "600"],
+            variable=ctk.StringVar(value="300"),
+            command=lambda v: self.ocr_dpi.set(int(v)),
+            selected_color=self.colors.primary,
+        ).pack(anchor="w")
+        self._option_hint("300 = recommande. Plus eleve = plus lent mais meilleure precision.").pack(
+            anchor="w", pady=(4, 0)
+        )
+
+    def _create_pdf_to_excel_options(self) -> None:
+        """T2 — Options PDF -> Excel."""
+        self._option_label("Strategie de detection").pack(anchor="w", pady=(0, 4))
+        self.table_strategy = ctk.StringVar(value="auto")
+        ctk.CTkSegmentedButton(
+            self.specific_options_frame, values=["auto", "lattice", "stream"],
+            variable=self.table_strategy, selected_color=self.colors.primary,
+        ).pack(fill="x", pady=(0, 8))
+        self._option_hint(
+            "auto : essaie lattice (bordures) puis fallback stream. "
+            "lattice : tables avec bordures. stream : alignement spatial."
+        ).pack(anchor="w")
+
+    def _create_pdf_to_markdown_options(self) -> None:
+        """T3 — Options PDF -> Markdown."""
+        self.md_images = ctk.BooleanVar(value=False)
+        ctk.CTkCheckBox(
+            self.specific_options_frame, text="Extraire les images vers _assets/",
+            variable=self.md_images,
+        ).pack(anchor="w", pady=(0, 6))
+        self.md_chunks = ctk.BooleanVar(value=False)
+        ctk.CTkCheckBox(
+            self.specific_options_frame, text="Un fichier .md par page",
+            variable=self.md_chunks,
+        ).pack(anchor="w")
+        self._option_hint(
+            "Conversion structuree via pymupdf4llm. Sans extraction d'images, "
+            "le Markdown est leger -- ideal pour LLM / pipelines IA."
+        ).pack(anchor="w", pady=(8, 0))
+
+    def _create_pdf_to_pdfa_options(self) -> None:
+        """T4 — Options PDF/A."""
+        self._option_label("Niveau de conformite").pack(anchor="w", pady=(0, 4))
+        self.pdfa_level = ctk.StringVar(value="2b")
+        ctk.CTkSegmentedButton(
+            self.specific_options_frame, values=["1b", "2b", "2u", "3b"],
+            variable=self.pdfa_level, selected_color=self.colors.primary,
+        ).pack(fill="x", pady=(0, 8))
+        self._option_hint(
+            "1b = strict texte uniquement. 2b = JPEG2000/transparence (recommande). "
+            "3b = autorise pieces jointes (factures electroniques FR)."
+        ).pack(anchor="w")
+
+    def _create_split_by_bookmarks_options(self) -> None:
+        """T8 — Options split par signets."""
+        self._option_label("Niveau de signets a considerer").pack(anchor="w", pady=(0, 4))
+        self.toc_level = ctk.IntVar(value=1)
+        ctk.CTkSegmentedButton(
+            self.specific_options_frame, values=["1", "2", "3"],
+            variable=ctk.StringVar(value="1"),
+            command=lambda v: self.toc_level.set(int(v)),
+            selected_color=self.colors.primary,
+        ).pack(fill="x", pady=(0, 8))
+        self._option_hint(
+            "Niveau 1 = parties principales (top-level). Niveau 2 = chapitres. "
+            "Necessite que le PDF contienne une table des matieres."
+        ).pack(anchor="w")
+
+    def _create_split_by_size_options(self) -> None:
+        """T9 — Options split par taille."""
+        self._option_label("Taille maximale par part (Mo)").pack(anchor="w", pady=(0, 4))
+        self.max_mb = ctk.DoubleVar(value=25)
+        row = ctk.CTkFrame(self.specific_options_frame, fg_color="transparent")
+        row.pack(fill="x", pady=(0, 8))
+        ctk.CTkEntry(row, textvariable=self.max_mb, width=80).pack(side="left")
+        for preset in (10, 25, 50):
+            ctk.CTkButton(
+                row, text=f"{preset}", width=50,
+                fg_color=self.colors.surface,
+                command=lambda p=preset: self.max_mb.set(float(p)),
+            ).pack(side="left", padx=4)
+        self._option_hint(
+            "Presets : 10 Mo (Gmail), 25 Mo (Outlook), 50 Mo (custom). "
+            "Algorithme greedy : ajoute pages tant que < max."
+        ).pack(anchor="w")
+
+    def _create_split_by_pattern_options(self) -> None:
+        """T10 — Options split par regex."""
+        self._option_label("Pattern regex (multiligne)").pack(anchor="w", pady=(0, 4))
+        self.split_pattern = ctk.StringVar(value="")
+        ctk.CTkEntry(
+            self.specific_options_frame, textvariable=self.split_pattern,
+            placeholder_text=r"^FACTURE N°(\d+)", width=380,
+        ).pack(fill="x", pady=(0, 8))
+        self._option_label("Template du nom de fichier").pack(anchor="w", pady=(0, 4))
+        self.split_name = ctk.StringVar(value="{1}")
+        ctk.CTkEntry(
+            self.specific_options_frame, textvariable=self.split_name, width=200,
+        ).pack(anchor="w")
+        self._option_hint(
+            "Le 1er groupe capture remplace {1}. {n} = index sequentiel. "
+            "{page} = numero de page. Ex de pattern: ^FACTURE N°(\\d+)"
+        ).pack(anchor="w", pady=(8, 0))
+
+    def _create_imposition_options(self, op_id: str) -> None:
+        """T11 — Options N-up / Booklet."""
+        if op_id == "nup_imposition":
+            self._option_label("Pages par feuille").pack(anchor="w", pady=(0, 4))
+            self.nup_n = ctk.IntVar(value=4)
+            ctk.CTkSegmentedButton(
+                self.specific_options_frame, values=["2", "4", "6", "8", "9", "16"],
+                variable=ctk.StringVar(value="4"),
+                command=lambda v: self.nup_n.set(int(v)),
+                selected_color=self.colors.primary,
+            ).pack(fill="x", pady=(0, 8))
+
+        self._option_label("Format papier").pack(anchor="w", pady=(0, 4))
+        self.paper = ctk.StringVar(value="a4")
+        ctk.CTkSegmentedButton(
+            self.specific_options_frame, values=["a4", "letter"],
+            variable=self.paper, selected_color=self.colors.primary,
+        ).pack(fill="x", pady=(0, 8))
+        if op_id == "booklet":
+            self._option_hint(
+                "Pour impression : recto-verso, retournement bord LONG. "
+                "Pliage central donne le livret lisible."
+            ).pack(anchor="w")
+
+    def _create_watermark_image_options(self) -> None:
+        """T22 — Options filigrane image."""
+        from tkinter import filedialog
+
+        self._option_label("Image source (PNG/JPG)").pack(anchor="w", pady=(0, 4))
+        self.watermark_image_path = ctk.StringVar(value="")
+        row = ctk.CTkFrame(self.specific_options_frame, fg_color="transparent")
+        row.pack(fill="x", pady=(0, 8))
+        ctk.CTkEntry(row, textvariable=self.watermark_image_path).pack(
+            side="left", fill="x", expand=True, padx=(0, 4)
+        )
+
+        def _pick():
+            p = filedialog.askopenfilename(
+                filetypes=[("Images", "*.png *.jpg *.jpeg"), ("Tous", "*.*")]
+            )
+            if p:
+                self.watermark_image_path.set(p)
+
+        ctk.CTkButton(row, text="...", width=40, command=_pick).pack(side="left")
+
+        self._option_label("Ancrage").pack(anchor="w", pady=(0, 4))
+        self.watermark_anchor = ctk.StringVar(value="center")
+        ctk.CTkOptionMenu(
+            self.specific_options_frame,
+            values=["top-left", "top-center", "top-right",
+                    "middle-left", "center", "middle-right",
+                    "bottom-left", "bottom-center", "bottom-right"],
+            variable=self.watermark_anchor,
+        ).pack(anchor="w", pady=(0, 8))
+
+        self._option_label("Echelle (proportion de la largeur)").pack(anchor="w", pady=(0, 4))
+        self.watermark_scale = ctk.DoubleVar(value=0.5)
+        ctk.CTkEntry(
+            self.specific_options_frame, textvariable=self.watermark_scale, width=80,
+        ).pack(anchor="w")
+
+        self.watermark_tile = ctk.BooleanVar(value=False)
+        ctk.CTkCheckBox(
+            self.specific_options_frame, text="Mode tile (mosaique anti-copie)",
+            variable=self.watermark_tile,
+        ).pack(anchor="w", pady=(8, 0))
+
+    def _create_watermark_remove_options(self) -> None:
+        """T23 — Options suppression filigrane."""
+        self._option_label("Mode de suppression").pack(anchor="w", pady=(0, 4))
+        self.watermark_remove_mode = ctk.StringVar(value="safe")
+        ctk.CTkSegmentedButton(
+            self.specific_options_frame, values=["safe", "heuristic"],
+            variable=self.watermark_remove_mode, selected_color=self.colors.primary,
+        ).pack(fill="x", pady=(0, 8))
+        self._option_hint(
+            "safe : retire uniquement les filigranes ajoutes par PDF Tools "
+            "(tag interne). heuristic : retire les images recurrentes "
+            "sur >= 80% des pages (a verifier visuellement)."
+        ).pack(anchor="w")
+
+    def _create_xmp_metadata_options(self) -> None:
+        """T24 — Options XMP. Reutilise les champs metadata standards."""
+        ctk.CTkLabel(
+            self.specific_options_frame,
+            text="Les champs Titre/Auteur/Sujet ci-dessous (memes que Metadonnees) "
+                 "seront ecrits en Dublin Core. Choisis une licence CC en plus si besoin.",
+            font=("Segoe UI", 10),
+            text_color=self.colors.text_muted,
+            wraplength=380,
+            justify="left",
+        ).pack(anchor="w", pady=(0, 8))
+
+        # Reuse l'editeur metadata existant
+        self._create_metadata_options()
+
+        # Licence CC
+        self._option_label("Licence Creative Commons (optionnel)").pack(anchor="w", pady=(12, 4))
+        self.xmp_license = ctk.StringVar(value="")
+        ctk.CTkOptionMenu(
+            self.specific_options_frame,
+            values=["", "CC0", "CC-BY", "CC-BY-SA", "CC-BY-NC",
+                    "CC-BY-ND", "CC-BY-NC-SA", "CC-BY-NC-ND"],
+            variable=self.xmp_license,
+        ).pack(anchor="w")
 
     def _get_workflow_steps(self) -> list[WorkflowStep]:
         """Get workflow steps."""
