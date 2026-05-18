@@ -35,7 +35,7 @@ if TYPE_CHECKING:
 _BIBTEX_KEY_SANE = re.compile(r"[^A-Za-z0-9]+")
 
 
-def make_citation_key(metadata: "PDFMetadataExtended") -> str:
+def make_citation_key(metadata: PDFMetadataExtended) -> str:
     """Construit une cle de citation BibTeX style ``SmithAuteurAnnee``."""
     if metadata.authors:
         # 1er auteur : famille seulement
@@ -72,7 +72,7 @@ def _escape_bibtex(value: str) -> str:
 
 
 def export_bibtex(
-    metadatas: list["PDFMetadataExtended"],
+    metadatas: list[PDFMetadataExtended],
     output_path: str,
     entry_type: str = "article",
 ) -> bool:
@@ -116,7 +116,7 @@ _RIS_TYPE_MAP = {
 
 
 def export_ris(
-    metadatas: list["PDFMetadataExtended"],
+    metadatas: list[PDFMetadataExtended],
     output_path: str,
     entry_type: str = "article",
 ) -> bool:
@@ -151,7 +151,7 @@ def export_ris(
 
 
 def export_csl_json(
-    metadatas: list["PDFMetadataExtended"],
+    metadatas: list[PDFMetadataExtended],
     output_path: str,
     entry_type: str = "article-journal",
 ) -> bool:

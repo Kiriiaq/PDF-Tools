@@ -10,12 +10,6 @@ optionnelles qui ne doivent pas bloquer le CI.
 
 from __future__ import annotations
 
-from datetime import datetime
-from pathlib import Path
-
-import pytest
-
-
 # ============================================================
 # R4 — render_template_conditional
 # ============================================================
@@ -446,6 +440,7 @@ class TestFileSha256:
     def test_streaming_consistent(self, tmp_path):
         """Le streaming chunk-by-chunk donne le meme hash que all-at-once."""
         from hashlib import sha256
+
         from src.modules.dedup import file_sha256
 
         f = tmp_path / "big.bin"
@@ -534,7 +529,10 @@ class TestLoadWordsXlsx:
 class TestHighlightProfilePersistence:
     def test_save_and_load_roundtrip(self, tmp_path):
         from src.modules.highlight_profiles import (
-            HighlightList, HighlightProfile, load_profile, save_profile,
+            HighlightList,
+            HighlightProfile,
+            load_profile,
+            save_profile,
         )
 
         profile = HighlightProfile(

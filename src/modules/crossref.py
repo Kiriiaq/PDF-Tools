@@ -94,9 +94,9 @@ def fetch_crossref(
 
 
 def enrich_metadata(
-    metadata: "PDFMetadataExtended",
+    metadata: PDFMetadataExtended,
     email: str = "contact@pdftools.app",
-) -> "PDFMetadataExtended":
+) -> PDFMetadataExtended:
     """Enrichit ``metadata`` via CrossRef si DOI present.
 
     Les valeurs CrossRef ecrasent les valeurs locales (CrossRef =

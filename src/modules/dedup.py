@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from hashlib import sha256
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 try:
     import fitz
@@ -113,7 +113,7 @@ def _cluster_similar(
 def find_duplicates(
     files: list[str],
     level: str = "hash",
-    renamer: "PDFRenamer | None" = None,
+    renamer: PDFRenamer | None = None,
 ) -> list[list[str]]:
     """Trouve les doublons selon ``level``.
 

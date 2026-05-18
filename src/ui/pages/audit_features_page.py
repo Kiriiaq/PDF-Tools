@@ -14,11 +14,11 @@ qui restent les chemins UX principaux.
 
 from __future__ import annotations
 
-import os
 import threading
+from collections.abc import Callable
 from pathlib import Path
 from tkinter import filedialog, messagebox
-from typing import Any, Callable
+from typing import Any
 
 import customtkinter as ctk
 

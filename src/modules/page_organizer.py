@@ -125,7 +125,7 @@ def split_by_bookmarks(
 # ============================================================
 
 
-def _estimate_size_bytes(doc: "fitz.Document") -> int:
+def _estimate_size_bytes(doc: fitz.Document) -> int:
     """Estime la taille en bytes d'un document via sauvegarde memoire."""
     buf = io.BytesIO()
     doc.save(buf, garbage=3, deflate=True)

@@ -39,7 +39,9 @@ except ImportError:
     _PYTESSERACT_AVAILABLE = False
 
 try:
-    from pdf2image import convert_from_path
+    # Import sentinel - presence verifiee par try/except, jamais appele
+    # directement (la rasterisation se fait via fitz.get_pixmap).
+    from pdf2image import convert_from_path  # noqa: F401
 
     _PDF2IMAGE_AVAILABLE = True
 except ImportError:

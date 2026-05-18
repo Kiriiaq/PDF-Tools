@@ -112,16 +112,16 @@ def load_profile(path_or_name: str) -> HighlightProfile:
         collision=raw.get("collision", "priority"),
         lists=[
             HighlightList(
-                name=l["name"],
-                color=l.get("color", "#FFFF00"),
-                words=list(l.get("words", [])),
-                case_sensitive=bool(l.get("case_sensitive", False)),
-                whole_word=bool(l.get("whole_word", True)),
-                style=l.get("style", "highlight"),
-                match_mode=l.get("match_mode", "exact"),
-                comment_template=l.get("comment_template"),
+                name=lst["name"],
+                color=lst.get("color", "#FFFF00"),
+                words=list(lst.get("words", [])),
+                case_sensitive=bool(lst.get("case_sensitive", False)),
+                whole_word=bool(lst.get("whole_word", True)),
+                style=lst.get("style", "highlight"),
+                match_mode=lst.get("match_mode", "exact"),
+                comment_template=lst.get("comment_template"),
             )
-            for l in raw.get("lists", [])
+            for lst in raw.get("lists", [])
         ],
     )
 

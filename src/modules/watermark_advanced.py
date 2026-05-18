@@ -12,7 +12,6 @@ T24 utilise pikepdf (deja installe pour T4).
 
 from __future__ import annotations
 
-import hashlib
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -54,12 +53,12 @@ _ANCHORS = {
 
 
 def _compute_anchor_rect(
-    page_rect: "fitz.Rect",
+    page_rect: fitz.Rect,
     image_w: float,
     image_h: float,
     anchor: str,
     margin: float = 28.35,  # 10 mm
-) -> "fitz.Rect":
+) -> fitz.Rect:
     """Calcule le rectangle de positionnement selon l'ancre."""
     pw, ph = page_rect.width, page_rect.height
 
@@ -241,7 +240,7 @@ def remove_watermark(
     return result
 
 
-def _find_recurring_images(doc: "fitz.Document", threshold: float) -> set[int]:
+def _find_recurring_images(doc: fitz.Document, threshold: float) -> set[int]:
     """Trouve les xref d'images presentes sur >= threshold * pages."""
     counts: dict[int, int] = {}
     total_pages = doc.page_count
