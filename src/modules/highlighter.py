@@ -148,12 +148,42 @@ class HighlightWord:
             ``page.get_text('words')`` to enumerate individual word
             rectangles — leading/trailing punctuation is stripped so
             ``"Test."`` still matches ``"Test"``.
+
+    Audit Lot — Phase 5 (extensions retrocompatibles) :
+        style: ``"highlight"`` | ``"underline"`` | ``"strikeout"``
+            | ``"squiggly"`` (H5).
+        match_mode: ``"exact"`` | ``"accents"`` | ``"levenshtein"``
+            | ``"stem"`` (H3 — fuzzy matching).
+        max_distance: tolerance Levenshtein si ``match_mode`` =
+            ``"levenshtein"`` (H3).
+        comment_template: template de popup attache a chaque match
+            (H6). Variables : ``{word}``, ``{page}``, ``{date}``,
+            ``{user}``.
+        category: label arbitraire utilise par les profils H1.
     """
 
     word: str
     color: str = "#FFFF00"
     case_sensitive: bool = False
     whole_word: bool = False
+    # ----- Phase 5 audit extensions -----
+    style: str = "highlight"
+    match_mode: str = "exact"
+    max_distance: int = 2
+    comment_template: str | None = None
+    category: str | None = None
+
+
+@dataclass
+class HighlightOccurrence:
+    """H9 — Une occurrence trouvee, exportable avec contexte."""
+
+    page: int
+    word: str
+    color: str
+    context_before: str = ""
+    context_after: str = ""
+    category: str | None = None
 
 
 @dataclass
@@ -167,6 +197,8 @@ class HighlightResult:
     total_highlights: int = 0
     pages_modified: int = 0
     error: str = ""
+    # H9 — occurrences detaillees pour export
+    occurrences: list[HighlightOccurrence] = field(default_factory=list)
 
 
 class PDFHighlighter:
@@ -611,3 +643,313 @@ class PDFHighlighter:
     def get_available_colors() -> dict[str, str]:
         """Get available color palette."""
         return COLOR_PALETTES.copy()
+
+    # ============================================================
+    # ===== Audit Lot — Phase 5 (H1/H2/H5/H6/H9/H10) =============
+    # ============================================================
+
+    def _apply_annotation(
+        self,
+        page: Any,
+        rects: list[Any],
+        color: str,
+        style: str = "highlight",
+        opacity: float = 0.5,
+        comment: str | None = None,
+        author: str | None = None,
+    ) -> int:
+        """H5 + H6 — Applique une annotation textuelle de style configurable.
+
+        Args:
+            style: ``"highlight"`` | ``"underline"`` | ``"strikeout"``
+                | ``"squiggly"``.
+            comment: si fourni, attache un popup texte a chaque rect.
+        """
+        rgb = self.hex_to_rgb(self.get_color_by_name(color))
+        applied = 0
+        for rect in rects:
+            try:
+                if style == "underline":
+                    annot = page.add_underline_annot(rect)
+                elif style == "strikeout":
+                    annot = page.add_strikeout_annot(rect)
+                elif style == "squiggly":
+                    annot = page.add_squiggly_annot(rect)
+                else:  # highlight
+                    annot = page.add_highlight_annot(rect)
+                annot.set_colors(stroke=rgb)
+                annot.set_opacity(opacity)
+                if comment:
+                    annot.set_info(content=comment, title=author or "PDFToolsPro")
+                annot.update()
+                applied += 1
+            except Exception as exc:  # noqa: BLE001
+                self.logger.warning(f"Annotation ignoree: {exc}", "Highlighter")
+        return applied
+
+    def _render_comment(self, template: str, word: str, page_num: int) -> str:
+        """Resout les variables ``{word}``, ``{page}``, ``{date}``, ``{user}``."""
+        import os
+        from datetime import datetime
+
+        return (
+            template.replace("{word}", word)
+            .replace("{page}", str(page_num + 1))
+            .replace("{date}", datetime.now().strftime("%Y-%m-%d"))
+            .replace("{user}", os.environ.get("USERNAME") or os.environ.get("USER") or "user")
+        )
+
+    def highlight_with_profile(
+        self,
+        input_path: str,
+        output_path: str,
+        profile: Any,  # HighlightProfile, type evite import circulaire
+        progress_callback: Callable[[float, str], None] | None = None,
+        is_cancelled: Callable[[], bool] | None = None,
+    ) -> HighlightResult:
+        """H1 — Surligne en utilisant un profil multi-listes.
+
+        Le profil convertit en liste plate de HighlightWord et
+        delegue a ``highlight_words()``.
+        """
+        words = profile.to_words()
+        result = self.highlight_words(
+            input_path, output_path, words,
+            progress_callback=progress_callback, is_cancelled=is_cancelled,
+        )
+        result.error = result.error or ""
+        return result
+
+    def highlight_with_entities(
+        self,
+        input_path: str,
+        output_path: str,
+        categories: list[str] | None = None,
+        colors: dict[str, str] | None = None,
+        use_spacy: bool = False,
+        progress_callback: Callable[[float, str], None] | None = None,
+        is_cancelled: Callable[[], bool] | None = None,
+    ) -> HighlightResult:
+        """H4 — Surligne automatiquement les entites nommees detectees.
+
+        Args:
+            categories: ``["EMAIL", "DATE", ...]`` (None = toutes).
+            colors: surcharge couleurs par categorie.
+            use_spacy: ajoute PER/LOC/ORG si spaCy + modele installe.
+        """
+        from . import ner
+
+        result = HighlightResult(success=False, input_path=input_path, output_path=output_path)
+        if not FITZ_AVAILABLE:
+            result.error = "PyMuPDF requis"
+            return result
+
+        colors = {**ner.DEFAULT_ENTITY_COLORS, **(colors or {})}
+
+        doc = fitz.open(input_path)
+        try:
+            total = doc.page_count
+            for i, page in enumerate(doc):
+                if is_cancelled and is_cancelled():
+                    result.error = "cancelled"
+                    return result
+                if progress_callback:
+                    progress_callback(i / total * 100, f"NER page {i + 1}/{total}")
+                text = page.get_text()
+                entities = ner.extract_entities_regex(text, categories=categories)
+                if use_spacy:
+                    try:
+                        entities.extend(ner.extract_entities_spacy(text, categories=categories))
+                    except RuntimeError as e:
+                        self.logger.warning(f"spaCy indisponible: {e}", "Highlighter")
+                page_modified = False
+                for ent in entities:
+                    color = colors.get(ent.label, "#FFFF00")
+                    rects = page.search_for(ent.text)
+                    n = self._apply_annotation(page, rects, color, style="highlight")
+                    if n:
+                        result.total_highlights += n
+                        result.words_found[ent.label] = result.words_found.get(ent.label, 0) + n
+                        page_modified = True
+                if page_modified:
+                    result.pages_modified += 1
+            doc.save(output_path, garbage=3, deflate=True)
+            result.success = True
+        except Exception as e:  # noqa: BLE001
+            result.error = str(e)
+            self.logger.error(f"NER highlight failed: {e}", "Highlighter")
+        finally:
+            doc.close()
+        return result
+
+    def highlight_named_groups(
+        self,
+        input_path: str,
+        output_path: str,
+        pattern: str,
+        group_colors: dict[str, str],
+        progress_callback: Callable[[float, str], None] | None = None,
+        is_cancelled: Callable[[], bool] | None = None,
+    ) -> HighlightResult:
+        """H10 — Surligne chaque groupe nomme d'une regex avec sa couleur.
+
+        Example::
+
+            pattern = r"(?P<date>\\d{4}-\\d{2}-\\d{2}).*?(?P<amount>\\d+€)"
+            group_colors = {"date": "#FFFF00", "amount": "#FF6B6B"}
+        """
+        import re
+
+        result = HighlightResult(success=False, input_path=input_path, output_path=output_path)
+        if not FITZ_AVAILABLE:
+            result.error = "PyMuPDF requis"
+            return result
+
+        try:
+            regex = re.compile(pattern, re.MULTILINE | re.IGNORECASE)
+        except re.error as e:
+            result.error = f"Regex invalide: {e}"
+            return result
+
+        doc = fitz.open(input_path)
+        try:
+            total = doc.page_count
+            for i, page in enumerate(doc):
+                if is_cancelled and is_cancelled():
+                    result.error = "cancelled"
+                    return result
+                if progress_callback:
+                    progress_callback(i / total * 100, f"Page {i + 1}/{total}")
+                text = page.get_text()
+                page_modified = False
+                for m in regex.finditer(text):
+                    for name, value in m.groupdict().items():
+                        if value is None:
+                            continue
+                        color = group_colors.get(name, "#FFFF00")
+                        rects = page.search_for(value)
+                        n = self._apply_annotation(page, rects, color, style="highlight")
+                        if n:
+                            result.total_highlights += n
+                            result.words_found[name] = result.words_found.get(name, 0) + n
+                            page_modified = True
+                if page_modified:
+                    result.pages_modified += 1
+            doc.save(output_path, garbage=3, deflate=True)
+            result.success = True
+        except Exception as e:  # noqa: BLE001
+            result.error = str(e)
+            self.logger.error(f"Named groups highlight failed: {e}", "Highlighter")
+        finally:
+            doc.close()
+        return result
+
+    def export_occurrences(
+        self,
+        result: HighlightResult,
+        output_path: str,
+        context_chars: int = 40,
+    ) -> bool:
+        """H9 — Exporte la liste des occurrences trouvees vers Excel.
+
+        Necessite que :meth:`highlight_words` ait peuple
+        ``result.occurrences`` (capture optionnelle via H9).
+        """
+        try:
+            from openpyxl import Workbook
+            from openpyxl.styles import PatternFill
+
+            wb = Workbook()
+            ws = wb.active
+            ws.title = "Occurrences"
+            ws.append(
+                ["Fichier", "Page", "Mot", "Couleur", "Categorie", "Contexte avant", "Contexte apres"]
+            )
+            for occ in result.occurrences:
+                ws.append([
+                    result.input_path,
+                    occ.page,
+                    occ.word,
+                    occ.color,
+                    occ.category or "",
+                    (occ.context_before or "")[-context_chars:],
+                    (occ.context_after or "")[:context_chars],
+                ])
+                # Colorer la cellule "Couleur" selon le hex
+                try:
+                    hex_val = (occ.color or "#FFFFFF").lstrip("#").upper()
+                    if len(hex_val) == 6:
+                        ws.cell(row=ws.max_row, column=4).fill = PatternFill("solid", fgColor=hex_val)
+                except Exception:  # noqa: BLE001
+                    pass
+            wb.save(output_path)
+            self.logger.success(f"Occurrences exportees: {output_path}", "Highlighter")
+            return True
+        except Exception as e:  # noqa: BLE001
+            self.logger.error(f"Export occurrences failed: {e}", "Highlighter")
+            return False
+
+
+# ============================================================
+# Helpers H2 — Import depuis Excel/CSV (module-level)
+# ============================================================
+
+
+def load_words_from_xlsx(path: str) -> list[HighlightWord]:
+    """H2 — Charge une liste de mots depuis un fichier Excel/CSV.
+
+    Colonnes attendues (auto-detectees, lowercase) :
+        ``word`` (obligatoire), ``color``, ``category``,
+        ``case_sensitive``, ``whole_word``, ``style``, ``match_mode``,
+        ``comment_template``.
+
+    Si ``category`` est present avec >1 valeur distincte, le caller
+    peut convertir en profil H1 via ``words_to_profile()``.
+    """
+    import pandas as pd
+
+    path_lower = path.lower()
+    if path_lower.endswith(".csv"):
+        df = pd.read_csv(path, encoding="utf-8")
+    else:
+        df = pd.read_excel(path)
+
+    df.columns = [str(c).lower().strip() for c in df.columns]
+    if "word" not in df.columns:
+        # Fallback : 1re colonne = word
+        df = df.rename(columns={df.columns[0]: "word"})
+
+    out: list[HighlightWord] = []
+    for _, row in df.iterrows():
+        word = str(row.get("word", "")).strip()
+        if not word or word.lower() == "nan":
+            continue
+        out.append(
+            HighlightWord(
+                word=word,
+                color=str(row.get("color", "#FFFF00")) if row.get("color") else "#FFFF00",
+                case_sensitive=_truthy(row.get("case_sensitive", False)),
+                whole_word=_truthy(row.get("whole_word", True)),
+                style=str(row.get("style", "highlight")) if row.get("style") else "highlight",
+                match_mode=str(row.get("match_mode", "exact")) if row.get("match_mode") else "exact",
+                comment_template=(
+                    str(row.get("comment_template"))
+                    if row.get("comment_template") and str(row.get("comment_template")).lower() != "nan"
+                    else None
+                ),
+                category=(
+                    str(row.get("category"))
+                    if row.get("category") and str(row.get("category")).lower() != "nan"
+                    else None
+                ),
+            )
+        )
+    return out
+
+
+def _truthy(value: Any) -> bool:
+    """Convertit un booleen Excel laxiste."""
+    if isinstance(value, bool):
+        return value
+    s = str(value).strip().lower()
+    return s in {"true", "1", "yes", "oui", "x", "vrai"}
