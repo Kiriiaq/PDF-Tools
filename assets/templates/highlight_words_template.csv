@@ -1,0 +1,6 @@
+word,color,category,case_sensitive,whole_word,style,match_mode,comment_template
+contrat,#FFFF00,Important,false,true,highlight,exact,
+resiliation,#FF6B6B,Risque,false,true,highlight,exact,Risque a evaluer: {word}
+definition,#90EE90,Glossaire,false,true,underline,exact,
+penalite,#FF6B6B,Risque,false,true,highlight,accents,
+question,#FFA500,Question,false,true,squiggly,exact,A clarifier (p.{page})

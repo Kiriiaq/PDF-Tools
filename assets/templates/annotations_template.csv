@@ -1,0 +1,5 @@
+file,type,page,x,y,width,height,text,color,opacity,author,anchor_text
+,text,1,50,50,150,40,Note importante,#FFFF00,1.0,PDFToolsPro,
+,freetext,1,100,100,200,30,Texte libre dans le PDF,#FF6B6B,1.0,PDFToolsPro,
+,highlight,2,0,0,0,0,Surligne sur 'contrat',#FFFF00,0.5,PDFToolsPro,contrat
+,stamp,1,400,50,80,30,APPROVED,#00FF00,1.0,PDFToolsPro,
