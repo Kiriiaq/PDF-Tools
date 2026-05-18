@@ -242,4 +242,5 @@ DEFAULT_SIDEBAR_ITEMS = [
     SidebarItem("highlighter", "Surlignage", "🖍", "Surligner des mots dans les PDFs (Ctrl+3)"),
     SidebarItem("annotator", "Annotateur", "📝", "Ajouter des annotations aux PDFs (Ctrl+4)"),
     SidebarItem("renamer", "Renommeur", "🏷", "Renommer intelligemment les PDFs (Ctrl+5)"),
+    SidebarItem("audit", "Audit features", "⚡", "33 nouvelles features de l'audit (T1-A8)"),
 ]
