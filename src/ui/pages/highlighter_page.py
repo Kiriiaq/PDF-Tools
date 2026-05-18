@@ -384,6 +384,149 @@ class HighlighterPage(BasePage):
             text_color=self.colors.text_muted,
         ).pack(anchor="w")
 
+        # ============================================================
+        # Audit Lot — H1/H2/H4/H5/H10 integration
+        # ============================================================
+        ctk.CTkFrame(content, fg_color=self.colors.border, height=1).pack(fill="x", pady=(12, 12))
+
+        ctk.CTkLabel(
+            content, text="Modes avances (audit)",
+            font=("Segoe UI", 12, "bold"),
+            text_color=self.colors.text_primary,
+        ).pack(anchor="w", pady=(0, 4))
+
+        # H5 — Style d'annotation
+        ctk.CTkLabel(
+            content, text="Style (H5)",
+            font=("Segoe UI", 11),
+            text_color=self.colors.text_primary,
+        ).pack(anchor="w", pady=(4, 2))
+        self.annot_style = ctk.StringVar(value="highlight")
+        ctk.CTkSegmentedButton(
+            content,
+            values=["highlight", "underline", "strikeout", "squiggly"],
+            variable=self.annot_style,
+            selected_color=self.colors.primary,
+        ).pack(fill="x", pady=(0, 8))
+
+        # H1 — Profil multi-listes builtin
+        ctk.CTkLabel(
+            content, text="Profil multi-listes (H1)",
+            font=("Segoe UI", 11),
+            text_color=self.colors.text_primary,
+        ).pack(anchor="w", pady=(4, 2))
+        self.builtin_profile = ctk.StringVar(value="")
+        ctk.CTkOptionMenu(
+            content,
+            values=["", "academique", "juridique", "medical"],
+            variable=self.builtin_profile,
+        ).pack(anchor="w", pady=(0, 4))
+        ctk.CTkLabel(
+            content,
+            text="Si selectionne, remplace la liste manuelle de mots. "
+                 "Chaque liste du profil applique sa couleur/style.",
+            font=("Segoe UI", 10),
+            text_color=self.colors.text_muted,
+            wraplength=360,
+            justify="left",
+        ).pack(anchor="w", pady=(0, 8))
+
+        # H4 — NER auto
+        self.ner_mode = ctk.BooleanVar(value=False)
+        ctk.CTkCheckBox(
+            content,
+            text="Surligner les entites nommees (H4 NER auto)",
+            variable=self.ner_mode,
+            fg_color=self.colors.primary,
+            font=("Segoe UI", 12),
+        ).pack(anchor="w", pady=(0, 4))
+        ctk.CTkLabel(
+            content,
+            text="Detection regex pure : EMAIL, PHONE, IBAN, DATE, MONEY, PERCENT, URL.",
+            font=("Segoe UI", 10),
+            text_color=self.colors.text_muted,
+            wraplength=360,
+            justify="left",
+        ).pack(anchor="w", pady=(0, 8))
+
+        # H2 — Import Excel/CSV
+        ctk.CTkButton(
+            content, text="Importer mots depuis Excel/CSV (H2)",
+            command=self._import_words_xlsx,
+            fg_color=self.colors.surface,
+            hover_color=self.colors.surface_hover,
+            border_width=1, border_color=self.colors.border,
+        ).pack(fill="x", pady=(0, 4))
+        ctk.CTkLabel(
+            content,
+            text="Colonnes : word (obligatoire), color, category, style, "
+                 "case_sensitive, whole_word. Voir assets/templates/.",
+            font=("Segoe UI", 10),
+            text_color=self.colors.text_muted,
+            wraplength=360,
+            justify="left",
+        ).pack(anchor="w", pady=(0, 8))
+
+        # H10 — Regex named groups (champ pattern + bouton dedie)
+        ctk.CTkLabel(
+            content, text="Regex named groups (H10)",
+            font=("Segoe UI", 11),
+            text_color=self.colors.text_primary,
+        ).pack(anchor="w", pady=(4, 2))
+        self.named_pattern = ctk.StringVar(value="")
+        ctk.CTkEntry(
+            content, textvariable=self.named_pattern,
+            placeholder_text=r"(?P<date>\d{4}-\d{2}-\d{2})|(?P<email>[\w.]+@[\w.]+)",
+        ).pack(fill="x", pady=(0, 4))
+        ctk.CTkLabel(
+            content,
+            text="Si rempli, court-circuite la liste manuelle. "
+                 "Chaque groupe nomme prend la couleur de sa ligne dans la liste.",
+            font=("Segoe UI", 10),
+            text_color=self.colors.text_muted,
+            wraplength=360,
+            justify="left",
+        ).pack(anchor="w")
+
+    def _import_words_xlsx(self) -> None:
+        """H2 — Importe une liste de mots depuis Excel/CSV."""
+        from tkinter import filedialog
+        path = filedialog.askopenfilename(
+            filetypes=[("Excel/CSV", "*.xlsx *.xls *.csv"), ("Tous", "*.*")],
+            title="Selectionner un Excel/CSV de mots a surligner",
+        )
+        if not path:
+            return
+        try:
+            from ...modules.highlighter import load_words_from_xlsx
+            words = load_words_from_xlsx(path)
+            if not words:
+                self.log_warning("Aucun mot charge depuis le fichier")
+                return
+            # Vide la liste actuelle et reinjecte
+            for row in list(self.word_rows):
+                self._remove_word_row(row)
+            for w in words:
+                self._add_word_row()
+                if self.word_rows:
+                    last_row = self.word_rows[-1]
+                    last_row.word_var.set(w.word)
+                    # Choisir un nom de couleur predefini si possible
+                    last_row.color_var.set(self._color_label_for_hex(w.color))
+            self.log_success(f"{len(words)} mot(s) charge(s) depuis {Path(path).name}")
+        except Exception as e:  # noqa: BLE001
+            self.log_error(f"Echec import : {e}")
+
+    @staticmethod
+    def _color_label_for_hex(hex_color: str) -> str:
+        """Mapping hex -> label palette (fallback Jaune)."""
+        try:
+            from ...modules.highlighter import COLOR_PALETTES
+            inverse = {v: k for k, v in COLOR_PALETTES.items()}
+            return inverse.get(hex_color.lower(), "Jaune")
+        except Exception:  # noqa: BLE001
+            return "Jaune"
+
     def _on_files_changed(self, files: list[str]) -> None:
         """Handle files changed.
 
@@ -462,11 +605,6 @@ class HighlighterPage(BasePage):
             self.log_warning("Aucun fichier sélectionné")
             return
 
-        words_colors = self._get_words_and_colors()
-        if not words_colors:
-            self.log_warning("Aucun mot à surligner défini")
-            return
-
         # ------ Tk var snapshots (must happen on the UI thread) ----------
         case_sensitive = bool(self.case_sensitive.get())
         whole_word = bool(self.whole_word.get())
@@ -474,17 +612,60 @@ class HighlighterPage(BasePage):
         dest_dir = self.destination_panel.get_output_dir() if self.destination_panel is not None else None
         files_snapshot = list(self.files)
 
-        # Build HighlightWord objects here too, so the worker receives
-        # plain dataclasses and never has to touch a Tk widget.
-        highlight_words: list[HighlightWord] = [
-            HighlightWord(
-                word=w,
-                color=c,
-                case_sensitive=case_sensitive,
-                whole_word=whole_word,
-            )
-            for w, c in words_colors
-        ]
+        # Audit Lot — snapshots des modes alternatifs
+        style = self.annot_style.get() if hasattr(self, "annot_style") else "highlight"
+        profile_name = self.builtin_profile.get() if hasattr(self, "builtin_profile") else ""
+        ner_mode = bool(self.ner_mode.get()) if hasattr(self, "ner_mode") else False
+        named_pattern = self.named_pattern.get().strip() if hasattr(self, "named_pattern") else ""
+
+        # Determine quel mode actif (priorite : named > ner > profile > liste manuelle)
+        mode = "manual"
+        if named_pattern:
+            mode = "named_groups"
+        elif ner_mode:
+            mode = "ner"
+        elif profile_name:
+            mode = "profile"
+
+        if mode == "manual":
+            words_colors = self._get_words_and_colors()
+            if not words_colors:
+                self.log_warning("Aucun mot à surligner défini")
+                return
+            highlight_words: list[HighlightWord] = [
+                HighlightWord(
+                    word=w,
+                    color=c,
+                    case_sensitive=case_sensitive,
+                    whole_word=whole_word,
+                    style=style,
+                )
+                for w, c in words_colors
+            ]
+        else:
+            highlight_words = []  # ignore en modes alternatifs
+
+        # En mode named_groups : on extrait les couleurs des lignes
+        # (1re ligne = 1er groupe nomme dans l'ordre)
+        named_colors: dict[str, str] = {}
+        if mode == "named_groups":
+            words_colors = self._get_words_and_colors()
+            import re
+            try:
+                pat = re.compile(named_pattern)
+                group_names = list(pat.groupindex)
+            except re.error as e:
+                self.log_error(f"Regex invalide : {e}")
+                return
+            if not group_names:
+                self.log_error("Le pattern ne contient aucun groupe nomme (?P<name>...)")
+                return
+            # Mapping group_name -> color depuis word_rows (par index)
+            for i, name in enumerate(group_names):
+                if i < len(words_colors):
+                    named_colors[name] = words_colors[i][1]
+                else:
+                    named_colors[name] = "#FFFF00"
 
         self.start_processing(
             self._execute_highlighting,
@@ -492,6 +673,10 @@ class HighlighterPage(BasePage):
             files=files_snapshot,
             suffix=suffix,
             output_dir=dest_dir,
+            mode=mode,
+            profile_name=profile_name,
+            named_pattern=named_pattern,
+            named_colors=named_colors,
         )
 
     def _execute_highlighting(
@@ -502,6 +687,11 @@ class HighlighterPage(BasePage):
         output_dir: str | None,
         progress_callback=None,
         is_cancelled=None,
+        # Audit Lot — modes alternatifs (defaults retrocompatibles)
+        mode: str = "manual",
+        profile_name: str = "",
+        named_pattern: str = "",
+        named_colors: dict[str, str] | None = None,
     ):
         """Execute highlighting in background.
 
@@ -511,12 +701,25 @@ class HighlighterPage(BasePage):
             output_dir: snapshot of the user-chosen output dir, or
                 ``None`` to write each result next to its source file
                 (``Path(input).parent``).
+            mode: ``"manual"`` (defaut) | ``"profile"`` | ``"ner"``
+                | ``"named_groups"``.
         """
         results = []
         total = len(files)
+        named_colors = named_colors or {}
 
-        if total == 0 or not highlight_words:
+        if total == 0:
             return results
+
+        # En mode manual il faut des highlight_words
+        if mode == "manual" and not highlight_words:
+            return results
+
+        # Resolution du profil (mode profile)
+        profile = None
+        if mode == "profile" and profile_name:
+            from ...modules.highlight_profiles import builtin_profiles
+            profile = builtin_profiles().get(profile_name)
 
         for i, file_path in enumerate(files):
             if is_cancelled and is_cancelled():
@@ -533,7 +736,29 @@ class HighlighterPage(BasePage):
                 parent_dir = Path(file_path).parent
                 output_path = os.path.join(parent_dir, f"{base_name}{suffix}.pdf")
 
-            # Process file
+            # Dispatch selon le mode
+            if mode == "profile" and profile is not None:
+                result = self.highlighter.highlight_with_profile(
+                    file_path, output_path, profile,
+                )
+                results.append(result)
+                continue
+            if mode == "ner":
+                result = self.highlighter.highlight_with_entities(
+                    file_path, output_path,
+                )
+                results.append(result)
+                continue
+            if mode == "named_groups":
+                result = self.highlighter.highlight_named_groups(
+                    file_path, output_path,
+                    pattern=named_pattern,
+                    group_colors=named_colors,
+                )
+                results.append(result)
+                continue
+
+            # Mode manual standard
             result = self.highlighter.highlight_words(
                 file_path,
                 output_path,
