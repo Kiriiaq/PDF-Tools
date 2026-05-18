@@ -310,39 +310,37 @@ class PDFRenamer:
         return last_names[0] if last_names else "Unknown"
 
     def build_filename(self, metadata: PDFMetadataExtended, template: str = "{YYYY} - {A3etal} - {T}") -> str:
-        """Build filename from metadata using template."""
-        filename = template
+        """Build filename from metadata using template.
 
-        # Year tags
-        filename = filename.replace("{YYYY}", metadata.year or "XXXX")
-        filename = filename.replace("{YY}", metadata.year[-2:] if metadata.year else "XX")
-
-        # Month tags
-        filename = filename.replace("{MM}", metadata.month or "XX")
-        month_abbr = self.MONTHS.get(metadata.month, "XXX")
-        filename = filename.replace("{MMM}", month_abbr)
-
-        # Author tags
-        filename = filename.replace("{A1}", self._get_author_str(metadata.authors, "A1"))
-        filename = filename.replace("{A3}", self._get_author_str(metadata.authors, "A3"))
-        filename = filename.replace("{A3etal}", self._get_author_str(metadata.authors, "A3etal"))
-        filename = filename.replace("{Aall}", self._get_author_str(metadata.authors, "Aall"))
-
-        # Title tags
-        title = metadata.title or metadata.original_filename
-        filename = filename.replace("{T}", title)
-        filename = filename.replace("{Tshort}", title[:50] if title else "Untitled")
-
-        # Journal tags
-        filename = filename.replace("{J}", metadata.journal or "")
-        filename = filename.replace("{Jabbr}", metadata.journal_abbr or "")
-
-        # DOI tag
-        filename = filename.replace("{DOI}", metadata.doi.replace("/", "_") if metadata.doi else "")
-
-        # Extension tag
-        ext = Path(metadata.original_filename).suffix
-        filename = filename.replace("{EXT}", ext)
+        Audit Lot — Phase 6 (R4) : si le template contient un token
+        conditionnel (``{var?sep}``, ``{var|"fallback"}``,
+        ``{[var]}``), ``render_template_conditional()`` est invoque
+        pour resoudre la syntaxe etendue.
+        """
+        # R4 — chemin conditionnel si syntax detectee
+        if "?" in template or "|" in template or "[" in template:
+            context = _metadata_to_context(metadata, self)
+            filename = render_template_conditional(template, context)
+        else:
+            # Chemin legacy (rapide, sans refactor pour conserver la perf)
+            filename = template
+            filename = filename.replace("{YYYY}", metadata.year or "XXXX")
+            filename = filename.replace("{YY}", metadata.year[-2:] if metadata.year else "XX")
+            filename = filename.replace("{MM}", metadata.month or "XX")
+            month_abbr = self.MONTHS.get(metadata.month, "XXX")
+            filename = filename.replace("{MMM}", month_abbr)
+            filename = filename.replace("{A1}", self._get_author_str(metadata.authors, "A1"))
+            filename = filename.replace("{A3}", self._get_author_str(metadata.authors, "A3"))
+            filename = filename.replace("{A3etal}", self._get_author_str(metadata.authors, "A3etal"))
+            filename = filename.replace("{Aall}", self._get_author_str(metadata.authors, "Aall"))
+            title = metadata.title or metadata.original_filename
+            filename = filename.replace("{T}", title)
+            filename = filename.replace("{Tshort}", title[:50] if title else "Untitled")
+            filename = filename.replace("{J}", metadata.journal or "")
+            filename = filename.replace("{Jabbr}", metadata.journal_abbr or "")
+            filename = filename.replace("{DOI}", metadata.doi.replace("/", "_") if metadata.doi else "")
+            ext = Path(metadata.original_filename).suffix
+            filename = filename.replace("{EXT}", ext)
 
         # Sanitize filename
         filename = FileUtils.sanitize_filename(filename)
@@ -471,3 +469,204 @@ class PDFRenamer:
         except Exception as e:
             self.logger.error(f"Failed to save abbreviations: {e}", "Renamer")
             return False
+
+    # ============================================================
+    # ===== Audit Lot — Phase 6 : R1/R7/R8/R10 ===================
+    # ============================================================
+
+    def enrich_via_crossref(
+        self,
+        metadata: PDFMetadataExtended,
+        email: str = "contact@pdftools.app",
+    ) -> PDFMetadataExtended:
+        """R1 — Enrichit metadata via CrossRef si DOI present.
+
+        Mute ``metadata`` en place et retourne la reference. Fallback
+        silencieux en cas d'erreur reseau (les valeurs locales restent).
+        """
+        try:
+            from . import crossref as cr
+
+            return cr.enrich_metadata(metadata, email=email)
+        except Exception as e:  # noqa: BLE001
+            self.logger.warning(f"CrossRef enrichment failed: {e}", "Renamer")
+            return metadata
+
+    def rename_with_tree(
+        self,
+        input_path: str,
+        output_root: str,
+        template: str = "{YYYY}/{Jabbr}/{A3etal}_{Tshort}.pdf",
+        mode: str = "copy",
+        use_crossref: bool = False,
+    ) -> RenameResult:
+        """R7 — Renomme et range dans une arborescence selon template.
+
+        Args:
+            output_root: dossier racine ou creer l'arborescence.
+            template: peut contenir des ``/`` qui creent des sous-dossiers.
+            mode: ``"copy"`` (sur) ou ``"move"`` (efficace).
+            use_crossref: si True, enrichit via R1 avant de construire.
+        """
+        import shutil
+
+        result = RenameResult(success=False, input_path=input_path, original_name=os.path.basename(input_path))
+        try:
+            metadata = self.extract_metadata(input_path)
+            if use_crossref and metadata.doi:
+                metadata = self.enrich_via_crossref(metadata)
+            result.metadata = metadata
+
+            # Le template peut contenir des "/"
+            relative = self.build_filename(metadata, template)
+            target = Path(output_root) / relative
+
+            # Assurer l'extension .pdf
+            if not str(target).lower().endswith(".pdf"):
+                target = target.with_suffix(".pdf")
+
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target = Path(FileUtils.get_unique_path(str(target)))
+
+            if mode == "move":
+                shutil.move(input_path, str(target))
+            else:
+                shutil.copy2(input_path, str(target))
+
+            result.success = True
+            result.output_path = str(target)
+            result.new_name = target.name
+        except Exception as e:  # noqa: BLE001
+            result.error = str(e)
+            self.logger.error(f"rename_with_tree failed: {e}", "Renamer")
+        return result
+
+    def find_duplicates(
+        self,
+        files: list[str],
+        level: str = "hash",
+    ) -> list[list[str]]:
+        """R8 — Detecte les doublons / quasi-doublons d'une liste de PDFs.
+
+        Args:
+            level: ``"hash"`` | ``"doi"`` | ``"title"`` | ``"text"``.
+
+        Returns:
+            Liste de groupes (chaque groupe = liste de chemins).
+        """
+        try:
+            from . import dedup
+
+            return dedup.find_duplicates(files, level=level, renamer=self)
+        except Exception as e:  # noqa: BLE001
+            self.logger.error(f"find_duplicates failed: {e}", "Renamer")
+            return []
+
+    def export_bibtex(
+        self,
+        metadatas: list[PDFMetadataExtended],
+        output_path: str,
+        entry_type: str = "article",
+    ) -> bool:
+        """R10 — Exporte une liste de metadonnees vers BibTeX."""
+        try:
+            from . import biblio
+
+            return biblio.export_bibtex(metadatas, output_path, entry_type=entry_type)
+        except Exception as e:  # noqa: BLE001
+            self.logger.error(f"export_bibtex failed: {e}", "Renamer")
+            return False
+
+    def export_ris(self, metadatas: list[PDFMetadataExtended], output_path: str) -> bool:
+        """R10 — Exporte vers RIS (Mendeley/EndNote compatible)."""
+        try:
+            from . import biblio
+
+            return biblio.export_ris(metadatas, output_path)
+        except Exception as e:  # noqa: BLE001
+            self.logger.error(f"export_ris failed: {e}", "Renamer")
+            return False
+
+    def export_csl_json(self, metadatas: list[PDFMetadataExtended], output_path: str) -> bool:
+        """R10 — Exporte vers CSL-JSON (Zotero compatible)."""
+        try:
+            from . import biblio
+
+            return biblio.export_csl_json(metadatas, output_path)
+        except Exception as e:  # noqa: BLE001
+            self.logger.error(f"export_csl_json failed: {e}", "Renamer")
+            return False
+
+
+# ============================================================
+# Audit Lot — R4 : Templates conditionnels (module-level)
+# ============================================================
+
+_TOKEN_RE = re.compile(r"\{([^{}]+)\}")
+
+
+def render_template_conditional(template: str, context: dict[str, str]) -> str:
+    """R4 — Resout les templates avec syntaxe etendue.
+
+    Syntaxes supportees :
+        - ``{var}`` : substitution standard
+        - ``{var?sep}`` : suffixe ``sep`` rendu seulement si var non vide
+        - ``{?sep var}`` : prefixe ``sep`` rendu seulement si var non vide
+        - ``{[var]}`` : encadre par ``[ ]`` si var non vide, sinon vide
+        - ``{var|"fallback"}`` : valeur de repli si var vide
+    """
+
+    def replace(match: "re.Match[str]") -> str:
+        token = match.group(1).strip()
+
+        # Encadrant [var]
+        if token.startswith("[") and token.endswith("]"):
+            var = token[1:-1].strip()
+            val = str(context.get(var, "") or "")
+            return f"[{val}]" if val else ""
+
+        # Fallback {var|"texte"}
+        if "|" in token:
+            var, fallback = token.split("|", 1)
+            val = str(context.get(var.strip(), "") or "")
+            return val or fallback.strip().strip('"').strip("'")
+
+        # Prefixe {?sep var}
+        if token.startswith("?"):
+            rest = token[1:].lstrip()
+            if " " in rest:
+                sep, var = rest.split(None, 1)
+                val = str(context.get(var.strip(), "") or "")
+                return f"{sep}{val}" if val else ""
+
+        # Suffixe {var?sep}
+        if "?" in token:
+            var, sep = token.split("?", 1)
+            val = str(context.get(var.strip(), "") or "")
+            return f"{val}{sep}" if val else ""
+
+        # Standard
+        return str(context.get(token, "") or "")
+
+    return _TOKEN_RE.sub(replace, template)
+
+
+def _metadata_to_context(metadata: PDFMetadataExtended, renamer: "PDFRenamer") -> dict[str, str]:
+    """Convertit metadata vers un dict utilisable par les templates."""
+    title = metadata.title or metadata.original_filename
+    return {
+        "YYYY": metadata.year or "",
+        "YY": metadata.year[-2:] if metadata.year else "",
+        "MM": metadata.month or "",
+        "MMM": renamer.MONTHS.get(metadata.month, "") if metadata.month else "",
+        "A1": renamer._get_author_str(metadata.authors, "A1") if metadata.authors else "",
+        "A3": renamer._get_author_str(metadata.authors, "A3") if metadata.authors else "",
+        "A3etal": renamer._get_author_str(metadata.authors, "A3etal") if metadata.authors else "",
+        "Aall": renamer._get_author_str(metadata.authors, "Aall") if metadata.authors else "",
+        "T": title,
+        "Tshort": title[:50] if title else "",
+        "J": metadata.journal or "",
+        "Jabbr": metadata.journal_abbr or "",
+        "DOI": metadata.doi.replace("/", "_") if metadata.doi else "",
+        "EXT": Path(metadata.original_filename).suffix if metadata.original_filename else "",
+    }
