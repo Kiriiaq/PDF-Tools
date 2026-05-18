@@ -80,6 +80,25 @@ class OperationType(Enum):
     WEB_TO_PDF = "web_to_pdf"
     EXTRACT_FORM_FIELDS = "extract_form_fields"
     PDF_INFO = "pdf_info"
+    # ----- Audit Lot Phase 1 (T1-T4 conversions) -----
+    OCR = "ocr"
+    PDF_TO_EXCEL = "pdf_to_excel"
+    PDF_TO_MARKDOWN = "pdf_to_markdown"
+    PDF_TO_PDFA = "pdf_to_pdfa"
+    # ----- Audit Lot Phase 2 (T8-T11 organisation) -----
+    SPLIT_BY_BOOKMARKS = "split_by_bookmarks"
+    SPLIT_BY_SIZE = "split_by_size"
+    SPLIT_BY_PATTERN = "split_by_pattern"
+    NUP_IMPOSITION = "nup_imposition"
+    BOOKLET = "booklet"
+    # ----- Audit Lot Phase 3 (T22-T24 filigrane/meta) -----
+    WATERMARK_IMAGE = "watermark_image"
+    WATERMARK_REMOVE = "watermark_remove"
+    XMP_METADATA = "xmp_metadata"
+    # ----- Audit Lot Phase 7 (A4-A8 annotations programmatiques) -----
+    ANNOTATE_FROM_CSV = "annotate_from_csv"
+    FORM_BUILD = "form_build"
+    FORM_FILL = "form_fill"
 
 
 @dataclass
@@ -1339,3 +1358,55 @@ class PDFToolkit:
             info_result.error = str(e)
             self.logger.error(f"Export PDF info failed: {e}", "Toolkit")
             return info_result
+
+    # ============================================================
+    # ===== Audit Lot — Phase 1 : Conversions (T1-T4) ============
+    # ============================================================
+
+    def ocr_pdf(
+        self,
+        input_path: str,
+        output_path: str,
+        langs: str = "fra+eng",
+        dpi: int = 300,
+        force: bool = False,
+        progress_callback: Callable[[float, str], None] | None = None,
+        is_cancelled: Callable[[], bool] | None = None,
+    ) -> OperationResult:
+        """T1 — OCR un PDF scanne via Tesseract.
+
+        Ajoute un calque texte invisible sur les pages images-only,
+        rendant le PDF cherchable. Necessite Tesseract + Poppler
+        installes au niveau OS.
+        """
+        result = OperationResult(success=False, operation=OperationType.OCR, input_files=[input_path])
+        try:
+            from . import ocr as ocr_module
+
+            ocr_result = ocr_module.ocr_pdf(
+                input_path,
+                output_path,
+                langs=langs,
+                dpi=dpi,
+                force=force,
+                progress_callback=progress_callback,
+                is_cancelled=is_cancelled,
+            )
+            if ocr_result.success:
+                result.success = True
+                result.output_files = [output_path]
+                result.message = f"OCR: {ocr_result.pages_processed} page(s) traitee(s)"
+                result.details = {
+                    "pages_processed": ocr_result.pages_processed,
+                    "pages_skipped": ocr_result.pages_skipped,
+                    "confidence_avg": round(ocr_result.confidence_avg, 1),
+                }
+            else:
+                result.error = ocr_result.error
+        except ImportError as e:
+            result.error = f"OCR module non disponible: {e}"
+            self.logger.error(result.error, "Toolkit")
+        except Exception as e:
+            result.error = str(e)
+            self.logger.error(f"OCR failed: {e}", "Toolkit")
+        return result

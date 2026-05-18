@@ -40,8 +40,31 @@ unidecode>=1.3.0,<2.0.0
 # python-pptx>=0.6.21       # PDF -> PowerPoint
 # pdf2bib>=1.0.0            # extraction metadonnees academiques
 # pdf2doi>=1.0.0
-# pytesseract>=0.3.10       # OCR
+
+# T1 -- OCR (Audit Lot Phase 1)
+# Necessite Tesseract.exe + Poppler installes au niveau OS.
+# pytesseract>=0.3.10
 # pdf2image>=1.16.0
+
+# T2 -- PDF -> Excel (extraction de tables)
+# pdfplumber>=0.10.0
+
+# T3 -- PDF -> Markdown / HTML structure
+# pymupdf4llm>=0.0.10
+
+# T4 + T24 -- PDF/A et XMP metadata
+# pikepdf>=8.0.0
+
+# H3 + R8 -- Fuzzy matching et detection doublons
+# rapidfuzz>=3.0.0
+
+# R1 -- CrossRef / DOI enrichment
+# requests>=2.31.0
+
+# R10 -- Bibliographies BibTeX / RIS
+# bibtexparser>=1.4.0
+# rispy>=0.9.0
+
 # weasyprint>=60.0          # web -> PDF (alternative 1)
 # pdfkit>=1.0.0             # web -> PDF (alternative 2)
 # playwright>=1.40.0        # web -> PDF (alternative 3, recommandee)
