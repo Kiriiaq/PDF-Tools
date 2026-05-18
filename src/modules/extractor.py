@@ -116,6 +116,134 @@ class ExtractedAnnotation:
     rich_text: str
 
 
+# ============================================================
+# Audit Lot — Phase 4 (E9) : URI handler & liens retour PDF
+# ============================================================
+from urllib.parse import quote
+
+
+def build_pdftools_link(pdf_path: str, page: int, zoom: str = "fit") -> str:
+    """E9 — Construit une URI ``pdftools://open?file=...&page=N``.
+
+    Necessite que l'utilisateur ait enregistre le handler URI via
+    :func:`register_uri_handler` (Windows uniquement).
+    """
+    abs_path = str(Path(pdf_path).resolve())
+    return f"pdftools://open?file={quote(abs_path)}&page={page}&zoom={zoom}"
+
+
+def build_file_link(pdf_path: str, page: int) -> str:
+    """E9 — Lien ``file:///`` ouvrable dans Acrobat / Edge.
+
+    Format universel (#page=N), pas besoin de handler enregistre.
+    """
+    abs_path = Path(pdf_path).resolve().as_posix()
+    return f"file:///{abs_path}#page={page}"
+
+
+def register_uri_handler(exe_path: str | None = None) -> bool:
+    """E9 — Enregistre le handler ``pdftools://`` dans le registre Windows.
+
+    Args:
+        exe_path: chemin vers ``PDFToolsPro.exe``. Si None, utilise
+            ``sys.executable`` (utile en dev).
+
+    Returns:
+        True si l'enregistrement a reussi.
+    """
+    import sys
+
+    if sys.platform != "win32":
+        return False
+    try:
+        import winreg
+
+        exe = exe_path or sys.executable
+        key_root = "Software\\Classes\\pdftools"
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key_root) as k:
+            winreg.SetValue(k, "", winreg.REG_SZ, "URL:PDF Tools Pro")
+            winreg.SetValueEx(k, "URL Protocol", 0, winreg.REG_SZ, "")
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, f"{key_root}\\shell\\open\\command") as k:
+            winreg.SetValue(k, "", winreg.REG_SZ, f'"{exe}" --open-uri "%1"')
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+# ============================================================
+# Audit Lot — Phase 4 (E3) : Mapping couleur -> categorie
+# ============================================================
+#
+# Mapping par defaut (academique francais). L'utilisateur peut
+# surcharger via :meth:`PDFExtractor.set_color_labels`.
+DEFAULT_COLOR_LABELS: dict[str, str] = {
+    "#ffff00": "Important",
+    "#90ee90": "Definition",
+    "#ffa500": "Question",
+    "#ff6b6b": "A verifier",
+    "#add8e6": "Citation",
+    "#dda0dd": "Methode",
+    "#ffc0cb": "Exemple",
+    "#fafad2": "Resume",
+}
+
+
+@dataclass
+class AnnotationFilter:
+    """E5 — Filtres combinables pour ``ExtractionResult.filter()``.
+
+    Tous les champs sont optionnels (None = pas de filtrage).
+    Logique : AND entre les criteres definis.
+    """
+
+    authors: set[str] | None = None
+    types: set[str] | None = None
+    pages: set[int] | None = None
+    colors: set[str] | None = None
+    date_from: datetime | None = None
+    date_to: datetime | None = None
+    content_regex: str | None = None
+
+    def __post_init__(self) -> None:
+        self._compiled_regex = re.compile(self.content_regex) if self.content_regex else None
+
+    def accepts(self, annot: "ExtractedAnnotation") -> bool:
+        """Indique si une annotation passe les filtres."""
+        if self.authors and annot.author not in self.authors:
+            return False
+        if self.types and annot.type not in self.types:
+            return False
+        if self.pages and annot.page not in self.pages:
+            return False
+        if self.colors:
+            col = (annot.color or "").lower()
+            if col not in {c.lower() for c in self.colors}:
+                return False
+        if self._compiled_regex and not self._compiled_regex.search(annot.content or ""):
+            return False
+        if self.date_from or self.date_to:
+            dt = _try_parse_date(annot.modified or annot.created)
+            if dt is None:
+                return False
+            if self.date_from and dt < self.date_from:
+                return False
+            if self.date_to and dt > self.date_to:
+                return False
+        return True
+
+
+def _try_parse_date(s: str) -> datetime | None:
+    """Tente de parser un format date PDF deja normalise."""
+    if not s:
+        return None
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d"):
+        try:
+            return datetime.strptime(s, fmt)
+        except ValueError:
+            continue
+    return None
+
+
 @dataclass
 class ExtractionResult:
     """Result of annotation extraction."""
@@ -127,6 +255,24 @@ class ExtractionResult:
     annotations: list[ExtractedAnnotation] = field(default_factory=list)
     screenshots: list[str] = field(default_factory=list)
     error: str = ""
+
+    def filter(self, f: AnnotationFilter) -> "ExtractionResult":
+        """E5 — Retourne un nouveau resultat filtre.
+
+        Le resultat original n'est pas modifie. ``annotation_count``
+        est recalcule, mais ``screenshots`` est conserve tel quel
+        (les vignettes ne sont pas re-tirees).
+        """
+        kept = [a for a in self.annotations if f.accepts(a)]
+        return ExtractionResult(
+            success=self.success,
+            input_path=self.input_path,
+            output_path=self.output_path,
+            annotation_count=len(kept),
+            annotations=kept,
+            screenshots=list(self.screenshots),
+            error=self.error,
+        )
 
 
 class PDFExtractor:
@@ -571,6 +717,133 @@ class PDFExtractor:
 
         except Exception as e:
             self.logger.error(f"Failed to export to JSON: {e}", "Extractor")
+            return False
+
+    # ============================================================
+    # ===== Audit Lot — Phase 4 (E2/E3/E9) =======================
+    # ============================================================
+
+    @staticmethod
+    def _normalize_color(hex_value: str | None) -> str:
+        """Normalise une couleur en hex minuscule sans alpha."""
+        if not hex_value:
+            return ""
+        h = hex_value.lower().lstrip("#")
+        if len(h) == 8:  # alpha en suffix
+            h = h[:6]
+        return "#" + h if h else ""
+
+    @staticmethod
+    def group_by_color(
+        annotations: list[ExtractedAnnotation],
+        mapping: dict[str, str] | None = None,
+    ) -> dict[str, list[ExtractedAnnotation]]:
+        """E3 — Regroupe les annotations par categorie de couleur.
+
+        Args:
+            mapping: dict ``{hex_color: label}``. Si None, utilise
+                :data:`DEFAULT_COLOR_LABELS`.
+
+        Returns:
+            ``{label: [annotation, ...]}`` ; categorie ``"Autre"``
+            pour les couleurs non mappees.
+        """
+        mapping = {k.lower(): v for k, v in (mapping or DEFAULT_COLOR_LABELS).items()}
+        out: dict[str, list[ExtractedAnnotation]] = {}
+        for a in annotations:
+            col = PDFExtractor._normalize_color(a.color)
+            label = mapping.get(col, "Autre")
+            out.setdefault(label, []).append(a)
+        return out
+
+    @staticmethod
+    def _color_tag(color: str | None, mapping: dict[str, str] | None = None) -> str:
+        """Convertit une couleur en tag Markdown sans espaces."""
+        label = "color"
+        if color:
+            mapping = mapping or DEFAULT_COLOR_LABELS
+            normalized = PDFExtractor._normalize_color(color)
+            label = mapping.get(normalized, "color")
+        # Markdown tag : pas d'espace, lowercase
+        return "#" + re.sub(r"\s+", "-", label).lower()
+
+    def export_to_markdown(
+        self,
+        result: ExtractionResult,
+        output_path: str,
+        flavor: str = "obsidian",
+        color_labels: dict[str, str] | None = None,
+        use_pdftools_links: bool = False,
+    ) -> bool:
+        """E2 — Exporte les annotations vers Markdown / Obsidian / Notion.
+
+        Args:
+            flavor: ``"obsidian"`` | ``"notion"`` | ``"standard"``.
+            color_labels: surcharge le mapping couleur->categorie.
+            use_pdftools_links: utilise les URI ``pdftools://`` (E9)
+                pour les liens vers les pages. Sinon ``file:///...``.
+        """
+        try:
+            lines: list[str] = []
+            base = Path(result.input_path).name
+            # YAML frontmatter
+            lines.extend(
+                [
+                    "---",
+                    f'source: "{base}"',
+                    f"extracted: {datetime.now():%Y-%m-%d}",
+                    f"annotations: {result.annotation_count}",
+                    f"flavor: {flavor}",
+                    "---",
+                    "",
+                    f"# Annotations — {Path(result.input_path).stem}",
+                    "",
+                ]
+            )
+
+            mapping = color_labels or DEFAULT_COLOR_LABELS
+
+            # Groupage par page
+            by_page: dict[int, list[ExtractedAnnotation]] = {}
+            for a in result.annotations:
+                by_page.setdefault(a.page, []).append(a)
+
+            for page in sorted(by_page.keys()):
+                if use_pdftools_links:
+                    link = build_pdftools_link(result.input_path, page)
+                    lines.append(f"## [Page {page}]({link})")
+                else:
+                    link = build_file_link(result.input_path, page)
+                    lines.append(f"## [Page {page}]({link})")
+                lines.append("")
+
+                for a in by_page[page]:
+                    tag = self._color_tag(a.color, mapping)
+                    label = mapping.get(self._normalize_color(a.color), "")
+                    header = f"{a.author or 'anonyme'}"
+                    if label:
+                        header += f" · {label}"
+                    if flavor == "obsidian":
+                        lines.append(f"> [!quote] {header}")
+                        for content_line in (a.content or "").splitlines() or [""]:
+                            lines.append(f"> {content_line}")
+                        lines.append("")
+                        lines.append(f"Tags: {tag} #{a.type.lower()}")
+                    elif flavor == "notion":
+                        lines.append(f"**{header}**")
+                        lines.append(f"> {a.content or ''}")
+                        lines.append(f"_Tags: {tag} #{a.type.lower()}_")
+                    else:  # standard
+                        lines.append(f"**{header}**")
+                        lines.append(f"> {a.content or ''}")
+                        lines.append(f"`{tag}` `#{a.type.lower()}`")
+                    lines.append("")
+
+            Path(output_path).write_text("\n".join(lines), encoding="utf-8")
+            self.logger.success(f"Markdown exporte vers {output_path}", "Extractor")
+            return True
+        except Exception as e:  # noqa: BLE001
+            self.logger.error(f"Export Markdown echoue: {e}", "Extractor")
             return False
 
     def create_review_template(
