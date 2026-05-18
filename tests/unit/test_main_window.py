@@ -75,17 +75,16 @@ class TestHeaderCleanup:
 
 
 class TestPageRegistry:
-    def test_seven_pages_registered(self, main_window):
-        # toolkit / extractor / highlighter / annotator / renamer / audit / help
-        # Audit Lot — branche feat/audit-implementations ajoute 'audit'
-        # comme 6e page navigable (entre renamer et help dans le sidebar).
+    def test_six_pages_registered(self, main_window):
+        # toolkit / extractor / highlighter / annotator / renamer / help
+        # Audit Lot v2 — les 33 features audit sont integrees nativement
+        # dans les 5 pages existantes (pas de page separee).
         assert set(main_window.pages.keys()) == {
             "toolkit",
             "extractor",
             "highlighter",
             "annotator",
             "renamer",
-            "audit",
             "help",
         }
 
@@ -95,9 +94,7 @@ class TestPageRegistry:
 
 class TestNavigation:
     def test_select_each_page(self, main_window):
-        for page_id in (
-            "toolkit", "extractor", "highlighter", "annotator", "renamer", "audit", "help",
-        ):
+        for page_id in ("toolkit", "extractor", "highlighter", "annotator", "renamer", "help"):
             main_window.select_page(page_id)
             assert main_window.current_page is main_window.pages[page_id]
 

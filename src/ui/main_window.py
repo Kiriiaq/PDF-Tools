@@ -11,7 +11,6 @@ from .components.destination_panel import DestinationPanel
 from .components.log_panel import LogPanel
 from .components.sidebar import DEFAULT_SIDEBAR_ITEMS, Sidebar
 from .pages.annotator_page import AnnotatorPage
-from .pages.audit_features_page import AuditFeaturesPage
 from .pages.base_page import BasePage
 from .pages.extractor_page import ExtractorPage
 from .pages.help_page import HelpPage
@@ -452,12 +451,7 @@ class MainWindow(ctk.CTk):
             "toolkit": {
                 "class": ToolkitPage,
                 "title": "Boîte à outils PDF",
-                "desc": "Compression, fusion, extraction, conversion et plus",
-            },
-            "audit": {
-                "class": AuditFeaturesPage,
-                "title": "Audit features",
-                "desc": "33 nouvelles features de l'audit (T1-A8)",
+                "desc": "Compression, fusion, extraction, conversion et plus (incl. T1-T4, T8-T11, T22-T24)",
             },
             "help": {"class": HelpPage, "title": "Aide", "desc": "Documentation et support"},
         }

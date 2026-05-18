@@ -237,10 +237,9 @@ class Sidebar(ctk.CTkFrame):
 
 # Default sidebar items
 DEFAULT_SIDEBAR_ITEMS = [
-    SidebarItem("toolkit", "Boîte à outils", "🧰", "Opérations PDF avancées (Ctrl+1)"),
-    SidebarItem("extractor", "Extracteur", "📤", "Extraire les annotations des PDFs (Ctrl+2)"),
-    SidebarItem("highlighter", "Surlignage", "🖍", "Surligner des mots dans les PDFs (Ctrl+3)"),
-    SidebarItem("annotator", "Annotateur", "📝", "Ajouter des annotations aux PDFs (Ctrl+4)"),
-    SidebarItem("renamer", "Renommeur", "🏷", "Renommer intelligemment les PDFs (Ctrl+5)"),
-    SidebarItem("audit", "Audit features", "⚡", "33 nouvelles features de l'audit (T1-A8)"),
+    SidebarItem("toolkit", "Boîte à outils", "🧰", "Opérations PDF avancées — incl. OCR, PDF/A, splits avancés, filigrane image, XMP (Ctrl+1)"),
+    SidebarItem("extractor", "Extracteur", "📤", "Extraire les annotations — incl. Markdown, filtres, URI handler (Ctrl+2)"),
+    SidebarItem("highlighter", "Surlignage", "🖍", "Surligner — incl. profils multi-listes, NER auto, regex named groups, 4 styles (Ctrl+3)"),
+    SidebarItem("annotator", "Annotateur", "📝", "Annoter — incl. notes ancrées, batch CSV, remplissage formulaires (Ctrl+4)"),
+    SidebarItem("renamer", "Renommeur", "🏷", "Renommer — incl. CrossRef, arborescence auto, exports biblio (Ctrl+5)"),
 ]
