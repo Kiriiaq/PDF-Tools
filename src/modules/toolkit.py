@@ -1555,3 +1555,159 @@ class PDFToolkit:
             result.error = str(e)
             self.logger.error(f"PDF/A conversion failed: {e}", "Toolkit")
         return result
+
+    # ============================================================
+    # ===== Audit Lot — Phase 2 : Organisation (T8-T11) ==========
+    # ============================================================
+
+    def split_by_bookmarks(
+        self,
+        input_path: str,
+        output_dir: str,
+        level: int = 1,
+        name_prefix: str = "",
+        progress_callback: Callable[[float, str], None] | None = None,
+        is_cancelled: Callable[[], bool] | None = None,
+    ) -> OperationResult:
+        """T8 — Decoupe un PDF selon ses signets a un niveau donne."""
+        result = OperationResult(
+            success=False, operation=OperationType.SPLIT_BY_BOOKMARKS, input_files=[input_path]
+        )
+        try:
+            from . import page_organizer as po
+
+            split_res = po.split_by_bookmarks(
+                input_path, output_dir, level=level, name_prefix=name_prefix,
+                progress_callback=progress_callback, is_cancelled=is_cancelled,
+            )
+            result.success = split_res.success
+            result.output_files = split_res.output_files
+            result.error = split_res.error
+            result.details = split_res.details
+            if split_res.success:
+                result.message = f"Decoupe en {len(split_res.output_files)} fichier(s) par signets"
+        except Exception as e:  # noqa: BLE001
+            result.error = str(e)
+            self.logger.error(f"Split by bookmarks failed: {e}", "Toolkit")
+        return result
+
+    def split_by_size(
+        self,
+        input_path: str,
+        output_dir: str,
+        max_mb: float = 25,
+        progress_callback: Callable[[float, str], None] | None = None,
+        is_cancelled: Callable[[], bool] | None = None,
+    ) -> OperationResult:
+        """T9 — Decoupe un PDF en parts dont chacune <= ``max_mb`` Mo."""
+        result = OperationResult(
+            success=False, operation=OperationType.SPLIT_BY_SIZE, input_files=[input_path]
+        )
+        try:
+            from . import page_organizer as po
+
+            split_res = po.split_by_size(
+                input_path, output_dir, max_mb=max_mb,
+                progress_callback=progress_callback, is_cancelled=is_cancelled,
+            )
+            result.success = split_res.success
+            result.output_files = split_res.output_files
+            result.error = split_res.error
+            result.details = split_res.details
+            if split_res.success:
+                result.message = f"Decoupe en {len(split_res.output_files)} part(s) <= {max_mb} Mo"
+        except Exception as e:  # noqa: BLE001
+            result.error = str(e)
+            self.logger.error(f"Split by size failed: {e}", "Toolkit")
+        return result
+
+    def split_by_pattern(
+        self,
+        input_path: str,
+        output_dir: str,
+        pattern: str,
+        name_template: str = "{1}",
+        progress_callback: Callable[[float, str], None] | None = None,
+        is_cancelled: Callable[[], bool] | None = None,
+    ) -> OperationResult:
+        """T10 — Decoupe a chaque page ou un regex est trouve."""
+        result = OperationResult(
+            success=False, operation=OperationType.SPLIT_BY_PATTERN, input_files=[input_path]
+        )
+        try:
+            from . import page_organizer as po
+
+            split_res = po.split_by_pattern(
+                input_path, output_dir, pattern=pattern, name_template=name_template,
+                progress_callback=progress_callback, is_cancelled=is_cancelled,
+            )
+            result.success = split_res.success
+            result.output_files = split_res.output_files
+            result.error = split_res.error
+            result.details = split_res.details
+            if split_res.success:
+                result.message = f"Decoupe en {len(split_res.output_files)} fichier(s) par pattern"
+        except Exception as e:  # noqa: BLE001
+            result.error = str(e)
+            self.logger.error(f"Split by pattern failed: {e}", "Toolkit")
+        return result
+
+    def make_nup(
+        self,
+        input_path: str,
+        output_path: str,
+        n: int = 4,
+        margin_pt: float = 14.17,
+        paper: str = "a4",
+        rtl: bool = False,
+        progress_callback: Callable[[float, str], None] | None = None,
+    ) -> OperationResult:
+        """T11 — Imposition N-up (2/4/6/8/9/16 pages par feuille)."""
+        result = OperationResult(
+            success=False, operation=OperationType.NUP_IMPOSITION, input_files=[input_path]
+        )
+        try:
+            from . import page_organizer as po
+
+            nup_res = po.make_nup(
+                input_path, output_path, n=n, margin_pt=margin_pt, paper=paper, rtl=rtl,
+                progress_callback=progress_callback,
+            )
+            result.success = nup_res.success
+            result.output_files = nup_res.output_files
+            result.error = nup_res.error
+            result.details = nup_res.details
+            if nup_res.success:
+                result.message = f"Imposition {n}-up generee"
+        except Exception as e:  # noqa: BLE001
+            result.error = str(e)
+            self.logger.error(f"N-up failed: {e}", "Toolkit")
+        return result
+
+    def make_booklet(
+        self,
+        input_path: str,
+        output_path: str,
+        paper: str = "a4",
+        progress_callback: Callable[[float, str], None] | None = None,
+    ) -> OperationResult:
+        """T11 — Reimposition booklet (impression livret recto-verso)."""
+        result = OperationResult(
+            success=False, operation=OperationType.BOOKLET, input_files=[input_path]
+        )
+        try:
+            from . import page_organizer as po
+
+            book_res = po.make_booklet(
+                input_path, output_path, paper=paper, progress_callback=progress_callback,
+            )
+            result.success = book_res.success
+            result.output_files = book_res.output_files
+            result.error = book_res.error
+            result.details = book_res.details
+            if book_res.success:
+                result.message = "Booklet genere"
+        except Exception as e:  # noqa: BLE001
+            result.error = str(e)
+            self.logger.error(f"Booklet failed: {e}", "Toolkit")
+        return result
