@@ -9,7 +9,24 @@ et le projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Unreleased] — branche `feat/audit-implementations`
 
-### Audit Lot — 33 nouvelles features, ~8 300 LoC, 14 commits
+### Audit Lot v2 — 33 features intégrées nativement dans l'UI
+
+**Pivot stratégique v2 :** les 33 features ne sont plus accessibles via
+une page séparée "Audit features" — elles sont **intégrées directement
+dans les 5 pages métier** existantes (Toolkit, Extracteur, Surlignage,
+Renommeur, Annotateur). L'utilisateur trouve donc l'OCR dans la
+boîte à outils, le NER dans le surligneur, CrossRef dans le renommeur,
+etc. — pas de console power-user séparée.
+
+#### Intégrations UI natives
+
+| Page | Features audit intégrées |
+|------|---------------------------|
+| **Toolkit** | T1 OCR · T2 PDF→Excel · T3 PDF→Markdown · T4 PDF/A · T8 Split signets · T9 Split taille · T10 Split regex · T11 N-up + Booklet · T22 Filigrane image · T23 Suppression filigrane · T24 XMP |
+| **Extracteur** | E2 Markdown (flavors Obsidian/Notion/Standard) · E5 Filtres auteur+regex · E9 Register URI handler |
+| **Surligneur** | H1 Profils builtin (académique/juridique/médical) · H2 Import Excel/CSV · H4 NER auto · H5 4 styles · H10 Regex named groups |
+| **Renommeur** | R1 Toggle CrossRef · R4 Templates conditionnels (auto) · R7 Mode arborescence · R10 Exports BibTeX/RIS/CSL-JSON |
+| **Annotateur** | A4 Notes ancrées · A5 Annotations depuis CSV · A7 Remplissage formulaires (batch) |
 
 Implémentation complète de la roadmap d'évolutions issue de l'audit
 stratégique (voir `audit_roadmap.html` et `audit_specs_detail.html`).
