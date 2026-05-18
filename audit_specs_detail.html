@@ -1,0 +1,2864 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF Tools Pro — Spécifications détaillées (30 features)</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --bg-elev: #161b22;
+    --bg-card: #1c2230;
+    --bg-code: #0a0e15;
+    --border: #2d3748;
+    --border-strong: #404a5e;
+    --fg: #e6edf3;
+    --fg-dim: #8b949e;
+    --fg-muted: #6e7681;
+    --accent: #f97316;
+    --accent-soft: rgba(249, 115, 22, 0.12);
+    --gold: #fbbf24;
+    --green: #10b981;
+    --yellow: #facc15;
+    --orange: #fb923c;
+    --red: #ef4444;
+    --blue: #3b82f6;
+    --purple: #a855f7;
+    --cyan: #22d3ee;
+    --pink: #ec4899;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--fg);
+    line-height: 1.6;
+    min-height: 100vh;
+    background-image:
+      radial-gradient(circle at 10% 0%, rgba(249, 115, 22, 0.06) 0%, transparent 40%),
+      radial-gradient(circle at 90% 100%, rgba(59, 130, 246, 0.05) 0%, transparent 40%);
+    background-attachment: fixed;
+  }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 32px 24px 96px; }
+
+  /* HEADER */
+  header.top {
+    padding: 48px 0 32px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 48px;
+  }
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--accent);
+    padding: 6px 12px;
+    background: var(--accent-soft);
+    border-radius: 999px;
+    margin-bottom: 16px;
+  }
+  .eyebrow::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    background: var(--accent);
+    border-radius: 50%;
+    box-shadow: 0 0 12px var(--accent);
+  }
+  h1 {
+    font-size: clamp(28px, 4vw, 42px);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    margin-bottom: 12px;
+    background: linear-gradient(135deg, #fff 0%, #94a3b8 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .subtitle {
+    font-size: 17px;
+    color: var(--fg-dim);
+    max-width: 800px;
+    margin-bottom: 16px;
+  }
+  .nav-back {
+    display: inline-block;
+    margin-top: 12px;
+    font-size: 13px;
+    color: var(--accent);
+    text-decoration: none;
+    padding: 6px 12px;
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    transition: all 0.15s ease;
+  }
+  .nav-back:hover { background: var(--accent-soft); }
+
+  /* TOC */
+  nav.toc {
+    position: sticky;
+    top: 12px;
+    background: rgba(22, 27, 34, 0.92);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 40px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    z-index: 10;
+  }
+  nav.toc a {
+    font-size: 11px;
+    color: var(--fg-dim);
+    text-decoration: none;
+    padding: 4px 9px;
+    border-radius: 5px;
+    font-family: "SF Mono", Monaco, Consolas, monospace;
+    font-weight: 500;
+    transition: all 0.15s ease;
+  }
+  nav.toc a:hover { background: var(--accent-soft); color: var(--accent); }
+  nav.toc .group {
+    padding: 4px 8px;
+    font-size: 10px;
+    color: var(--fg-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    font-weight: 700;
+    border-right: 1px solid var(--border);
+    margin-right: 4px;
+  }
+
+  /* MODULE HEADER */
+  .module-section {
+    margin-bottom: 64px;
+  }
+  .module-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 24px;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 12px 12px 0 0;
+    border-bottom: 2px solid var(--accent);
+  }
+  .module-icon {
+    width: 48px;
+    height: 48px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--accent-soft);
+    border-radius: 12px;
+    font-size: 24px;
+  }
+  .module-title {
+    font-size: 22px;
+    font-weight: 700;
+  }
+  .module-sub {
+    font-size: 13px;
+    color: var(--fg-dim);
+    margin-top: 2px;
+  }
+
+  /* SPEC CARD */
+  .spec {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-top: none;
+    overflow: hidden;
+    transition: all 0.2s ease;
+  }
+  .spec:last-child { border-radius: 0 0 12px 12px; }
+  .spec:hover { background: var(--bg-card); }
+  .spec-head {
+    display: grid;
+    grid-template-columns: 60px 1fr auto;
+    gap: 20px;
+    align-items: start;
+    padding: 24px;
+    border-bottom: 1px solid var(--border);
+  }
+  .spec-id {
+    font-family: "SF Mono", Monaco, Consolas, monospace;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--accent);
+    background: var(--accent-soft);
+    padding: 8px;
+    border-radius: 8px;
+    text-align: center;
+    line-height: 1.2;
+  }
+  .spec-title-block h3 {
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 6px;
+    letter-spacing: -0.01em;
+  }
+  .spec-tagline {
+    font-size: 14px;
+    color: var(--fg-dim);
+    line-height: 1.5;
+  }
+  .spec-badges {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: flex-end;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+  }
+  .badge-val-3 {
+    background: rgba(251, 191, 36, 0.12);
+    color: var(--gold);
+    border: 1px solid rgba(251, 191, 36, 0.3);
+  }
+  .badge-val-2 {
+    background: rgba(59, 130, 246, 0.12);
+    color: var(--blue);
+    border: 1px solid rgba(59, 130, 246, 0.25);
+  }
+  .badge-val-1 {
+    background: rgba(110, 118, 129, 0.15);
+    color: var(--fg-muted);
+    border: 1px solid var(--border);
+  }
+  .badge-effort {
+    background: rgba(255,255,255,0.03);
+    color: var(--fg-dim);
+    border: 1px solid var(--border);
+    font-family: "SF Mono", Monaco, Consolas, monospace;
+  }
+
+  /* SPEC BODY */
+  .spec-body {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0;
+  }
+  .block {
+    padding: 20px 24px;
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+  .block:nth-child(2n) { border-right: none; }
+  .block.full {
+    grid-column: 1 / -1;
+    border-right: none;
+  }
+  .block:last-child, .block:nth-last-child(2):nth-child(odd) {
+    border-bottom: none;
+  }
+  .block h4 {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--fg-muted);
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .block h4 .ico {
+    width: 22px;
+    height: 22px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 11px;
+  }
+  .block p {
+    font-size: 14px;
+    color: var(--fg);
+    margin-bottom: 10px;
+  }
+  .block ul, .block ol {
+    font-size: 13.5px;
+    color: var(--fg-dim);
+    padding-left: 18px;
+    margin-bottom: 8px;
+  }
+  .block li { margin-bottom: 4px; }
+  .block li strong { color: var(--fg); }
+  .block code {
+    background: var(--bg-code);
+    padding: 2px 6px;
+    border-radius: 4px;
+    color: var(--cyan);
+    font-family: "SF Mono", Monaco, Consolas, monospace;
+    font-size: 12.5px;
+    border: 1px solid var(--border);
+  }
+  pre {
+    background: var(--bg-code);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    overflow-x: auto;
+    font-family: "SF Mono", Monaco, Consolas, monospace;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--fg);
+    margin: 8px 0;
+  }
+  pre code {
+    background: transparent;
+    border: none;
+    padding: 0;
+    color: inherit;
+    font-size: inherit;
+  }
+  /* Syntax mini */
+  .k { color: var(--purple); }    /* keyword */
+  .s { color: var(--green); }     /* string */
+  .c { color: var(--fg-muted); font-style: italic; }  /* comment */
+  .f { color: var(--cyan); }      /* function */
+  .v { color: var(--fg); }        /* variable */
+  .n { color: var(--orange); }    /* number */
+  .t { color: var(--pink); }      /* type/class */
+
+  .footer-spec {
+    padding: 14px 24px;
+    background: rgba(0,0,0,0.2);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    font-size: 12.5px;
+    color: var(--fg-muted);
+    border-top: 1px solid var(--border);
+  }
+  .footer-spec span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .footer-spec strong { color: var(--fg-dim); }
+
+  .pill {
+    display: inline-block;
+    padding: 2px 8px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font-family: "SF Mono", Monaco, Consolas, monospace;
+    font-size: 11px;
+    color: var(--accent);
+    margin: 2px;
+  }
+
+  /* RESPONSIVE */
+  @media (max-width: 900px) {
+    .spec-body { grid-template-columns: 1fr; }
+    .block { border-right: none; }
+  }
+  @media (max-width: 720px) {
+    .wrap { padding: 20px 16px 64px; }
+    .spec-head { grid-template-columns: 1fr; }
+    .spec-badges { flex-direction: row; align-items: flex-start; }
+    nav.toc { position: static; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <span class="eyebrow">Spécifications détaillées · v1.0</span>
+  <h1>30 features développées en profondeur</h1>
+  <p class="subtitle">
+    Fiche technique par fonctionnalité : fonctionnel, stack technique, snippets, UX proposée, plan d'implémentation, dépendances et critères de succès. Tout ce qu'il faut pour passer au développement.
+  </p>
+  <a href="audit_roadmap.html" class="nav-back">← Retour à la roadmap</a>
+</header>
+
+<nav class="toc">
+  <span class="group">Toolkit</span>
+  <a href="#T1">T1</a><a href="#T2">T2</a><a href="#T3">T3</a><a href="#T4">T4</a>
+  <a href="#T8">T8</a><a href="#T9">T9</a><a href="#T10">T10</a><a href="#T11">T11</a>
+  <a href="#T22">T22</a><a href="#T23">T23</a><a href="#T24">T24</a>
+  <span class="group">Extracteur</span>
+  <a href="#E2">E2</a><a href="#E3">E3</a><a href="#E5">E5</a><a href="#E9">E9</a>
+  <span class="group">Surligneur</span>
+  <a href="#H1">H1</a><a href="#H2">H2</a><a href="#H3">H3</a><a href="#H4">H4</a>
+  <a href="#H5">H5</a><a href="#H6">H6</a><a href="#H9">H9</a><a href="#H10">H10</a>
+  <span class="group">Renommeur</span>
+  <a href="#R1">R1</a><a href="#R4">R4</a><a href="#R7">R7</a><a href="#R8">R8</a><a href="#R10">R10</a>
+  <span class="group">Annotateur</span>
+  <a href="#A4">A4</a><a href="#A5">A5</a><a href="#A6">A6</a><a href="#A7">A7</a><a href="#A8">A8</a>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- TOOLKIT - Conversions                                       -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section class="module-section">
+  <div class="module-header">
+    <span class="module-icon">🧰</span>
+    <div>
+      <div class="module-title">Toolkit — Conversions</div>
+      <div class="module-sub">T1 · T2 · T3 · T4</div>
+    </div>
+  </div>
+
+  <!-- T1 OCR -->
+  <article class="spec" id="T1">
+    <div class="spec-head">
+      <div class="spec-id">T1</div>
+      <div class="spec-title-block">
+        <h3>OCR intégré — Rendre cherchable un PDF scanné</h3>
+        <p class="spec-tagline">Détecter les pages images-only, lancer Tesseract en arrière-plan, réinjecter le calque texte invisible dans le PDF d'origine.</p>
+      </div>
+      <div class="spec-badges">
+        <span class="badge badge-val-3">⭐⭐⭐ Game-changer</span>
+        <span class="badge badge-effort">🟠 5–7 j</span>
+      </div>
+    </div>
+    <div class="spec-body">
+      <div class="block">
+        <h4><span class="ico">📌</span>Fonctionnel</h4>
+        <p>Convertir un PDF scanné (images-only) en PDF cherchable, sans altérer la mise en page d'origine.</p>
+        <ul>
+          <li>Détection automatique : page sans texte extractible <code>page.get_text().strip() == ""</code></li>
+          <li>Choix de langue : FR / EN / DE / multi (auto-détection paire)</li>
+          <li>Mode "force" pour retraiter même les PDFs déjà OCR</li>
+          <li>Conservation des images originales + ajout calque texte invisible</li>
+          <li>Confiance OCR exportable (utile pour QA documentaire)</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🔧</span>Stack technique</h4>
+        <p>Dépendances <strong>externes runtime</strong> (jamais embedded) :</p>
+        <ul>
+          <li><code>pytesseract</code> (wrapper Python) + <strong>Tesseract.exe</strong> installé via chocolatey ou wizard intégré</li>
+          <li><code>pdf2image</code> + <strong>Poppler</strong> pour rasterisation 300 DPI</li>
+          <li>PyMuPDF pour la <strong>réinjection du calque texte</strong> via <code>page.insert_textbox(rect, text, fontsize=0)</code></li>
+        </ul>
+        <pre><code><span class="k">def</span> <span class="f">ocr_pdf</span>(input_path, output_path, langs=<span class="s">"fra+eng"</span>):
+    doc = fitz.open(input_path)
+    <span class="k">for</span> page <span class="k">in</span> doc:
+        <span class="k">if</span> page.get_text().strip():
+            <span class="k">continue</span>  <span class="c"># déjà cherchable</span>
+        pix = page.get_pixmap(dpi=<span class="n">300</span>)
+        img = Image.frombytes(<span class="s">"RGB"</span>, (pix.width, pix.height), pix.samples)
+        data = pytesseract.image_to_data(img, lang=langs, output_type=Output.DICT)
+        <span class="k">for</span> i, txt <span class="k">in</span> enumerate(data[<span class="s">"text"</span>]):
+            <span class="k">if</span> txt.strip():
+                rect = fitz.Rect(data[<span class="s">"left"</span>][i], data[<span class="s">"top"</span>][i], ...)
+                page.insert_textbox(rect, txt, fontsize=<span class="n">0</span>, render_mode=<span class="n">3</span>)
+    doc.save(output_path)</code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🎨</span>UX proposée</h4>
+        <ul>
+          <li>Nouvelle entrée dans le menu <strong>Toolkit → Optimiser → OCR</strong></li>
+          <li>Wizard de première utilisation : détection Tesseract installé sinon <strong>lien download direct</strong></li>
+          <li>Combobox de langues avec téléchargement à la volée du <code>.traineddata</code> manquant</li>
+          <li>Sélecteur DPI (150 / 300 / 600) avec preview taille de sortie estimée</li>
+          <li>Indicateur de progression page par page (OCR est lent : ~2–5 s/page)</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">📋</span>Plan</h4>
+        <ol>
+          <li>Helper <code>_locate_tesseract()</code> : PATH + clés registre + dossier <code>%LOCALAPPDATA%/Tesseract</code></li>
+          <li>Module <code>src/modules/ocr.py</code> isolé (testable sans Tk)</li>
+          <li>OperationType.OCR + dispatch dans <code>ToolkitPage</code></li>
+          <li>Tests : corpus 3 PDFs scannés FR/EN/multi-page, baseline confidence ≥85%</li>
+          <li>Doc : section README + tooltip "Installer Tesseract"</li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer-spec">
+      <span><strong>Effort :</strong> 5–7 j</span>
+      <span><strong>Coût binaire :</strong> 0 (runtime externe)</span>
+      <span><strong>Dépendances :</strong> Tesseract.exe + Poppler installés</span>
+      <span><strong>Débloque :</strong> E10 (OCR annotations) · P6 (watch folder)</span>
+    </div>
+  </article>
+
+  <!-- T2 PDF→Excel -->
+  <article class="spec" id="T2">
+    <div class="spec-head">
+      <div class="spec-id">T2</div>
+      <div class="spec-title-block">
+        <h3>PDF → Excel — Extraction intelligente de tables</h3>
+        <p class="spec-tagline">Détecter les tableaux dans un PDF (avec ou sans bordures) et les exporter vers <code>.xlsx</code> en préservant la structure ligne/colonne.</p>
+      </div>
+      <div class="spec-badges">
+        <span class="badge badge-val-3">⭐⭐⭐ Game-changer</span>
+        <span class="badge badge-effort">🟠 4–6 j</span>
+      </div>
+    </div>
+    <div class="spec-body">
+      <div class="block">
+        <h4><span class="ico">📌</span>Fonctionnel</h4>
+        <p>Cibles métier : factures, relevés bancaires, rapports financiers, tableaux scientifiques.</p>
+        <ul>
+          <li>Détection automatique de tableaux (lattice : bordures · stream : alignement spatial)</li>
+          <li>1 tableau = 1 feuille Excel ; 1 PDF = 1 classeur multi-feuilles</li>
+          <li>Conservation types (nombres détectés vs strings)</li>
+          <li>Mode "preview avant export" pour ajuster la zone de détection</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🔧</span>Stack technique</h4>
+        <ul>
+          <li><strong>Primary :</strong> <code>pdfplumber</code> — natif Python, pur, pas de Java/Ghostscript</li>
+          <li><strong>Fallback complexe :</strong> <code>camelot-py</code> (lattice) — nécessite Ghostscript</li>
+          <li>Export via <code>openpyxl</code> (déjà installé)</li>
+        </ul>
+        <pre><code><span class="k">import</span> pdfplumber
+<span class="k">from</span> openpyxl <span class="k">import</span> Workbook
+
+<span class="k">def</span> <span class="f">pdf_to_excel</span>(pdf_path, xlsx_path):
+    wb = Workbook(); wb.remove(wb.active)
+    <span class="k">with</span> pdfplumber.open(pdf_path) <span class="k">as</span> pdf:
+        idx = <span class="n">1</span>
+        <span class="k">for</span> page <span class="k">in</span> pdf.pages:
+            tables = page.extract_tables(table_settings={
+                <span class="s">"vertical_strategy"</span>: <span class="s">"lines"</span>,
+                <span class="s">"horizontal_strategy"</span>: <span class="s">"lines"</span>,
+            })
+            <span class="k">for</span> tbl <span class="k">in</span> tables:
+                ws = wb.create_sheet(<span class="s">f"P{page.page_number}_T{idx}"</span>)
+                <span class="k">for</span> row <span class="k">in</span> tbl:
+                    ws.append([_coerce_numeric(c) <span class="k">for</span> c <span class="k">in</span> row])
+                idx += <span class="n">1</span>
+    wb.save(xlsx_path)</code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🎨</span>UX proposée</h4>
+        <ul>
+          <li>Mode <strong>Auto</strong> (heuristique) / <strong>Lattice</strong> (bordures) / <strong>Stream</strong> (espacement)</li>
+          <li>Aperçu avant export : un panneau liste les tables détectées par page</li>
+          <li>Checkbox "exclure les en-têtes/pieds de page récurrents"</li>
+          <li>Option "fusionner tables similaires (multi-pages)"</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">📋</span>Plan</h4>
+        <ol>
+          <li>Ajouter <code>pdfplumber</code> à requirements (~1 MB)</li>
+          <li>Module <code>src/modules/table_extractor.py</code></li>
+          <li>OperationType.PDF_TO_EXCEL + UI</li>
+          <li>Tests : corpus 5 PDFs (facture, relevé, scientifique, rapport, formulaire)</li>
+          <li>Métrique succès : F-score ≥0.85 sur tables avec bordures</li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer-spec">
+      <span><strong>Effort :</strong> 4–6 j</span>
+      <span><strong>Coût binaire :</strong> +1 MB (pdfplumber pur)</span>
+      <span><strong>Dépendances :</strong> aucune externe</span>
+      <span><strong>Cible utilisateur :</strong> comptables, banques, finance, recherche</span>
+    </div>
+  </article>
+
+  <!-- T3 PDF→Markdown -->
+  <article class="spec" id="T3">
+    <div class="spec-head">
+      <div class="spec-id">T3</div>
+      <div class="spec-title-block">
+        <h3>PDF → Markdown / HTML structuré</h3>
+        <p class="spec-tagline">Conversion d'un PDF en Markdown préservant titres, paragraphes, listes, liens, tables et images. Pipeline parfait pour LLM / Obsidian / Notion.</p>
+      </div>
+      <div class="spec-badges">
+        <span class="badge badge-val-2">⭐⭐ Utile</span>
+        <span class="badge badge-effort">🟡 2 j</span>
+      </div>
+    </div>
+    <div class="spec-body">
+      <div class="block">
+        <h4><span class="ico">📌</span>Fonctionnel</h4>
+        <ul>
+          <li>Détection hiérarchie : H1/H2/H3 d'après tailles de police</li>
+          <li>Préservation des liens (URLs internes &amp; externes)</li>
+          <li>Images : extraites dans dossier <code>{base}_assets/</code> + référencées en ![]()</li>
+          <li>Tables → syntaxe pipe Markdown standard</li>
+          <li>Variante HTML stylée avec CSS embarqué pour rendu offline</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🔧</span>Stack technique</h4>
+        <p><strong>Solution clé en main :</strong> <code>pymupdf4llm</code> — extension officielle PyMuPDF, déjà optimisée pour LLM.</p>
+        <pre><code><span class="k">import</span> pymupdf4llm
+
+<span class="k">def</span> <span class="f">pdf_to_markdown</span>(pdf_path, md_path, images_dir=<span class="k">None</span>):
+    md = pymupdf4llm.to_markdown(
+        pdf_path,
+        write_images=<span class="k">True</span> <span class="k">if</span> images_dir <span class="k">else</span> <span class="k">False</span>,
+        image_path=images_dir <span class="k">or</span> <span class="s">"."</span>,
+        page_chunks=<span class="k">False</span>,  <span class="c"># un seul fichier</span>
+    )
+    Path(md_path).write_text(md, encoding=<span class="s">"utf-8"</span>)</code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🎨</span>UX proposée</h4>
+        <ul>
+          <li>OperationType <code>PDF_TO_MARKDOWN</code> avec sous-options HTML / MD</li>
+          <li>Toggle "extraire les images" (sinon Markdown léger pour LLM)</li>
+          <li>Toggle "page chunks" (un fichier .md par page)</li>
+          <li>Bouton "copier dans le presse-papier" si fichier &lt;1 MB</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">📋</span>Plan</h4>
+        <ol>
+          <li>Ajouter <code>pymupdf4llm</code> à requirements (~50 KB, dépendance pure PyMuPDF)</li>
+          <li>Méthode <code>PDFToolkit.pdf_to_markdown()</code></li>
+          <li>UI : checkbox images, chunks, formatage (MD/HTML)</li>
+          <li>Tests : 3 PDFs (article scientifique, contrat, manuel)</li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer-spec">
+      <span><strong>Effort :</strong> 1.5–2 j</span>
+      <span><strong>Coût binaire :</strong> ~0 (utilise PyMuPDF existant)</span>
+      <span><strong>Cible :</strong> chercheurs, utilisateurs PKM, pipelines IA</span>
+    </div>
+  </article>
+
+  <!-- T4 PDF/A -->
+  <article class="spec" id="T4">
+    <div class="spec-head">
+      <div class="spec-id">T4</div>
+      <div class="spec-title-block">
+        <h3>PDF → PDF/A — Conformité archivage ISO 19005</h3>
+        <p class="spec-tagline">Convertir un PDF standard en PDF/A-1b, PDF/A-2b ou PDF/A-3b pour archivage légal / conformité documentaire.</p>
+      </div>
+      <div class="spec-badges">
+        <span class="badge badge-val-2">⭐⭐ Utile</span>
+        <span class="badge badge-effort">🟡 2–3 j</span>
+      </div>
+    </div>
+    <div class="spec-body">
+      <div class="block">
+        <h4><span class="ico">📌</span>Fonctionnel</h4>
+        <ul>
+          <li>Conversion vers PDF/A-1b (texte uniquement, le plus strict)</li>
+          <li>PDF/A-2b (compression JPEG2000, transparence)</li>
+          <li>PDF/A-3b (autorise pièces jointes — utile factures électroniques FR)</li>
+          <li>Vérification de conformité avant et après (validation Veraf si installé)</li>
+          <li>Détection automatique des incompatibilités (fonts non embarquées, JS, audio…)</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🔧</span>Stack technique</h4>
+        <p>Trois options par ordre de simplicité :</p>
+        <ul>
+          <li><strong>pikepdf</strong> (libqpdf) — déjà capable de PDF/A via <code>save(linearize=True, fix_metadata_version=True)</code> + ajout XMP</li>
+          <li><strong>Ghostscript</strong> en CLI — gold standard, mais binaire externe ~30 MB</li>
+          <li><strong>PyMuPDF</strong> — basic via <code>doc.save(garbage=4, deflate=True, clean=True)</code></li>
+        </ul>
+        <pre><code><span class="k">import</span> pikepdf
+
+<span class="k">def</span> <span class="f">to_pdfa</span>(input_path, output_path, level=<span class="s">"PDF/A-2b"</span>):
+    <span class="k">with</span> pikepdf.open(input_path) <span class="k">as</span> pdf:
+        <span class="c"># 1. Embarquer toutes les fonts</span>
+        <span class="k">for</span> page <span class="k">in</span> pdf.pages:
+            _embed_fonts(page)
+        <span class="c"># 2. Ajouter métadonnées XMP PDF/A</span>
+        <span class="k">with</span> pdf.open_metadata() <span class="k">as</span> meta:
+            meta[<span class="s">"pdfaid:part"</span>] = <span class="s">"2"</span>
+            meta[<span class="s">"pdfaid:conformance"</span>] = <span class="s">"B"</span>
+        <span class="c"># 3. Retirer transparence / JS / audio</span>
+        _strip_forbidden(pdf, level)
+        pdf.save(output_path, linearize=<span class="k">True</span>)</code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🎨</span>UX proposée</h4>
+        <ul>
+          <li>Combobox niveau : 1b · 2b · 2u · 3b</li>
+          <li>Pré-check : liste des éléments problématiques détectés avec bouton "corriger automatiquement"</li>
+          <li>Rapport de conformité après conversion (PASS / WARN / FAIL)</li>
+          <li>Tooltip explicatif : "PDF/A-2b = standard recommandé pour archivage long terme"</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">📋</span>Plan</h4>
+        <ol>
+          <li>Ajouter <code>pikepdf &gt;=8.0</code> (~10 MB)</li>
+          <li>Module <code>src/modules/pdfa.py</code> + validateur <code>_check_compliance()</code></li>
+          <li>UI : combobox niveau + checkboxes corrections auto</li>
+          <li>Détection optionnelle de <strong>VeraPDF</strong> installé pour validation post-conversion</li>
+          <li>Tests : PDFs avec fonts non embarquées, transparence, JS</li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer-spec">
+      <span><strong>Effort :</strong> 2–3 j</span>
+      <span><strong>Coût binaire :</strong> +10 MB (pikepdf)</span>
+      <span><strong>Cible :</strong> juridique, administration, conformité ISO</span>
+    </div>
+  </article>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- TOOLKIT - Organisation                                      -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section class="module-section">
+  <div class="module-header">
+    <span class="module-icon">🗂️</span>
+    <div>
+      <div class="module-title">Toolkit — Organisation des pages</div>
+      <div class="module-sub">T8 · T9 · T10 · T11</div>
+    </div>
+  </div>
+
+  <!-- T8 Split signets -->
+  <article class="spec" id="T8">
+    <div class="spec-head">
+      <div class="spec-id">T8</div>
+      <div class="spec-title-block">
+        <h3>Split intelligent par signets / bookmarks</h3>
+        <p class="spec-tagline">Découper un PDF en N fichiers selon sa table des matières : 1 chapitre = 1 PDF nommé d'après le titre du signet.</p>
+      </div>
+      <div class="spec-badges">
+        <span class="badge badge-val-3">⭐⭐⭐ Game-changer</span>
+        <span class="badge badge-effort">🟡 2 j</span>
+      </div>
+    </div>
+    <div class="spec-body">
+      <div class="block">
+        <h4><span class="ico">📌</span>Fonctionnel</h4>
+        <ul>
+          <li>Lit le TOC via <code>doc.get_toc()</code> (PyMuPDF)</li>
+          <li>Permet de choisir le <strong>niveau de profondeur</strong> de découpe (1 = parties, 2 = chapitres…)</li>
+          <li>Nommage automatique : <code>{prefix}_{level}_{title_sanitized}.pdf</code></li>
+          <li>Conservation des signets enfants dans chaque PDF résultant</li>
+          <li>Si aucun TOC : message UX clair "Ce PDF n'a pas de signets — utilisez Split par taille/pages"</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🔧</span>Stack technique</h4>
+        <pre><code><span class="k">def</span> <span class="f">split_by_bookmarks</span>(input_path, output_dir, level=<span class="n">1</span>):
+    doc = fitz.open(input_path)
+    toc = doc.get_toc()  <span class="c"># [[lvl, title, page], …]</span>
+    sections = [t <span class="k">for</span> t <span class="k">in</span> toc <span class="k">if</span> t[<span class="n">0</span>] == level]
+    pages_total = doc.page_count
+    results = []
+    <span class="k">for</span> i, (lvl, title, start) <span class="k">in</span> enumerate(sections):
+        end = (sections[i+<span class="n">1</span>][<span class="n">2</span>] - <span class="n">1</span>) <span class="k">if</span> i+<span class="n">1</span> &lt; len(sections) <span class="k">else</span> pages_total
+        sub = fitz.open()
+        sub.insert_pdf(doc, from_page=start-<span class="n">1</span>, to_page=end-<span class="n">1</span>)
+        safe = _sanitize_filename(title)
+        out = Path(output_dir) / <span class="s">f"{i+1:02d}_{safe}.pdf"</span>
+        sub.save(out); sub.close()
+        results.append(out)
+    <span class="k">return</span> results</code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🎨</span>UX proposée</h4>
+        <ul>
+          <li>Nouvelle option dans split : <strong>"Par signets"</strong></li>
+          <li>Aperçu : arbre du TOC avec checkboxes pour chaque entrée — l'utilisateur peut décocher des sections</li>
+          <li>Slider "Niveau de découpe" (1–6) avec aperçu live du nombre de PDFs résultants</li>
+          <li>Champ "Préfixe de nom" optionnel</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">📋</span>Plan</h4>
+        <ol>
+          <li>Méthode <code>PDFToolkit.split_by_bookmarks()</code></li>
+          <li>Helper <code>_sanitize_filename()</code> (caractères Windows interdits, longueur max)</li>
+          <li>UI : nouveau radio dans split (Pages / Ranges / Signets / Taille)</li>
+          <li>Widget tree-view du TOC avec checkboxes</li>
+          <li>Tests : PDFs avec TOC, sans TOC, TOC profond 5+ niveaux</li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer-spec">
+      <span><strong>Effort :</strong> 1.5–2 j</span>
+      <span><strong>Coût :</strong> 0 (PyMuPDF natif)</span>
+      <span><strong>Cible :</strong> livres numériques, rapports d'entreprise, thèses</span>
+    </div>
+  </article>
+
+  <!-- T9 Split taille -->
+  <article class="spec" id="T9">
+    <div class="spec-head">
+      <div class="spec-id">T9</div>
+      <div class="spec-title-block">
+        <h3>Split par taille maximale (25 MB pour email)</h3>
+        <p class="spec-tagline">Découper un PDF en morceaux dont chacun fait au maximum N MB, automatiquement.</p>
+      </div>
+      <div class="spec-badges">
+        <span class="badge badge-val-2">⭐⭐ Utile</span>
+        <span class="badge badge-effort">🟢 0.5 j</span>
+      </div>
+    </div>
+    <div class="spec-body">
+      <div class="block">
+        <h4><span class="ico">📌</span>Fonctionnel</h4>
+        <ul>
+          <li>Presets : 10 MB (Gmail), 25 MB (Outlook), 50 MB (custom)</li>
+          <li>Algorithme greedy : ajouter pages tant que <code>output_size &lt; max</code></li>
+          <li>Mode "exact" (rendu page par page pour estimer) ou "rapide" (heuristique octets/page)</li>
+          <li>Avertissement si une seule page dépasse la limite (suggérer compression T16)</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🔧</span>Stack technique</h4>
+        <pre><code><span class="k">def</span> <span class="f">split_by_size</span>(input_path, output_dir, max_mb=<span class="n">25</span>):
+    doc = fitz.open(input_path)
+    max_bytes = max_mb * <span class="n">1024</span> * <span class="n">1024</span>
+    parts, current = [], fitz.open()
+    <span class="k">for</span> i <span class="k">in</span> range(doc.page_count):
+        current.insert_pdf(doc, from_page=i, to_page=i)
+        size = _estimate_size(current)  <span class="c"># save to BytesIO</span>
+        <span class="k">if</span> size &gt; max_bytes <span class="k">and</span> current.page_count &gt; <span class="n">1</span>:
+            current.delete_page(-<span class="n">1</span>)
+            parts.append(_save_part(current, output_dir, len(parts)+<span class="n">1</span>))
+            current = fitz.open()
+            current.insert_pdf(doc, from_page=i, to_page=i)
+    <span class="k">if</span> current.page_count:
+        parts.append(_save_part(current, output_dir, len(parts)+<span class="n">1</span>))
+    <span class="k">return</span> parts</code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🎨</span>UX proposée</h4>
+        <ul>
+          <li>Champ numérique "Taille max (MB)" + presets cliquables</li>
+          <li>Estimation live : "Ce PDF de 87 MB sera divisé en ~4 fichiers"</li>
+          <li>Mode "Exact" (lent) vs "Rapide" (heuristique) via toggle</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">📋</span>Plan</h4>
+        <ol>
+          <li>Méthode <code>PDFToolkit.split_by_size()</code></li>
+          <li>UI : radio "Par taille" + champ + presets</li>
+          <li>Tests : PDF 100 MB → split 25 MB, edge case 1 page &gt; max</li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer-spec">
+      <span><strong>Effort :</strong> 0.5 j</span>
+      <span><strong>Coût :</strong> 0</span>
+      <span><strong>Cible :</strong> tout utilisateur envoyant des PDFs par email</span>
+    </div>
+  </article>
+
+  <!-- T10 Split regex -->
+  <article class="spec" id="T10">
+    <div class="spec-head">
+      <div class="spec-id">T10</div>
+      <div class="spec-title-block">
+        <h3>Split par texte détecté (regex sur en-têtes)</h3>
+        <p class="spec-tagline">Découper automatiquement un PDF groupé : N relevés bancaires, N factures, N bulletins — sur détection d'un motif texte récurrent.</p>
+      </div>
+      <div class="spec-badges">
+        <span class="badge badge-val-2">⭐⭐ Utile</span>
+        <span class="badge badge-effort">🟡 2 j</span>
+      </div>
+    </div>
+    <div class="spec-body">
+      <div class="block">
+        <h4><span class="ico">📌</span>Fonctionnel</h4>
+        <ul>
+          <li>Pattern regex configurable : <code>^FACTURE N°(\d+)</code> · <code>RELEVÉ DU \d{2}/\d{4}</code></li>
+          <li>Détection : chaque page où le pattern matche démarre une nouvelle section</li>
+          <li>Le <strong>premier groupe capturé</strong> sert au nom de fichier</li>
+          <li>Bibliothèque de patterns prédéfinis (factures FR, relevés bancaires, bulletins de paie)</li>
+          <li>Aperçu avant exécution : liste des coupes détectées</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🔧</span>Stack technique</h4>
+        <pre><code><span class="k">def</span> <span class="f">split_by_pattern</span>(input_path, output_dir, pattern, name_template=<span class="s">"{1}"</span>):
+    doc = fitz.open(input_path)
+    regex = re.compile(pattern, re.MULTILINE)
+    cuts = []  <span class="c"># [(start_page, captured_value)]</span>
+    <span class="k">for</span> i, page <span class="k">in</span> enumerate(doc):
+        m = regex.search(page.get_text())
+        <span class="k">if</span> m:
+            cuts.append((i, m.group(<span class="n">1</span>) <span class="k">if</span> m.groups() <span class="k">else</span> <span class="s">f"part{len(cuts)+1}"</span>))
+    cuts.append((doc.page_count, <span class="k">None</span>))
+    parts = []
+    <span class="k">for</span> idx, (start, name) <span class="k">in</span> enumerate(cuts[:-<span class="n">1</span>]):
+        end = cuts[idx+<span class="n">1</span>][<span class="n">0</span>] - <span class="n">1</span>
+        sub = fitz.open()
+        sub.insert_pdf(doc, from_page=start, to_page=end)
+        out = Path(output_dir) / <span class="s">f"{_sanitize(name)}.pdf"</span>
+        sub.save(out); parts.append(out)
+    <span class="k">return</span> parts</code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🎨</span>UX proposée</h4>
+        <ul>
+          <li>Combobox "Modèle prédéfini" + champ regex libre + bouton "Tester"</li>
+          <li>Panneau d'aperçu : nombre de coupes détectées + extraits de texte des en-têtes</li>
+          <li>Template de nommage : <code>{1}_{date}</code> où <code>{1}</code> = premier groupe regex</li>
+          <li>Bibliothèque de presets (factures, relevés…) avec import/export <code>.json</code></li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">📋</span>Plan</h4>
+        <ol>
+          <li>Méthode <code>PDFToolkit.split_by_pattern()</code></li>
+          <li>Helper <code>_load_pattern_library()</code> → JSON dans <code>%APPDATA%</code></li>
+          <li>UI : aperçu live avec mise en évidence des matches</li>
+          <li>Tests : PDF concaténé de 10 factures, regex variées</li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer-spec">
+      <span><strong>Effort :</strong> 1.5–2 j</span>
+      <span><strong>Coût :</strong> 0</span>
+      <span><strong>Cible :</strong> compta, RH, secrétariat, archivage facturier</span>
+    </div>
+  </article>
+
+  <!-- T11 N-up Booklet -->
+  <article class="spec" id="T11">
+    <div class="spec-head">
+      <div class="spec-id">T11</div>
+      <div class="spec-title-block">
+        <h3>N-up / Booklet — Plusieurs pages par feuille &amp; mode livret</h3>
+        <p class="spec-tagline">Imposer 2, 4, 6, 8, 9 ou 16 pages par feuille pour économiser de l'impression, ou réimposer en mode livret (booklet) pour reliure.</p>
+      </div>
+      <div class="spec-badges">
+        <span class="badge badge-val-2">⭐⭐ Utile</span>
+        <span class="badge badge-effort">🟡 2 j</span>
+      </div>
+    </div>
+    <div class="spec-body">
+      <div class="block">
+        <h4><span class="ico">📌</span>Fonctionnel</h4>
+        <ul>
+          <li><strong>Mode N-up :</strong> 2/4/6/8/9/16 pages d'origine sur 1 page A4/Letter</li>
+          <li><strong>Mode Booklet :</strong> réimposition pour impression recto-verso et pliage centre (mariées : 1-N, 2-(N-1)…)</li>
+          <li>Marges configurables (intérieures / extérieures / haut / bas)</li>
+          <li>Orientation portrait / paysage automatique</li>
+          <li>Ordre de lecture : LTR (français/anglais) ou RTL (arabe/hébreu)</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🔧</span>Stack technique</h4>
+        <pre><code><span class="k">def</span> <span class="f">make_nup</span>(input_path, output_path, n=<span class="n">4</span>, margin_mm=<span class="n">5</span>):
+    src = fitz.open(input_path)
+    dst = fitz.open()
+    cols, rows = _grid_for(n)  <span class="c"># 2x2, 2x3, 3x3...</span>
+    page_size = fitz.paper_size(<span class="s">"a4"</span>)
+    cell_w = (page_size[<span class="n">0</span>] - margin_mm*<span class="n">2</span>) / cols
+    cell_h = (page_size[<span class="n">1</span>] - margin_mm*<span class="n">2</span>) / rows
+    <span class="k">for</span> chunk_start <span class="k">in</span> range(<span class="n">0</span>, src.page_count, n):
+        new_page = dst.new_page(width=page_size[<span class="n">0</span>], height=page_size[<span class="n">1</span>])
+        <span class="k">for</span> idx <span class="k">in</span> range(n):
+            src_idx = chunk_start + idx
+            <span class="k">if</span> src_idx &gt;= src.page_count: <span class="k">break</span>
+            col, row = idx % cols, idx // cols
+            rect = fitz.Rect(margin_mm + col*cell_w, margin_mm + row*cell_h,
+                             margin_mm + (col+<span class="n">1</span>)*cell_w, margin_mm + (row+<span class="n">1</span>)*cell_h)
+            new_page.show_pdf_page(rect, src, src_idx)
+    dst.save(output_path)</code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🎨</span>UX proposée</h4>
+        <ul>
+          <li>Visualisation graphique : carré divisé selon la valeur n choisie</li>
+          <li>Combobox N (1·2·4·6·8·9·16) + radio Mode (N-up / Booklet)</li>
+          <li>Sliders marges 4 côtés + preview live</li>
+          <li>Toggle "ordre RTL"</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">📋</span>Plan</h4>
+        <ol>
+          <li>Méthode <code>PDFToolkit.make_nup()</code> et <code>make_booklet()</code></li>
+          <li>Helper <code>_grid_for(n)</code> + <code>_booklet_order(N)</code></li>
+          <li>UI : nouvelle opération "Imposition" dans Toolkit</li>
+          <li>Tests : PDFs 4, 8, 16 pages — vérifier ordre booklet correct au pliage</li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer-spec">
+      <span><strong>Effort :</strong> 2 j</span>
+      <span><strong>Coût :</strong> 0</span>
+      <span><strong>Cible :</strong> impression économique, brochures, programmes événements</span>
+    </div>
+  </article>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- TOOLKIT - Filigrane / Métadonnées                           -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section class="module-section">
+  <div class="module-header">
+    <span class="module-icon">💧</span>
+    <div>
+      <div class="module-title">Toolkit — Filigrane &amp; Métadonnées</div>
+      <div class="module-sub">T22 · T23 · T24</div>
+    </div>
+  </div>
+
+  <!-- T22 Filigrane image -->
+  <article class="spec" id="T22">
+    <div class="spec-head">
+      <div class="spec-id">T22</div>
+      <div class="spec-title-block">
+        <h3>Filigrane image (logo) avec opacité / rotation</h3>
+        <p class="spec-tagline">Compléter le filigrane texte existant par un filigrane image (PNG/JPG), avec contrôle fin de position, taille, opacité et angle.</p>
+      </div>
+      <div class="spec-badges">
+        <span class="badge badge-val-2">⭐⭐ Utile</span>
+        <span class="badge badge-effort">🟢 1 j</span>
+      </div>
+    </div>
+    <div class="spec-body">
+      <div class="block">
+        <h4><span class="ico">📌</span>Fonctionnel</h4>
+        <ul>
+          <li>Image source : PNG transparent recommandé, JPG accepté</li>
+          <li>Opacité 0–100% (alpha global)</li>
+          <li>Rotation 0–359° (par pas de 1°)</li>
+          <li>Positions prédéfinies (9 ancres) + position personnalisée x/y</li>
+          <li>Mode "tile" : répéter l'image en mosaïque pour anti-copie</li>
+          <li>Mode "fit" : ajuster automatiquement à 80% de la page</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🔧</span>Stack technique</h4>
+        <pre><code><span class="k">def</span> <span class="f">add_image_watermark</span>(input_path, output_path, image_path,
+                         opacity=<span class="n">0.3</span>, rotation=<span class="n">45</span>, anchor=<span class="s">"center"</span>):
+    doc = fitz.open(input_path)
+    img = fitz.Pixmap(image_path)
+    <span class="k">for</span> page <span class="k">in</span> doc:
+        rect = _compute_anchor_rect(page.rect, img, anchor)
+        page.insert_image(rect, pixmap=img,
+                          rotate=rotation, overlay=<span class="k">True</span>,
+                          oc=<span class="k">None</span>)
+        <span class="c"># Opacité via OCG layer ou alpha</span>
+        _apply_alpha(page, rect, opacity)
+    doc.save(output_path, garbage=<span class="n">4</span>)</code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🎨</span>UX proposée</h4>
+        <ul>
+          <li>Drag-drop d'une image dans la zone "Filigrane image"</li>
+          <li>9 boutons d'ancrage en grille 3×3</li>
+          <li>Sliders : opacité, rotation, taille (% page)</li>
+          <li>Aperçu temps réel sur la 1re page</li>
+          <li>Toggle "appliquer à toutes les pages" / sélection de pages</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">📋</span>Plan</h4>
+        <ol>
+          <li>Étendre <code>add_watermark()</code> avec paramètre <code>image_path</code></li>
+          <li>UI : nouveau panneau image dans la page filigrane</li>
+          <li>Tests : PNG transparent, JPG opaque, image trop grande</li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer-spec">
+      <span><strong>Effort :</strong> 1 j</span>
+      <span><strong>Coût :</strong> 0</span>
+      <span><strong>Cible :</strong> branding entreprise, logos institutionnels</span>
+    </div>
+  </article>
+
+  <!-- T23 Suppression filigrane -->
+  <article class="spec" id="T23">
+    <div class="spec-head">
+      <div class="spec-id">T23</div>
+      <div class="spec-title-block">
+        <h3>Suppression de filigrane existant (texte ou image)</h3>
+        <p class="spec-tagline">Détecter et retirer les filigranes ajoutés par PDF Tools (notre tag) ou via heuristique (occurrence répétée sur toutes les pages).</p>
+      </div>
+      <div class="spec-badges">
+        <span class="badge badge-val-2">⭐⭐ Utile</span>
+        <span class="badge badge-effort">🟡 2 j</span>
+      </div>
+    </div>
+    <div class="spec-body">
+      <div class="block">
+        <h4><span class="ico">📌</span>Fonctionnel</h4>
+        <ul>
+          <li><strong>Mode sûr :</strong> retire uniquement les filigranes ajoutés par PDF Tools (tag custom dans annotations)</li>
+          <li><strong>Mode heuristique :</strong> détecte les objets graphiques/texte qui apparaissent sur ≥80% des pages au même endroit</li>
+          <li><strong>Mode manuel :</strong> l'utilisateur clique sur le filigrane sur la 1re page, PDF Tools cherche les correspondants</li>
+          <li>Aperçu avant/après pour validation</li>
+          <li>Limitation explicite : impossible sur filigranes "burnés" dans une image (page scannée + filigrane intégré)</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🔧</span>Stack technique</h4>
+        <pre><code><span class="k">def</span> <span class="f">remove_watermark</span>(input_path, output_path, mode=<span class="s">"safe"</span>):
+    doc = fitz.open(input_path)
+    <span class="k">if</span> mode == <span class="s">"safe"</span>:
+        <span class="c"># PDF Tools tagge ses filigranes via /Subtype/Watermark</span>
+        <span class="k">for</span> page <span class="k">in</span> doc:
+            <span class="k">for</span> annot <span class="k">in</span> page.annots():
+                <span class="k">if</span> annot.info.get(<span class="s">"title"</span>) == <span class="s">"PDFToolsPro:Watermark"</span>:
+                    page.delete_annot(annot)
+    <span class="k">elif</span> mode == <span class="s">"heuristic"</span>:
+        common = _find_recurring_objects(doc, threshold=<span class="n">0.8</span>)
+        <span class="k">for</span> page <span class="k">in</span> doc:
+            <span class="k">for</span> obj <span class="k">in</span> common:
+                _redact_at_rect(page, obj.rect)
+    doc.save(output_path, garbage=<span class="n">4</span>, clean=<span class="k">True</span>)</code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🎨</span>UX proposée</h4>
+        <ul>
+          <li>3 modes en radio : Sûr / Heuristique / Manuel</li>
+          <li>Pour mode manuel : canvas miniature avec sélection rectangulaire</li>
+          <li>Avertissement légal : "Ne supprimer que les filigranes de vos propres documents"</li>
+          <li>Comparaison avant/après en split-view</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">📋</span>Plan</h4>
+        <ol>
+          <li>Tagger les filigranes ajoutés par PDF Tools dans T22 et l'existant (rétrocompatibilité)</li>
+          <li>Algorithme <code>_find_recurring_objects()</code> (hash spatial des objets graphiques)</li>
+          <li>UI mode manuel : nécessite preview minimal (peut être bloqué par P1)</li>
+          <li>Tests : filigrane texte, image, mosaïque, scanné (échec attendu)</li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer-spec">
+      <span><strong>Effort :</strong> 2 j (mode manuel bloqué par P1)</span>
+      <span><strong>Coût :</strong> 0</span>
+      <span><strong>Cible :</strong> retraitement de docs internes</span>
+    </div>
+  </article>
+
+  <!-- T24 XMP -->
+  <article class="spec" id="T24">
+    <div class="spec-head">
+      <div class="spec-id">T24</div>
+      <div class="spec-title-block">
+        <h3>Édition métadonnées XMP (DublinCore, RDF)</h3>
+        <p class="spec-tagline">Au-delà des métadonnées PDF basiques (titre/auteur), gérer XMP : Dublin Core, IPTC, droits, licences Creative Commons, copyright.</p>
+      </div>
+      <div class="spec-badges">
+        <span class="badge badge-val-1">⭐ Marginal</span>
+        <span class="badge badge-effort">🟡 1.5 j</span>
+      </div>
+    </div>
+    <div class="spec-body">
+      <div class="block">
+        <h4><span class="ico">📌</span>Fonctionnel</h4>
+        <ul>
+          <li>Lecture/écriture des champs Dublin Core (15 éléments : title, creator, subject, description, publisher, contributor, date, type, format, identifier, source, language, relation, coverage, rights)</li>
+          <li>Champs IPTC pour photos embarquées</li>
+          <li>Licence Creative Commons (CC-BY, CC-BY-SA, CC0…) avec URL canonique</li>
+          <li>Conservation des XMP existants (merge plutôt qu'écrasement)</li>
+          <li>Export/import XMP <code>.xml</code> autonome</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🔧</span>Stack technique</h4>
+        <p>Solution propre : <code>pikepdf</code> expose <code>open_metadata()</code> avec API contextuelle.</p>
+        <pre><code><span class="k">import</span> pikepdf
+<span class="k">from</span> pikepdf <span class="k">import</span> Pdf
+
+<span class="k">def</span> <span class="f">set_xmp</span>(input_path, output_path, dc_fields, license_url=<span class="k">None</span>):
+    <span class="k">with</span> Pdf.open(input_path) <span class="k">as</span> pdf:
+        <span class="k">with</span> pdf.open_metadata() <span class="k">as</span> meta:
+            <span class="k">for</span> key, val <span class="k">in</span> dc_fields.items():
+                meta[<span class="s">f"dc:{key}"</span>] = val
+            <span class="k">if</span> license_url:
+                meta[<span class="s">"xmpRights:WebStatement"</span>] = license_url
+                meta[<span class="s">"cc:license"</span>] = license_url
+        pdf.save(output_path)</code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🎨</span>UX proposée</h4>
+        <ul>
+          <li>Onglet "Avancé" dans la page Métadonnées existante</li>
+          <li>Formulaire structuré : 15 champs Dublin Core avec tooltips</li>
+          <li>Combobox licence CC avec aperçu badge</li>
+          <li>Bouton "Exporter XMP" / "Importer XMP" (pour réutiliser sur plusieurs PDFs)</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">📋</span>Plan</h4>
+        <ol>
+          <li>Ajouter <code>pikepdf</code> (déjà nécessaire pour T4)</li>
+          <li>Module <code>src/modules/xmp.py</code></li>
+          <li>UI : panneau Dublin Core dans la page Métadonnées</li>
+          <li>Tests : lecture XMP existant, merge, export <code>.xml</code></li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer-spec">
+      <span><strong>Effort :</strong> 1.5 j (mutualisable avec T4)</span>
+      <span><strong>Coût :</strong> 0 (si T4 fait)</span>
+      <span><strong>Cible :</strong> archivistes, photographes, créateurs CC</span>
+    </div>
+  </article>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- EXTRACTEUR                                                  -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section class="module-section">
+  <div class="module-header">
+    <span class="module-icon">📋</span>
+    <div>
+      <div class="module-title">Extracteur d'annotations</div>
+      <div class="module-sub">E2 · E3 · E5 · E9</div>
+    </div>
+  </div>
+
+  <!-- E2 Markdown -->
+  <article class="spec" id="E2">
+    <div class="spec-head">
+      <div class="spec-id">E2</div>
+      <div class="spec-title-block">
+        <h3>Export Markdown / Obsidian / Notion</h3>
+        <p class="spec-tagline">Exporter les annotations vers Markdown structuré, prêt à importer dans Obsidian, Notion, Logseq, ou tout outil PKM moderne.</p>
+      </div>
+      <div class="spec-badges">
+        <span class="badge badge-val-3">⭐⭐⭐ Game-changer</span>
+        <span class="badge badge-effort">🟢 1 j</span>
+      </div>
+    </div>
+    <div class="spec-body">
+      <div class="block">
+        <h4><span class="ico">📌</span>Fonctionnel</h4>
+        <ul>
+          <li>Un fichier <code>.md</code> par PDF, structure : YAML frontmatter (métadonnées) + sections par page</li>
+          <li>Chaque annotation = bloc citation Markdown <code>&gt; texte</code></li>
+          <li>Tags Obsidian générés à partir du type d'annot (<code>#highlight</code>, <code>#note</code>, <code>#question</code>)</li>
+          <li>Wikilinks <code>[[Auteur]]</code> + <code>[[Page X]]</code> pour navigation</li>
+          <li>Variante Notion : tableau de blocs avec propriétés (page, type, couleur, auteur)</li>
+        </ul>
+        <p>Exemple de sortie Markdown :</p>
+        <pre><code><span class="c">---</span>
+<span class="v">source:</span> <span class="s">"contrat_v3.pdf"</span>
+<span class="v">extracted:</span> <span class="s">2026-05-18</span>
+<span class="v">annotations:</span> <span class="n">42</span>
+<span class="c">---</span>
+
+<span class="t"># Contrat v3</span>
+
+<span class="t">## Page 3</span>
+
+<span class="k">&gt;</span> [!quote] <span class="s">Auteur: M. Dupont · jaune</span>
+<span class="k">&gt;</span> La clause 4.2 doit être <span class="k">**</span>renégociée<span class="k">**</span>
+
+<span class="v">Tags:</span> <span class="s">#highlight #urgent</span></code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🔧</span>Stack technique</h4>
+        <pre><code><span class="k">def</span> <span class="f">export_to_markdown</span>(result, output_path, flavor=<span class="s">"obsidian"</span>):
+    lines = [<span class="s">"---"</span>,
+             <span class="s">f"source: \"{Path(result.input_path).name}\""</span>,
+             <span class="s">f"extracted: {datetime.now():%Y-%m-%d}"</span>,
+             <span class="s">f"annotations: {result.annotation_count}"</span>,
+             <span class="s">"---"</span>, <span class="s">""</span>]
+    <span class="k">for</span> page_num <span class="k">in</span> sorted({a.page <span class="k">for</span> a <span class="k">in</span> result.annotations}):
+        lines.append(<span class="s">f"## Page {page_num}"</span>)
+        <span class="k">for</span> a <span class="k">in</span> [x <span class="k">for</span> x <span class="k">in</span> result.annotations <span class="k">if</span> x.page == page_num]:
+            tag = _color_tag(a.color) <span class="c"># #important / #definition</span>
+            lines.extend([<span class="s">f"&gt; [!quote] {a.author} · {a.color}"</span>,
+                          <span class="s">f"&gt; {a.content}"</span>, <span class="s">""</span>,
+                          <span class="s">f"Tags: {tag}"</span>, <span class="s">""</span>])
+    Path(output_path).write_text(<span class="s">"\\n"</span>.join(lines), encoding=<span class="s">"utf-8"</span>)</code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🎨</span>UX proposée</h4>
+        <ul>
+          <li>Nouveau bouton "Exporter Markdown" à côté de Excel/CSV/JSON</li>
+          <li>Combobox flavor : Obsidian · Notion · Logseq · Standard</li>
+          <li>Options : 1 fichier global ou 1 fichier par PDF, inclure tags couleur</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">📋</span>Plan</h4>
+        <ol>
+          <li>Méthode <code>PDFExtractor.export_to_markdown(result, path, flavor)</code></li>
+          <li>Mapping couleur → tag (configurable via E3)</li>
+          <li>UI : checkbox MD dans la page Extracteur</li>
+          <li>Tests : PDFs avec annotations couleur, popup, auteurs multiples</li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer-spec">
+      <span><strong>Effort :</strong> 1 j</span>
+      <span><strong>Coût :</strong> 0</span>
+      <span><strong>Cible :</strong> chercheurs, étudiants, utilisateurs Obsidian/Notion</span>
+    </div>
+  </article>
+
+  <!-- E3 Regroupement couleur -->
+  <article class="spec" id="E3">
+    <div class="spec-head">
+      <div class="spec-id">E3</div>
+      <div class="spec-title-block">
+        <h3>Regroupement par couleur de surlignage (couleur = catégorie)</h3>
+        <p class="spec-tagline">Mapper chaque couleur à une catégorie sémantique (jaune = important, vert = définition…) et regrouper les exports par cette catégorie.</p>
+      </div>
+      <div class="spec-badges">
+        <span class="badge badge-val-3">⭐⭐⭐ Game-changer</span>
+        <span class="badge badge-effort">🟢 0.5 j</span>
+      </div>
+    </div>
+    <div class="spec-body">
+      <div class="block">
+        <h4><span class="ico">📌</span>Fonctionnel</h4>
+        <ul>
+          <li>Configuration utilisateur : table couleur → label (Jaune = "Important", Vert = "Définition", Rouge = "À vérifier", Bleu = "Citation"…)</li>
+          <li>Profils sauvegardables (académique, juridique, médical)</li>
+          <li>Export Excel : un onglet par catégorie au lieu d'un onglet linéaire</li>
+          <li>Export Markdown : sections <code>## Important</code>, <code>## Définitions</code>…</li>
+          <li>Statistiques : combien par catégorie, par page, par chapitre</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🔧</span>Stack technique</h4>
+        <pre><code><span class="c"># Mapping par défaut (académique français)</span>
+DEFAULT_COLOR_LABELS = {
+    <span class="s">"#FFFF00"</span>: <span class="s">"Important"</span>,
+    <span class="s">"#90EE90"</span>: <span class="s">"Définition"</span>,
+    <span class="s">"#FFA500"</span>: <span class="s">"Question ouverte"</span>,
+    <span class="s">"#FF6B6B"</span>: <span class="s">"À vérifier"</span>,
+    <span class="s">"#ADD8E6"</span>: <span class="s">"Citation"</span>,
+    <span class="s">"#DDA0DD"</span>: <span class="s">"Méthode"</span>,
+}
+
+<span class="k">def</span> <span class="f">group_by_color</span>(annotations, mapping=<span class="k">None</span>):
+    mapping = mapping <span class="k">or</span> DEFAULT_COLOR_LABELS
+    groups = defaultdict(list)
+    <span class="k">for</span> a <span class="k">in</span> annotations:
+        category = mapping.get(_normalize_hex(a.color), <span class="s">"Autre"</span>)
+        groups[category].append(a)
+    <span class="k">return</span> dict(groups)</code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🎨</span>UX proposée</h4>
+        <ul>
+          <li>Nouvelle section "Catégories par couleur" dans options Extracteur</li>
+          <li>Tableau éditable : 1 ligne = couleur (swatch cliquable) + champ label</li>
+          <li>Bouton "Charger profil" (Académique / Juridique / Médical / Custom)</li>
+          <li>Sauvegarde profil dans <code>%APPDATA%/PDFToolsPro/color_profiles.json</code></li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">📋</span>Plan</h4>
+        <ol>
+          <li>Helper <code>_normalize_hex()</code> (tolérance ±10 sur RGB)</li>
+          <li>Méthode <code>group_by_color()</code> + intégration dans Excel/Markdown exports</li>
+          <li>UI : éditeur de mapping</li>
+          <li>3 profils par défaut livrés</li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer-spec">
+      <span><strong>Effort :</strong> 0.5 j</span>
+      <span><strong>Coût :</strong> 0</span>
+      <span><strong>Cible :</strong> tout utilisateur "code couleur" (~80% des reviewers)</span>
+    </div>
+  </article>
+
+  <!-- E5 Filtres -->
+  <article class="spec" id="E5">
+    <div class="spec-head">
+      <div class="spec-id">E5</div>
+      <div class="spec-title-block">
+        <h3>Filtres par auteur / type / date / page</h3>
+        <p class="spec-tagline">Exclure ou inclure sélectivement certaines annotations lors de l'export selon des critères combinables.</p>
+      </div>
+      <div class="spec-badges">
+        <span class="badge badge-val-2">⭐⭐ Utile</span>
+        <span class="badge badge-effort">🟢 0.5 j</span>
+      </div>
+    </div>
+    <div class="spec-body">
+      <div class="block">
+        <h4><span class="ico">📌</span>Fonctionnel</h4>
+        <ul>
+          <li><strong>Auteur :</strong> multi-sélection depuis liste détectée</li>
+          <li><strong>Type :</strong> Highlight / Note / FreeText / Stamp / Strikeout…</li>
+          <li><strong>Date :</strong> plage modifié / créé</li>
+          <li><strong>Pages :</strong> ranges (1-5, 10, 15-20)</li>
+          <li><strong>Couleur :</strong> multi-pick</li>
+          <li><strong>Texte :</strong> regex sur contenu d'annotation</li>
+          <li>Tous les filtres combinables (AND par défaut, toggle OR)</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🔧</span>Stack technique</h4>
+        <pre><code><span class="k">@dataclass</span>
+<span class="k">class</span> <span class="t">AnnotationFilter</span>:
+    authors: <span class="t">set</span>[<span class="t">str</span>] | <span class="k">None</span> = <span class="k">None</span>
+    types: <span class="t">set</span>[<span class="t">str</span>] | <span class="k">None</span> = <span class="k">None</span>
+    pages: <span class="t">set</span>[<span class="t">int</span>] | <span class="k">None</span> = <span class="k">None</span>
+    colors: <span class="t">set</span>[<span class="t">str</span>] | <span class="k">None</span> = <span class="k">None</span>
+    date_from: <span class="t">datetime</span> | <span class="k">None</span> = <span class="k">None</span>
+    date_to: <span class="t">datetime</span> | <span class="k">None</span> = <span class="k">None</span>
+    content_regex: <span class="t">str</span> | <span class="k">None</span> = <span class="k">None</span>
+
+    <span class="k">def</span> <span class="f">accepts</span>(<span class="v">self</span>, a):
+        <span class="k">if</span> <span class="v">self</span>.authors <span class="k">and</span> a.author <span class="k">not</span> <span class="k">in</span> <span class="v">self</span>.authors: <span class="k">return</span> <span class="k">False</span>
+        <span class="k">if</span> <span class="v">self</span>.types <span class="k">and</span> a.type <span class="k">not</span> <span class="k">in</span> <span class="v">self</span>.types: <span class="k">return</span> <span class="k">False</span>
+        <span class="k">if</span> <span class="v">self</span>.pages <span class="k">and</span> a.page <span class="k">not</span> <span class="k">in</span> <span class="v">self</span>.pages: <span class="k">return</span> <span class="k">False</span>
+        <span class="k">if</span> <span class="v">self</span>.content_regex <span class="k">and</span> <span class="k">not</span> re.search(<span class="v">self</span>.content_regex, a.content):
+            <span class="k">return</span> <span class="k">False</span>
+        <span class="k">return</span> <span class="k">True</span></code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🎨</span>UX proposée</h4>
+        <ul>
+          <li>Panneau "Filtres" repliable dans la page Extracteur</li>
+          <li>Listbox multi-sélection auteur (auto-rempli depuis détection)</li>
+          <li>Chips cliquables pour types et couleurs</li>
+          <li>Compteur live : "42 annotations sur 87 correspondent aux filtres"</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">📋</span>Plan</h4>
+        <ol>
+          <li>Dataclass <code>AnnotationFilter</code> dans <code>extractor.py</code></li>
+          <li>Méthode <code>result.filter(f) -&gt; ExtractionResult</code></li>
+          <li>UI panneau filtres + bind <code>variables</code> Tk</li>
+          <li>Tests : combinaisons multiples, regex invalide</li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer-spec">
+      <span><strong>Effort :</strong> 0.5 j</span>
+      <span><strong>Coût :</strong> 0</span>
+      <span><strong>Cible :</strong> review collaboratif, audits</span>
+    </div>
+  </article>
+
+  <!-- E9 Lien retour -->
+  <article class="spec" id="E9">
+    <div class="spec-head">
+      <div class="spec-id">E9</div>
+      <div class="spec-title-block">
+        <h3>Lien retour vers PDF (URI personnalisé "pdftools://")</h3>
+        <p class="spec-tagline">Dans l'Excel/Markdown exporté, chaque ligne d'annotation contient un lien cliquable qui rouvre le PDF source à la page exacte.</p>
+      </div>
+      <div class="spec-badges">
+        <span class="badge badge-val-3">⭐⭐⭐ Game-changer</span>
+        <span class="badge badge-effort">🟡 1.5 j</span>
+      </div>
+    </div>
+    <div class="spec-body">
+      <div class="block">
+        <h4><span class="ico">📌</span>Fonctionnel</h4>
+        <ul>
+          <li>Excel : cellule "Page" hyperlink vers URI <code>pdftools://open?file=...&amp;page=12&amp;zoom=fit</code></li>
+          <li>Handler registry Windows : association <code>pdftools://</code> à <code>PDFToolsPro.exe --open-pdf</code></li>
+          <li>L'app lance le PDF dans le lecteur par défaut OU dans son propre viewer (si P1 implémenté)</li>
+          <li>Markdown : <code>[Page 12](pdftools://open?file=...&amp;page=12)</code></li>
+          <li>Mode "lien local" alternatif : <code>file:///D:/path/to.pdf#page=12</code> (fonctionne dans Acrobat / Edge)</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🔧</span>Stack technique</h4>
+        <pre><code><span class="c"># 1) Enregistrement du handler URI (à l'installation)</span>
+<span class="k">import</span> winreg
+
+<span class="k">def</span> <span class="f">register_pdftools_uri</span>():
+    key = <span class="s">"pdftools"</span>
+    <span class="k">with</span> winreg.CreateKey(winreg.HKEY_CURRENT_USER, <span class="s">f"Software\\\\Classes\\\\{key}"</span>) <span class="k">as</span> k:
+        winreg.SetValue(k, <span class="s">""</span>, winreg.REG_SZ, <span class="s">"URL:PDF Tools Pro"</span>)
+        winreg.SetValueEx(k, <span class="s">"URL Protocol"</span>, <span class="n">0</span>, winreg.REG_SZ, <span class="s">""</span>)
+    cmd_key = <span class="s">f"Software\\\\Classes\\\\{key}\\\\shell\\\\open\\\\command"</span>
+    <span class="k">with</span> winreg.CreateKey(winreg.HKEY_CURRENT_USER, cmd_key) <span class="k">as</span> k:
+        winreg.SetValue(k, <span class="s">""</span>, winreg.REG_SZ,
+            <span class="s">f'"{sys.executable}" --open-uri "%1"'</span>)
+
+<span class="c"># 2) Génération du lien (mode local fonctionne sans handler)</span>
+<span class="k">def</span> <span class="f">build_link</span>(pdf_path, page, use_handler=<span class="k">True</span>):
+    <span class="k">if</span> use_handler:
+        <span class="k">return</span> <span class="s">f"pdftools://open?file={quote(pdf_path)}&amp;page={page}"</span>
+    <span class="k">return</span> <span class="s">f"file:///{pdf_path.replace(chr(92), '/')}#page={page}"</span></code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🎨</span>UX proposée</h4>
+        <ul>
+          <li>Wizard 1er lancement : "Activer les liens cliquables depuis Excel ?"</li>
+          <li>Settings : choix entre <code>pdftools://</code> handler ou <code>file://</code> direct</li>
+          <li>Dans Excel : cellule page = bleu souligné cliquable</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">📋</span>Plan</h4>
+        <ol>
+          <li>Helper <code>register_pdftools_uri()</code> dans installer ou premier lancement</li>
+          <li>Parser CLI <code>--open-uri</code> dans <code>main.py</code></li>
+          <li>Modifier <code>_write_excel_rows()</code> pour ajouter hyperlink via openpyxl</li>
+          <li>Tests : URI parse, Excel cliquable, fallback file://</li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer-spec">
+      <span><strong>Effort :</strong> 1.5 j</span>
+      <span><strong>Coût :</strong> 0</span>
+      <span><strong>Cible :</strong> reviewers (lien direct = gain de temps massif)</span>
+    </div>
+  </article>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SURLIGNEUR                                                  -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section class="module-section">
+  <div class="module-header">
+    <span class="module-icon">🖍️</span>
+    <div>
+      <div class="module-title">Surligneur</div>
+      <div class="module-sub">H1 · H2 · H3 · H4 · H5 · H6 · H9 · H10</div>
+    </div>
+  </div>
+
+  <!-- H1 Profils multi-listes -->
+  <article class="spec" id="H1">
+    <div class="spec-head">
+      <div class="spec-id">H1</div>
+      <div class="spec-title-block">
+        <h3>Profils multi-listes × multi-couleurs en un passage</h3>
+        <p class="spec-tagline">Au lieu de 1 liste = 1 couleur, gérer plusieurs listes typées simultanément ; chaque mot d'une liste prend la couleur associée. Profils sauvegardables.</p>
+      </div>
+      <div class="spec-badges">
+        <span class="badge badge-val-3">⭐⭐⭐ Game-changer</span>
+        <span class="badge badge-effort">🟡 2 j</span>
+      </div>
+    </div>
+    <div class="spec-body">
+      <div class="block">
+        <h4><span class="ico">📌</span>Fonctionnel</h4>
+        <ul>
+          <li>Un profil = N listes : ex. "Légal" = [Risques (rouge), Obligations (jaune), Définitions (vert)]</li>
+          <li>Passage unique sur le PDF : chaque mot trouvé est surligné de la couleur de sa liste</li>
+          <li>Profils prédéfinis livrés : Légal, Médical, Bio, Académique, Custom</li>
+          <li>Import/export profils en JSON</li>
+          <li>Détection collision (mot dans 2 listes) : règles configurables (priorité liste / dernière gagne / multi-couleur)</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🔧</span>Stack technique</h4>
+        <pre><code><span class="k">@dataclass</span>
+<span class="k">class</span> <span class="t">HighlightList</span>:
+    name: <span class="t">str</span>
+    color: <span class="t">str</span>
+    words: <span class="t">list</span>[<span class="t">str</span>]
+    case_sensitive: <span class="t">bool</span> = <span class="k">False</span>
+    whole_word: <span class="t">bool</span> = <span class="k">True</span>
+
+<span class="k">@dataclass</span>
+<span class="k">class</span> <span class="t">HighlightProfile</span>:
+    name: <span class="t">str</span>
+    lists: <span class="t">list</span>[HighlightList]
+    collision: <span class="t">str</span> = <span class="s">"priority"</span>  <span class="c"># priority / last / multi</span>
+
+<span class="k">def</span> <span class="f">highlight_with_profile</span>(<span class="v">self</span>, input_path, output_path, profile, …):
+    doc = fitz.open(input_path)
+    <span class="k">for</span> page <span class="k">in</span> doc:
+        marked = []  <span class="c"># pour collision detection</span>
+        <span class="k">for</span> lst <span class="k">in</span> profile.lists:
+            <span class="k">for</span> word <span class="k">in</span> lst.words:
+                rects = <span class="v">self</span>._find_match_rects(page, _to_hw(word, lst), <span class="k">None</span>)
+                rects = _resolve_collisions(rects, marked, profile.collision)
+                <span class="v">self</span>._apply_highlights(page, rects, lst.color)
+                marked.extend(rects)
+    doc.save(output_path)</code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🎨</span>UX proposée</h4>
+        <ul>
+          <li>Nouveau mode "Profil multi-listes" dans la page Surligneur</li>
+          <li>Treeview : profil → listes (drag-drop pour réordonner = priorité)</li>
+          <li>Chaque liste : champ couleur (palette), zone texte (1 mot/ligne), toggle case/whole</li>
+          <li>Bouton "Charger profil" + "Sauvegarder profil" + "Exporter .json"</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">📋</span>Plan</h4>
+        <ol>
+          <li>Dataclasses + méthode <code>PDFHighlighter.highlight_with_profile()</code></li>
+          <li>Chargeur/serializer <code>.json</code> dans <code>%APPDATA%/PDFToolsPro/profiles/</code></li>
+          <li>3 profils par défaut livrés</li>
+          <li>UI dédiée (refonte légère de la page Surligneur)</li>
+          <li>Tests : 3 listes × 5 mots, collisions volontaires</li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer-spec">
+      <span><strong>Effort :</strong> 2 j</span>
+      <span><strong>Coût :</strong> 0</span>
+      <span><strong>Cible :</strong> reviewers thématiques, juristes, médecins, étudiants</span>
+    </div>
+  </article>
+
+  <!-- H2 xlsx/csv -->
+  <article class="spec" id="H2">
+    <div class="spec-head">
+      <div class="spec-id">H2</div>
+      <div class="spec-title-block">
+        <h3>Surligner depuis un fichier .xlsx / .csv (glossaire)</h3>
+        <p class="spec-tagline">Importer une liste de mots/expressions depuis Excel ou CSV (avec colonne couleur optionnelle) pour surligner massivement.</p>
+      </div>
+      <div class="spec-badges">
+        <span class="badge badge-val-2">⭐⭐ Utile</span>
+        <span class="badge badge-effort">🟢 0.5 j</span>
+      </div>
+    </div>
+    <div class="spec-body">
+      <div class="block">
+        <h4><span class="ico">📌</span>Fonctionnel</h4>
+        <ul>
+          <li>Formats : <code>.xlsx</code> · <code>.xlsm</code> · <code>.csv</code> (UTF-8 / Latin-1 auto-détecté)</li>
+          <li>Colonnes attendues (auto-mappées) : <code>word</code> · <code>color</code> · <code>category</code> · <code>case_sensitive</code> · <code>whole_word</code></li>
+          <li>Si une seule colonne : couleur par défaut appliquée</li>
+          <li>Si plusieurs catégories : génère automatiquement un profil H1</li>
+          <li>Bouton "Télécharger template" → fichier Excel exemple</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🔧</span>Stack technique</h4>
+        <pre><code><span class="k">def</span> <span class="f">load_words_from_xlsx</span>(path):
+    <span class="k">import</span> pandas <span class="k">as</span> pd
+    df = pd.read_excel(path) <span class="k">if</span> path.endswith(<span class="s">".xlsx"</span>) <span class="k">else</span> pd.read_csv(path)
+    df.columns = [c.lower().strip() <span class="k">for</span> c <span class="k">in</span> df.columns]
+    words = []
+    <span class="k">for</span> _, row <span class="k">in</span> df.iterrows():
+        words.append(HighlightWord(
+            word=str(row[<span class="s">"word"</span>]),
+            color=row.get(<span class="s">"color"</span>, <span class="s">"#FFFF00"</span>),
+            case_sensitive=bool(row.get(<span class="s">"case_sensitive"</span>, <span class="k">False</span>)),
+            whole_word=bool(row.get(<span class="s">"whole_word"</span>, <span class="k">True</span>)),
+        ))
+    <span class="k">return</span> words</code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🎨</span>UX proposée</h4>
+        <ul>
+          <li>Bouton "📂 Importer depuis Excel/CSV" dans la page Surligneur</li>
+          <li>Aperçu après import : tableau avec validation visuelle (rouge si couleur invalide)</li>
+          <li>Si colonne <code>category</code> détectée : proposer "Créer un profil multi-listes (H1)"</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">📋</span>Plan</h4>
+        <ol>
+          <li>Helper <code>load_words_from_xlsx()</code> dans <code>highlighter.py</code></li>
+          <li>UI : bouton import + dialog</li>
+          <li>Template Excel livré dans <code>assets/templates/highlight_words_template.xlsx</code></li>
+          <li>Tests : 100 mots, doublons, couleurs invalides, encodages</li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer-spec">
+      <span><strong>Effort :</strong> 0.5 j</span>
+      <span><strong>Coût :</strong> 0 (pandas/openpyxl déjà présents)</span>
+      <span><strong>Cible :</strong> glossaires métier d'entreprise</span>
+    </div>
+  </article>
+
+  <!-- H3 Fuzzy -->
+  <article class="spec" id="H3">
+    <div class="spec-head">
+      <div class="spec-id">H3</div>
+      <div class="spec-title-block">
+        <h3>Fuzzy matching (Levenshtein, accents, variantes morpho)</h3>
+        <p class="spec-tagline">Surligner non seulement les correspondances exactes, mais aussi les variantes (accents, flexions, typos). Tolérance configurable.</p>
+      </div>
+      <div class="spec-badges">
+        <span class="badge badge-val-2">⭐⭐ Utile</span>
+        <span class="badge badge-effort">🟡 1.5 j</span>
+      </div>
+    </div>
+    <div class="spec-body">
+      <div class="block">
+        <h4><span class="ico">📌</span>Fonctionnel</h4>
+        <ul>
+          <li><strong>Niveau 1 — Accents :</strong> "evenement" trouve "événement" (via <code>unidecode</code> déjà installé)</li>
+          <li><strong>Niveau 2 — Casse + accents</strong></li>
+          <li><strong>Niveau 3 — Flexions :</strong> "manger" trouve "mangé, manges, mangeant" (stemmer FR léger)</li>
+          <li><strong>Niveau 4 — Levenshtein :</strong> "contrat" trouve "contart" (distance ≤2)</li>
+          <li>Slider de tolérance configurable</li>
+          <li>Aperçu : liste des variantes détectées avant exécution</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🔧</span>Stack technique</h4>
+        <pre><code><span class="k">from</span> unidecode <span class="k">import</span> unidecode
+<span class="k">from</span> rapidfuzz <span class="k">import</span> fuzz, distance
+
+<span class="k">def</span> <span class="f">_fuzzy_match</span>(page_words, query, mode=<span class="s">"accents"</span>, max_distance=<span class="n">2</span>):
+    q_norm = unidecode(query.lower())
+    matches = []
+    <span class="k">for</span> w <span class="k">in</span> page_words:
+        text = w[<span class="n">4</span>]  <span class="c"># get_text("words") -&gt; (x0,y0,x1,y1,text,block,line,word)</span>
+        t_norm = unidecode(text.lower())
+        <span class="k">if</span> mode == <span class="s">"accents"</span> <span class="k">and</span> t_norm == q_norm:
+            matches.append(w)
+        <span class="k">elif</span> mode == <span class="s">"levenshtein"</span>:
+            <span class="k">if</span> distance.Levenshtein.distance(t_norm, q_norm) &lt;= max_distance:
+                matches.append(w)
+        <span class="k">elif</span> mode == <span class="s">"stem"</span>:
+            <span class="k">if</span> _stem_fr(t_norm) == _stem_fr(q_norm):
+                matches.append(w)
+    <span class="k">return</span> matches</code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🎨</span>UX proposée</h4>
+        <ul>
+          <li>Combobox "Mode de matching" : Exact · Accents · Flexions · Distance ≤N</li>
+          <li>Si Distance ≤N : champ numérique 1–5</li>
+          <li>Bouton "Aperçu" : modal listant les variantes trouvées (avec nombre)</li>
+          <li>Confirmation explicite avant lancement si &gt;1000 matches</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">📋</span>Plan</h4>
+        <ol>
+          <li>Ajouter <code>rapidfuzz</code> (~2 MB, pur C, très rapide)</li>
+          <li>Stemmer FR simple via <code>nltk</code> ou snowball (~3 MB) — ou pure Python custom</li>
+          <li>Étendre <code>HighlightWord</code> avec <code>match_mode: str</code></li>
+          <li>Tests : "événement"/"evenement", "contrat"/"contart", "manger"/"mangé"</li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer-spec">
+      <span><strong>Effort :</strong> 1.5 j</span>
+      <span><strong>Coût :</strong> +2–5 MB (rapidfuzz + stemmer)</span>
+      <span><strong>Cible :</strong> docs anciens, OCR imparfait, contenus non normalisés</span>
+    </div>
+  </article>
+
+  <!-- H4 NER -->
+  <article class="spec" id="H4">
+    <div class="spec-head">
+      <div class="spec-id">H4</div>
+      <div class="spec-title-block">
+        <h3>Surlignage par entité nommée (NER automatique)</h3>
+        <p class="spec-tagline">Détecter automatiquement les noms de personnes, lieux, organisations, dates, montants… et les surligner par catégorie sans liste prédéfinie.</p>
+      </div>
+      <div class="spec-badges">
+        <span class="badge badge-val-3">⭐⭐⭐ Game-changer</span>
+        <span class="badge badge-effort">🟠 3–5 j</span>
+      </div>
+    </div>
+    <div class="spec-body">
+      <div class="block">
+        <h4><span class="ico">📌</span>Fonctionnel</h4>
+        <ul>
+          <li>Catégories détectées : PER (personnes), LOC (lieux), ORG (organisations), DATE, MONEY, PERCENT, EMAIL, PHONE, IBAN</li>
+          <li>Chaque catégorie a sa couleur configurable</li>
+          <li>Précision >85% sur français/anglais courant</li>
+          <li>Mode "review" : liste les entités détectées avant surlignage (l'utilisateur peut décocher les faux positifs)</li>
+          <li>Export du tableau d'entités en CSV/Excel</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🔧</span>Stack technique</h4>
+        <p>Trois options selon coût binaire acceptable :</p>
+        <ul>
+          <li><strong>flair</strong> (modèle FR ~250 MB) — meilleure qualité</li>
+          <li><strong>spaCy</strong> <code>fr_core_news_sm</code> (~50 MB) — bon compromis</li>
+          <li><strong>Regex + heuristiques</strong> (0 MB) — pour DATE/MONEY/EMAIL/PHONE/IBAN uniquement</li>
+        </ul>
+        <p>Recommandation : <strong>regex pour les "entités structurées"</strong> (DATE, MONEY, EMAIL, PHONE, IBAN) — couvre 60% du besoin sans coût binaire. <strong>spaCy en option téléchargée</strong> pour PER/LOC/ORG.</p>
+        <pre><code><span class="c"># Mode regex (zéro dépendance)</span>
+PATTERNS = {
+    <span class="s">"EMAIL"</span>: <span class="s">r"\\b[\\w.+-]+@[\\w-]+\\.[\\w.-]+\\b"</span>,
+    <span class="s">"PHONE_FR"</span>: <span class="s">r"\\b(?:\\+33|0)[1-9](?:[\\s.-]?\\d{2}){4}\\b"</span>,
+    <span class="s">"IBAN"</span>: <span class="s">r"\\b[A-Z]{2}\\d{2}(?:\\s?\\d{4}){4,7}\\b"</span>,
+    <span class="s">"DATE_FR"</span>: <span class="s">r"\\b\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4}\\b"</span>,
+    <span class="s">"MONEY"</span>: <span class="s">r"\\b\\d{1,3}(?:[\\s.,]\\d{3})*(?:[.,]\\d{1,2})?\\s?(?:€|EUR|\\$|USD)\\b"</span>,
+}
+
+<span class="c"># Mode spaCy (si modèle installé)</span>
+<span class="k">def</span> <span class="f">ner_spacy</span>(text):
+    <span class="k">import</span> spacy
+    nlp = spacy.load(<span class="s">"fr_core_news_sm"</span>)
+    doc = nlp(text)
+    <span class="k">return</span> [(ent.text, ent.label_, ent.start_char, ent.end_char)
+            <span class="k">for</span> ent <span class="k">in</span> doc.ents]</code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🎨</span>UX proposée</h4>
+        <ul>
+          <li>Nouveau mode "Entités auto" dans la page Surligneur</li>
+          <li>Liste catégories avec checkboxes + couleurs personnalisables</li>
+          <li>Indicateur "Mode rapide (regex)" vs "Mode complet (IA, télécharger 50 MB)"</li>
+          <li>Panneau review post-détection : tableau editable des entités</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">📋</span>Plan</h4>
+        <ol>
+          <li>Phase 1 — Mode regex pur (1.5 j) : DATE, EMAIL, PHONE, IBAN, MONEY</li>
+          <li>Phase 2 — Wrapper spaCy avec téléchargement à la demande (2 j)</li>
+          <li>UI commune + panneau review (1 j)</li>
+          <li>Tests : corpus juridique, factures, articles presse</li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer-spec">
+      <span><strong>Effort :</strong> 3 j (regex) → 5 j (avec spaCy)</span>
+      <span><strong>Coût binaire :</strong> 0 (regex) à +50 MB téléchargé (spaCy)</span>
+      <span><strong>Cible :</strong> conformité RGPD (anonymisation), audit, analyse</span>
+    </div>
+  </article>
+
+  <!-- H5 4 types -->
+  <article class="spec" id="H5">
+    <div class="spec-head">
+      <div class="spec-id">H5</div>
+      <div class="spec-title-block">
+        <h3>Surligner / barrer / souligner / vagué (4 types)</h3>
+        <p class="spec-tagline">Étendre le surlignage actuel aux 4 types d'annotations textuelles PDF : Highlight, Underline, StrikeOut, Squiggly.</p>
+      </div>
+      <div class="spec-badges">
+        <span class="badge badge-val-2">⭐⭐ Utile</span>
+        <span class="badge badge-effort">🟢 0.5 j</span>
+      </div>
+    </div>
+    <div class="spec-body">
+      <div class="block">
+        <h4><span class="ico">📌</span>Fonctionnel</h4>
+        <ul>
+          <li><strong>Highlight</strong> : surligné classique (existant)</li>
+          <li><strong>Underline</strong> : trait sous le texte</li>
+          <li><strong>StrikeOut</strong> : trait sur le texte (raturé)</li>
+          <li><strong>Squiggly</strong> : ligne ondulée (correction orthographique style)</li>
+          <li>Chaque liste de mots peut spécifier son type d'annotation</li>
+          <li>Compatible avec profils H1 (chaque liste a un type)</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🔧</span>Stack technique</h4>
+        <pre><code><span class="k">class</span> <span class="t">AnnotationStyle</span>(<span class="t">Enum</span>):
+    HIGHLIGHT = <span class="s">"highlight"</span>
+    UNDERLINE = <span class="s">"underline"</span>
+    STRIKEOUT = <span class="s">"strikeout"</span>
+    SQUIGGLY = <span class="s">"squiggly"</span>
+
+<span class="k">def</span> <span class="f">_apply_annotation</span>(<span class="v">self</span>, page, rects, color, style):
+    rgb = <span class="v">self</span>.hex_to_rgb(color)
+    <span class="k">for</span> rect <span class="k">in</span> rects:
+        <span class="k">if</span> style == AnnotationStyle.HIGHLIGHT:
+            a = page.add_highlight_annot(rect)
+        <span class="k">elif</span> style == AnnotationStyle.UNDERLINE:
+            a = page.add_underline_annot(rect)
+        <span class="k">elif</span> style == AnnotationStyle.STRIKEOUT:
+            a = page.add_strikeout_annot(rect)
+        <span class="k">elif</span> style == AnnotationStyle.SQUIGGLY:
+            a = page.add_squiggly_annot(rect)
+        a.set_colors(stroke=rgb); a.update()</code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🎨</span>UX proposée</h4>
+        <ul>
+          <li>Combobox "Style" à côté de la couleur : 4 icônes</li>
+          <li>Dans profils H1 : chaque liste a son style propre</li>
+          <li>Tooltip explicatif sur chaque style</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">📋</span>Plan</h4>
+        <ol>
+          <li>Étendre <code>HighlightWord</code> avec <code>style: AnnotationStyle</code></li>
+          <li>Refactor <code>_apply_highlights()</code> → <code>_apply_annotation()</code></li>
+          <li>Mise à jour signature publique (rétrocompatible : style par défaut = HIGHLIGHT)</li>
+          <li>Tests : 4 styles × 3 couleurs</li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer-spec">
+      <span><strong>Effort :</strong> 0.5 j</span>
+      <span><strong>Coût :</strong> 0</span>
+      <span><strong>Cible :</strong> reviewers structurels (raturage = à supprimer, squiggly = douteux)</span>
+    </div>
+  </article>
+
+  <!-- H6 Annotation commentaire -->
+  <article class="spec" id="H6">
+    <div class="spec-head">
+      <div class="spec-id">H6</div>
+      <div class="spec-title-block">
+        <h3>Annotation = commentaire ajouté à chaque mot surligné</h3>
+        <p class="spec-tagline">Quand on surligne un mot, lui attacher un commentaire popup (note jaune Adobe-like) avec un contenu prédéfini.</p>
+      </div>
+      <div class="spec-badges">
+        <span class="badge badge-val-2">⭐⭐ Utile</span>
+        <span class="badge badge-effort">🟢 0.5 j</span>
+      </div>
+    </div>
+    <div class="spec-body">
+      <div class="block">
+        <h4><span class="ico">📌</span>Fonctionnel</h4>
+        <ul>
+          <li>Chaque liste de mots peut avoir un <strong>template de commentaire</strong></li>
+          <li>Variables disponibles : <code>{word}</code>, <code>{page}</code>, <code>{date}</code>, <code>{user}</code></li>
+          <li>Exemple : liste "Risques" → comment "⚠️ {word} — à valider par juridique"</li>
+          <li>Auteur de l'annotation = utilisateur Windows par défaut, customisable</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🔧</span>Stack technique</h4>
+        <pre><code><span class="k">def</span> <span class="f">_apply_with_comment</span>(<span class="v">self</span>, page, rects, color, comment_template, word):
+    <span class="k">for</span> rect <span class="k">in</span> rects:
+        annot = page.add_highlight_annot(rect)
+        annot.set_colors(stroke=<span class="v">self</span>.hex_to_rgb(color))
+        comment = comment_template.format(
+            word=word,
+            page=page.number + <span class="n">1</span>,
+            date=datetime.now().strftime(<span class="s">"%Y-%m-%d"</span>),
+            user=os.getlogin(),
+        )
+        annot.set_info(content=comment, title=<span class="s">f"PDFTools:{os.getlogin()}"</span>)
+        annot.update()</code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🎨</span>UX proposée</h4>
+        <ul>
+          <li>Champ "Commentaire (optionnel)" dans chaque liste (mode H1)</li>
+          <li>Tooltip listant les variables disponibles</li>
+          <li>Aperçu en bas du formulaire : "⚠️ confidentiel — à valider par juridique"</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">📋</span>Plan</h4>
+        <ol>
+          <li>Étendre <code>HighlightWord</code> et <code>HighlightList</code> avec <code>comment_template</code></li>
+          <li>Wrapper <code>_apply_with_comment()</code></li>
+          <li>UI : champ commentaire dans chaque liste</li>
+          <li>Tests : variables remplacement, fallback si comment vide</li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer-spec">
+      <span><strong>Effort :</strong> 0.5 j</span>
+      <span><strong>Coût :</strong> 0</span>
+      <span><strong>Cible :</strong> review collaboratif (annotation explicative en 1 clic)</span>
+    </div>
+  </article>
+
+  <!-- H9 Export occurrences -->
+  <article class="spec" id="H9">
+    <div class="spec-head">
+      <div class="spec-id">H9</div>
+      <div class="spec-title-block">
+        <h3>Export liste des occurrences trouvées + contexte ±N mots</h3>
+        <p class="spec-tagline">Générer un fichier Excel/CSV listant toutes les occurrences surlignées avec leur contexte (±20 caractères ou ±5 mots).</p>
+      </div>
+      <div class="spec-badges">
+        <span class="badge badge-val-2">⭐⭐ Utile</span>
+        <span class="badge badge-effort">🟢 1 j</span>
+      </div>
+    </div>
+    <div class="spec-body">
+      <div class="block">
+        <h4><span class="ico">📌</span>Fonctionnel</h4>
+        <ul>
+          <li>Colonnes : Fichier · Page · Mot trouvé · Couleur · Contexte avant · Contexte après · Liste/Catégorie</li>
+          <li>Configurable : taille du contexte (chars ou mots), inclusion HTML highlight</li>
+          <li>Sortie Excel avec formatage : couleur de fond cellule = couleur de surlignage</li>
+          <li>Mode batch : un classeur consolidé pour plusieurs PDFs</li>
+          <li>Pont avec Extracteur : on peut basculer cette extraction vers le format E2 (Markdown)</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🔧</span>Stack technique</h4>
+        <pre><code><span class="k">def</span> <span class="f">export_occurrences</span>(<span class="v">self</span>, result, output_path, context_chars=<span class="n">40</span>):
+    <span class="k">import</span> openpyxl
+    <span class="k">from</span> openpyxl.styles <span class="k">import</span> PatternFill
+    wb = openpyxl.Workbook(); ws = wb.active
+    ws.append([<span class="s">"Fichier"</span>, <span class="s">"Page"</span>, <span class="s">"Mot"</span>, <span class="s">"Couleur"</span>,
+               <span class="s">"Contexte avant"</span>, <span class="s">"Contexte après"</span>, <span class="s">"Catégorie"</span>])
+    <span class="k">for</span> page_num, matches <span class="k">in</span> result.matches_by_page.items():
+        <span class="k">for</span> m <span class="k">in</span> matches:
+            row = [result.input_path, page_num, m.word, m.color,
+                   m.context_before, m.context_after, m.category]
+            ws.append(row)
+            <span class="c"># Formatage cellule couleur = couleur du surlignage</span>
+            ws.cell(row=ws.max_row, column=<span class="n">4</span>).fill = PatternFill(
+                <span class="s">"solid"</span>, fgColor=m.color.lstrip(<span class="s">"#"</span>))
+    wb.save(output_path)</code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🎨</span>UX proposée</h4>
+        <ul>
+          <li>Checkbox "Générer un rapport Excel des occurrences" à côté du bouton Exécuter</li>
+          <li>Slider "Contexte (caractères)" : 10 / 20 / 40 / 80</li>
+          <li>Toggle "Un fichier global" vs "Un fichier par PDF" (en mode batch)</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">📋</span>Plan</h4>
+        <ol>
+          <li>Étendre <code>HighlightResult</code> avec <code>matches: list[MatchOccurrence]</code></li>
+          <li>Capture contexte pendant le highlight loop</li>
+          <li>Méthode <code>PDFHighlighter.export_occurrences()</code></li>
+          <li>UI + tests sur PDF avec 100+ matches</li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer-spec">
+      <span><strong>Effort :</strong> 1 j</span>
+      <span><strong>Coût :</strong> 0</span>
+      <span><strong>Cible :</strong> audits, conformité, analyse de corpus</span>
+    </div>
+  </article>
+
+  <!-- H10 Regex named groups -->
+  <article class="spec" id="H10">
+    <div class="spec-head">
+      <div class="spec-id">H10</div>
+      <div class="spec-title-block">
+        <h3>Regex named groups → couleurs</h3>
+        <p class="spec-tagline">Améliorer le mode pattern existant : chaque groupe nommé de la regex peut avoir sa propre couleur.</p>
+      </div>
+      <div class="spec-badges">
+        <span class="badge badge-val-2">⭐⭐ Utile</span>
+        <span class="badge badge-effort">🟢 0.5 j</span>
+      </div>
+    </div>
+    <div class="spec-body">
+      <div class="block">
+        <h4><span class="ico">📌</span>Fonctionnel</h4>
+        <ul>
+          <li>Pattern : <code>(?P&lt;date&gt;\d{4}-\d{2}-\d{2})\s+(?P&lt;amount&gt;\d+€)</code></li>
+          <li>Mapping groupe → couleur : <code>{"date": "jaune", "amount": "rouge"}</code></li>
+          <li>Surligne chaque groupe avec sa couleur</li>
+          <li>Si pas de groupe nommé : fallback à couleur unique (comportement actuel)</li>
+          <li>Préréglages : Dates+Montants, Emails+Téléphones, Codes+Versions…</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🔧</span>Stack technique</h4>
+        <pre><code><span class="k">def</span> <span class="f">highlight_named_groups</span>(<span class="v">self</span>, input_path, output_path,
+                            pattern, group_colors):
+    regex = re.compile(pattern)
+    doc = fitz.open(input_path)
+    <span class="k">for</span> page <span class="k">in</span> doc:
+        text = page.get_text()
+        <span class="k">for</span> m <span class="k">in</span> regex.finditer(text):
+            <span class="k">for</span> name, value <span class="k">in</span> m.groupdict().items():
+                <span class="k">if</span> value <span class="k">is</span> <span class="k">None</span>: <span class="k">continue</span>
+                color = group_colors.get(name, <span class="s">"#FFFF00"</span>)
+                rects = page.search_for(value)
+                <span class="v">self</span>._apply_highlights(page, rects, color)
+    doc.save(output_path)</code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🎨</span>UX proposée</h4>
+        <ul>
+          <li>Tableau dynamique : ligne = groupe nommé détecté dans le pattern, colonne = couleur</li>
+          <li>Auto-détection des groupes après saisie du pattern</li>
+          <li>Bouton "Tester sur première page" → liste les matches</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">📋</span>Plan</h4>
+        <ol>
+          <li>Étendre <code>highlight_with_patterns()</code> existante</li>
+          <li>Parser du pattern pour extraire les groupes nommés</li>
+          <li>UI : tableau dynamique généré à la volée</li>
+          <li>Presets dans <code>%APPDATA%</code></li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer-spec">
+      <span><strong>Effort :</strong> 0.5 j</span>
+      <span><strong>Coût :</strong> 0</span>
+      <span><strong>Cible :</strong> power-users (data analysts, juristes data-driven)</span>
+    </div>
+  </article>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- RENOMMEUR                                                   -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section class="module-section">
+  <div class="module-header">
+    <span class="module-icon">📝</span>
+    <div>
+      <div class="module-title">Renommeur</div>
+      <div class="module-sub">R1 · R4 · R7 · R8 · R10</div>
+    </div>
+  </div>
+
+  <!-- R1 CrossRef -->
+  <article class="spec" id="R1">
+    <div class="spec-head">
+      <div class="spec-id">R1</div>
+      <div class="spec-title-block">
+        <h3>Requête CrossRef / DOI.org auto depuis DOI détecté</h3>
+        <p class="spec-tagline">Quand un DOI est extrait du PDF, interroger CrossRef pour récupérer les métadonnées canoniques (titre, auteurs, journal, date) et les utiliser pour le renommage.</p>
+      </div>
+      <div class="spec-badges">
+        <span class="badge badge-val-3">⭐⭐⭐ Game-changer</span>
+        <span class="badge badge-effort">🟡 2 j</span>
+      </div>
+    </div>
+    <div class="spec-body">
+      <div class="block">
+        <h4><span class="ico">📌</span>Fonctionnel</h4>
+        <ul>
+          <li>Étape 1 : extraction du DOI depuis le texte (regex <code>10\\.\\d{4,9}/\\S+</code>) sur les 2 premières pages</li>
+          <li>Étape 2 : requête HTTP <code>https://api.crossref.org/works/{doi}</code></li>
+          <li>Étape 3 : merge des métadonnées récupérées avec celles déjà détectées (CrossRef = source canonique, override les valeurs locales)</li>
+          <li>Cache local <code>%APPDATA%/PDFToolsPro/crossref_cache.json</code> pour économiser les requêtes</li>
+          <li>Rate-limit respecté : 50 req/s max, header <code>User-Agent</code> avec email contact (politeness)</li>
+          <li>Mode offline : si pas de connexion, fallback à l'extraction locale (comportement actuel)</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🔧</span>Stack technique</h4>
+        <pre><code><span class="k">import</span> requests, hashlib, json
+<span class="k">from</span> pathlib <span class="k">import</span> Path
+
+CACHE_DIR = Path.home() / <span class="s">".PDFToolsPro"</span> / <span class="s">"crossref_cache"</span>
+DOI_RE = re.compile(<span class="s">r"10\\.\\d{4,9}/[-._;()/:A-Z0-9]+"</span>, re.IGNORECASE)
+
+<span class="k">def</span> <span class="f">fetch_crossref</span>(doi, email=<span class="s">"contact@pdftools.app"</span>):
+    cache = CACHE_DIR / <span class="s">f"{hashlib.md5(doi.encode()).hexdigest()}.json"</span>
+    <span class="k">if</span> cache.exists():
+        <span class="k">return</span> json.loads(cache.read_text(encoding=<span class="s">"utf-8"</span>))
+    headers = {<span class="s">"User-Agent"</span>: <span class="s">f"PDFToolsPro (mailto:{email})"</span>}
+    r = requests.get(<span class="s">f"https://api.crossref.org/works/{doi}"</span>,
+                     headers=headers, timeout=<span class="n">10</span>)
+    r.raise_for_status()
+    msg = r.json()[<span class="s">"message"</span>]
+    cache.parent.mkdir(parents=<span class="k">True</span>, exist_ok=<span class="k">True</span>)
+    cache.write_text(json.dumps(msg, ensure_ascii=<span class="k">False</span>), encoding=<span class="s">"utf-8"</span>)
+    <span class="k">return</span> msg
+
+<span class="k">def</span> <span class="f">enrich_metadata_via_crossref</span>(meta: <span class="t">PDFMetadataExtended</span>) -&gt; <span class="t">PDFMetadataExtended</span>:
+    <span class="k">if</span> <span class="k">not</span> meta.doi: <span class="k">return</span> meta
+    <span class="k">try</span>:
+        data = fetch_crossref(meta.doi)
+        meta.title = data.get(<span class="s">"title"</span>, [meta.title])[<span class="n">0</span>]
+        meta.authors = [<span class="s">f"{a['family']}, {a['given']}"</span>
+                        <span class="k">for</span> a <span class="k">in</span> data.get(<span class="s">"author"</span>, [])]
+        meta.journal = data.get(<span class="s">"container-title"</span>, [meta.journal])[<span class="n">0</span>]
+        meta.year = str(data[<span class="s">"issued"</span>][<span class="s">"date-parts"</span>][<span class="n">0</span>][<span class="n">0</span>])
+    <span class="k">except</span> requests.RequestException:
+        <span class="k">pass</span>  <span class="c"># fallback aux métadonnées locales</span>
+    <span class="k">return</span> meta</code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🎨</span>UX proposée</h4>
+        <ul>
+          <li>Toggle "Enrichir via CrossRef" dans options Renommeur (activé par défaut si DOI détecté)</li>
+          <li>Indicateur état réseau : 🟢 connecté · 🟡 lent · 🔴 hors ligne (fallback)</li>
+          <li>Champ email "politeness contact" dans Settings (optionnel mais recommandé par CrossRef)</li>
+          <li>Pré-visualisation : afficher les valeurs CrossRef vs locales en split</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">📋</span>Plan</h4>
+        <ol>
+          <li>Ajouter <code>requests</code> à requirements (~250 KB)</li>
+          <li>Module <code>src/modules/crossref.py</code> avec cache + retry</li>
+          <li>Intégration dans <code>PDFRenamer.extract_metadata()</code> (optionnelle)</li>
+          <li>Tests : DOI valide, invalide, timeout, cache hit/miss</li>
+          <li>Documentation politeness pool</li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer-spec">
+      <span><strong>Effort :</strong> 2 j</span>
+      <span><strong>Coût binaire :</strong> +250 KB (requests)</span>
+      <span><strong>Cible :</strong> chercheurs académiques (public principal probable)</span>
+    </div>
+  </article>
+
+  <!-- R4 Templates conditionnels -->
+  <article class="spec" id="R4">
+    <div class="spec-head">
+      <div class="spec-id">R4</div>
+      <div class="spec-title-block">
+        <h3>Templates conditionnels — éviter les noms parsemés de vides</h3>
+        <p class="spec-tagline">Syntaxe <code>{YYYY?-}</code> : le séparateur n'est rendu que si la valeur n'est pas vide. Évite les "2024 -  - .pdf" disgracieux.</p>
+      </div>
+      <div class="spec-badges">
+        <span class="badge badge-val-2">⭐⭐ Utile</span>
+        <span class="badge badge-effort">🟢 0.5 j</span>
+      </div>
+    </div>
+    <div class="spec-body">
+      <div class="block">
+        <h4><span class="ico">📌</span>Fonctionnel</h4>
+        <ul>
+          <li><strong>Suffixe conditionnel :</strong> <code>{YYYY?-}</code> rend <code>"2024-"</code> ou <code>""</code></li>
+          <li><strong>Préfixe conditionnel :</strong> <code>{?-YYYY}</code> rend <code>"-2024"</code> ou <code>""</code></li>
+          <li><strong>Encadrant :</strong> <code>{[YYYY]}</code> rend <code>"[2024]"</code> ou <code>""</code></li>
+          <li><strong>Valeur de repli :</strong> <code>{YYYY|"sans_date"}</code></li>
+          <li><strong>Groupes conditionnels :</strong> <code>{A1, YYYY ?}</code> rend tout ou rien selon que toutes les variables sont remplies</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🔧</span>Stack technique</h4>
+        <pre><code><span class="c"># Parser custom léger</span>
+TOKEN_RE = re.compile(<span class="s">r"\\{([^{}]+)\\}"</span>)
+
+<span class="k">def</span> <span class="f">render_template</span>(template: <span class="t">str</span>, context: <span class="t">dict</span>) -&gt; <span class="t">str</span>:
+    <span class="k">def</span> <span class="f">replace</span>(match):
+        token = match.group(<span class="n">1</span>)
+        <span class="c"># Fallback : {YYYY|"sans_date"}</span>
+        <span class="k">if</span> <span class="s">"|"</span> <span class="k">in</span> token:
+            var, fallback = token.split(<span class="s">"|"</span>, <span class="n">1</span>)
+            val = context.get(var.strip(), <span class="s">""</span>)
+            <span class="k">return</span> val <span class="k">or</span> fallback.strip(<span class="s">'\\"'</span>)
+        <span class="c"># Suffixe : {YYYY?-}</span>
+        <span class="k">if</span> <span class="s">"?"</span> <span class="k">in</span> token:
+            var, sep = token.split(<span class="s">"?"</span>, <span class="n">1</span>)
+            val = context.get(var.strip(), <span class="s">""</span>)
+            <span class="k">return</span> <span class="s">f"{val}{sep}"</span> <span class="k">if</span> val <span class="k">else</span> <span class="s">""</span>
+        <span class="c"># Standard : {YYYY}</span>
+        <span class="k">return</span> str(context.get(token, <span class="s">""</span>))
+    <span class="k">return</span> TOKEN_RE.sub(replace, template)</code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🎨</span>UX proposée</h4>
+        <ul>
+          <li>Tooltip étendu sur le champ template avec syntaxe conditionnelle</li>
+          <li>Aperçu live : affiche le résultat sur le 1er fichier en cours</li>
+          <li>Bouton "Aide" → popup explicative avec 5 exemples</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">📋</span>Plan</h4>
+        <ol>
+          <li>Refactor <code>build_filename()</code> avec parser conditionnel</li>
+          <li>Couverture tests : empty year, empty author, empty all</li>
+          <li>Doc utilisateur : page Aide → section Templates</li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer-spec">
+      <span><strong>Effort :</strong> 0.5 j</span>
+      <span><strong>Coût :</strong> 0</span>
+      <span><strong>Cible :</strong> tout utilisateur du renommeur</span>
+    </div>
+  </article>
+
+  <!-- R7 Arborescence -->
+  <article class="spec" id="R7">
+    <div class="spec-head">
+      <div class="spec-id">R7</div>
+      <div class="spec-title-block">
+        <h3>Rangement automatique dans arborescence (mode Zotero-like)</h3>
+        <p class="spec-tagline">Le template ne définit pas qu'un nom, mais un chemin complet : <code>{Year}/{Journal}/{A1}_{T}.pdf</code>. PDF Tools crée les dossiers et déplace les fichiers.</p>
+      </div>
+      <div class="spec-badges">
+        <span class="badge badge-val-3">⭐⭐⭐ Game-changer</span>
+        <span class="badge badge-effort">🟢 1 j</span>
+      </div>
+    </div>
+    <div class="spec-body">
+      <div class="block">
+        <h4><span class="ico">📌</span>Fonctionnel</h4>
+        <ul>
+          <li>Template avec séparateurs <code>/</code> ou <code>\\</code> = dossiers</li>
+          <li>Création automatique des dossiers manquants</li>
+          <li>Détection de templates problématiques (trop profond, caractères interdits)</li>
+          <li>Mode "Copier" vs "Déplacer" : choix utilisateur</li>
+          <li>Aperçu structure de dossiers résultante avant exécution (treeview)</li>
+          <li>Rollback en cas d'erreur (undo dernière opération)</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🔧</span>Stack technique</h4>
+        <pre><code><span class="k">def</span> <span class="f">rename_with_tree</span>(<span class="v">self</span>, input_path, output_root,
+                      template=<span class="s">"{YYYY}/{Jabbr}/{A3etal}_{Tshort}.pdf"</span>,
+                      mode=<span class="s">"move"</span>):
+    meta = <span class="v">self</span>.extract_metadata(input_path)
+    relative = render_template(template, _meta_to_context(meta))
+    target = Path(output_root) / relative
+    target.parent.mkdir(parents=<span class="k">True</span>, exist_ok=<span class="k">True</span>)
+    <span class="k">if</span> target.exists():
+        target = _disambiguate(target)  <span class="c"># _v2, _v3...</span>
+    <span class="k">if</span> mode == <span class="s">"move"</span>:
+        shutil.move(input_path, target)
+    <span class="k">else</span>:
+        shutil.copy2(input_path, target)
+    <span class="k">return</span> RenameResult(success=<span class="k">True</span>, input_path=input_path,
+                          output_path=str(target), …)</code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🎨</span>UX proposée</h4>
+        <ul>
+          <li>Champ "Dossier racine" + champ "Template chemin"</li>
+          <li>Aperçu treeview : la structure résultante avec compteur "X fichiers vers Y dossiers"</li>
+          <li>Radio "Copier (sûr)" / "Déplacer (efficace)"</li>
+          <li>Profils livrés : Zotero-like, Annual-Author, Topic-First</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">📋</span>Plan</h4>
+        <ol>
+          <li>Méthode <code>PDFRenamer.rename_with_tree()</code></li>
+          <li>Helper <code>_disambiguate()</code> et <code>_meta_to_context()</code></li>
+          <li>UI : section "Mode arborescence" dans page Renommeur</li>
+          <li>Treeview de preview structure</li>
+          <li>Tests : dépassement MAX_PATH Windows (260 chars), caractères interdits</li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer-spec">
+      <span><strong>Effort :</strong> 1 j</span>
+      <span><strong>Coût :</strong> 0</span>
+      <span><strong>Dépendances :</strong> idéalement combiné avec R1 (CrossRef) + R5 (profils)</span>
+      <span><strong>Cible :</strong> bibliothèques académiques personnelles</span>
+    </div>
+  </article>
+
+  <!-- R8 Doublons -->
+  <article class="spec" id="R8">
+    <div class="spec-head">
+      <div class="spec-id">R8</div>
+      <div class="spec-title-block">
+        <h3>Détection doublons / quasi-doublons</h3>
+        <p class="spec-tagline">Avant ou après renommage, détecter les PDFs identiques (hash) ou très proches (même DOI / même titre / même empreinte texte).</p>
+      </div>
+      <div class="spec-badges">
+        <span class="badge badge-val-2">⭐⭐ Utile</span>
+        <span class="badge badge-effort">🟡 1.5 j</span>
+      </div>
+    </div>
+    <div class="spec-body">
+      <div class="block">
+        <h4><span class="ico">📌</span>Fonctionnel</h4>
+        <ul>
+          <li><strong>Niveau 1 — Hash :</strong> SHA-256 du fichier (doublons exacts)</li>
+          <li><strong>Niveau 2 — DOI :</strong> deux PDFs partageant un DOI = doublons</li>
+          <li><strong>Niveau 3 — Titre normalisé :</strong> similarité ≥95% (RapidFuzz)</li>
+          <li><strong>Niveau 4 — Empreinte texte :</strong> simhash sur les 5000 premiers caractères</li>
+          <li>Rapport : groupes de doublons avec recommandation (garder le plus gros, le plus récent, ou laisser l'utilisateur choisir)</li>
+          <li>Actions : déplacer vers <code>_doublons/</code>, supprimer, marquer</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🔧</span>Stack technique</h4>
+        <pre><code><span class="k">from</span> hashlib <span class="k">import</span> sha256
+<span class="k">from</span> rapidfuzz <span class="k">import</span> fuzz
+
+<span class="k">def</span> <span class="f">find_duplicates</span>(files, level=<span class="s">"text"</span>):
+    <span class="k">if</span> level == <span class="s">"hash"</span>:
+        buckets = defaultdict(list)
+        <span class="k">for</span> f <span class="k">in</span> files:
+            buckets[_file_sha(f)].append(f)
+        <span class="k">return</span> [v <span class="k">for</span> v <span class="k">in</span> buckets.values() <span class="k">if</span> len(v) &gt; <span class="n">1</span>]
+    <span class="k">elif</span> level == <span class="s">"doi"</span>:
+        <span class="k">return</span> _group_by_doi(files)
+    <span class="k">elif</span> level == <span class="s">"text"</span>:
+        snippets = {f: _extract_snippet(f, n=<span class="n">5000</span>) <span class="k">for</span> f <span class="k">in</span> files}
+        <span class="k">return</span> _cluster_similar(snippets, threshold=<span class="n">95</span>)
+
+<span class="k">def</span> <span class="f">_file_sha</span>(path):
+    h = sha256()
+    <span class="k">with</span> open(path, <span class="s">"rb"</span>) <span class="k">as</span> f:
+        <span class="k">for</span> chunk <span class="k">in</span> iter(<span class="k">lambda</span>: f.read(<span class="n">65536</span>), <span class="k">b""</span>):
+            h.update(chunk)
+    <span class="k">return</span> h.hexdigest()</code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🎨</span>UX proposée</h4>
+        <ul>
+          <li>Nouvelle entrée "Trouver doublons" dans le Renommeur</li>
+          <li>Sélecteur niveau : Hash · DOI · Titre · Texte (chacun progressivement plus lent)</li>
+          <li>Résultats en treeview : groupe → fichiers avec checkbox "à supprimer"</li>
+          <li>Bouton "Auto-recommandation" (garde le plus récent ou plus gros)</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">📋</span>Plan</h4>
+        <ol>
+          <li>Module <code>src/modules/dedup.py</code></li>
+          <li>4 niveaux de détection en stratégies découplées</li>
+          <li>UI avec confirmation explicite avant action destructive</li>
+          <li>Tests : 100 PDFs avec 10 doublons exacts + 5 quasi-doublons</li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer-spec">
+      <span><strong>Effort :</strong> 1.5 j</span>
+      <span><strong>Coût :</strong> +2 MB si H3 non encore fait (rapidfuzz)</span>
+      <span><strong>Cible :</strong> bibliothèques personnelles, nettoyage de drives</span>
+    </div>
+  </article>
+
+  <!-- R10 BibTeX -->
+  <article class="spec" id="R10">
+    <div class="spec-head">
+      <div class="spec-id">R10</div>
+      <div class="spec-title-block">
+        <h3>Import / export bibliographique (BibTeX, RIS, CSL-JSON)</h3>
+        <p class="spec-tagline">Pont avec Zotero / Mendeley / Papers : exporter les métadonnées extraites en formats bibliographiques standards, importer depuis ces formats pour pré-remplir.</p>
+      </div>
+      <div class="spec-badges">
+        <span class="badge badge-val-2">⭐⭐ Utile</span>
+        <span class="badge badge-effort">🟡 1.5 j</span>
+      </div>
+    </div>
+    <div class="spec-body">
+      <div class="block">
+        <h4><span class="ico">📌</span>Fonctionnel</h4>
+        <ul>
+          <li><strong>Export :</strong> un fichier <code>.bib</code> / <code>.ris</code> / <code>.json</code> consolidé pour tout le batch</li>
+          <li><strong>Import :</strong> charger un <code>.bib</code> exporté de Zotero, mapper sur fichiers locaux par DOI ou titre, renommer en utilisant ces métadonnées</li>
+          <li>Génération de citation key BibTeX : <code>{AuteurAnneeMot}</code> (e.g. <code>Smith2024Quantum</code>)</li>
+          <li>Format CSL-JSON pour intégration avec citation managers modernes</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🔧</span>Stack technique</h4>
+        <ul>
+          <li><strong>BibTeX :</strong> <code>bibtexparser</code> (mature, pur Python, ~200 KB)</li>
+          <li><strong>RIS :</strong> <code>rispy</code> (~100 KB)</li>
+          <li><strong>CSL-JSON :</strong> JSON natif, schéma à respecter</li>
+        </ul>
+        <pre><code><span class="k">import</span> bibtexparser
+<span class="k">from</span> bibtexparser.bwriter <span class="k">import</span> BibTexWriter
+
+<span class="k">def</span> <span class="f">export_bibtex</span>(metas: <span class="t">list</span>[<span class="t">PDFMetadataExtended</span>], path: <span class="t">str</span>):
+    db = bibtexparser.bibdatabase.BibDatabase()
+    db.entries = [{
+        <span class="s">"ENTRYTYPE"</span>: <span class="s">"article"</span>,
+        <span class="s">"ID"</span>: _make_citation_key(m),
+        <span class="s">"title"</span>: m.title,
+        <span class="s">"author"</span>: <span class="s">" and "</span>.join(m.authors),
+        <span class="s">"journal"</span>: m.journal,
+        <span class="s">"year"</span>: m.year,
+        <span class="s">"doi"</span>: m.doi,
+        <span class="s">"file"</span>: <span class="s">f":{m.original_filename}:PDF"</span>,
+    } <span class="k">for</span> m <span class="k">in</span> metas]
+    <span class="k">with</span> open(path, <span class="s">"w"</span>, encoding=<span class="s">"utf-8"</span>) <span class="k">as</span> f:
+        f.write(BibTexWriter().write(db))</code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🎨</span>UX proposée</h4>
+        <ul>
+          <li>Nouveau bouton "Exporter biblio" : combobox format + chemin destination</li>
+          <li>Bouton "Importer biblio" : charge .bib → mapping automatique sur fichiers présents</li>
+          <li>Aperçu de la première entrée pour validation</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">📋</span>Plan</h4>
+        <ol>
+          <li>Module <code>src/modules/biblio.py</code></li>
+          <li>Helpers : <code>export_bibtex()</code>, <code>import_bibtex()</code>, <code>export_ris()</code>, <code>export_csl_json()</code></li>
+          <li>UI : intégration dans page Renommeur (boutons Export/Import)</li>
+          <li>Tests : round-trip Zotero → PDF Tools → Zotero</li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer-spec">
+      <span><strong>Effort :</strong> 1.5 j</span>
+      <span><strong>Coût binaire :</strong> +300 KB (bibtexparser + rispy)</span>
+      <span><strong>Cible :</strong> écosystème Zotero/Mendeley/Papers</span>
+    </div>
+  </article>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- ANNOTATEUR                                                  -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section class="module-section">
+  <div class="module-header">
+    <span class="module-icon">✏️</span>
+    <div>
+      <div class="module-title">Annotateur</div>
+      <div class="module-sub">A4 · A5 · A6 · A7 · A8</div>
+    </div>
+  </div>
+
+  <!-- A4 Notes ancrées -->
+  <article class="spec" id="A4">
+    <div class="spec-head">
+      <div class="spec-id">A4</div>
+      <div class="spec-title-block">
+        <h3>Notes "ancrées" au texte — comment lié à un mot/phrase</h3>
+        <p class="spec-tagline">Au lieu de positionner par coordonnées (x, y), ancrer une note à une occurrence textuelle : "à chaque fois que le mot X apparaît, ajouter ce commentaire".</p>
+      </div>
+      <div class="spec-badges">
+        <span class="badge badge-val-2">⭐⭐ Utile</span>
+        <span class="badge badge-effort">🟠 3 j</span>
+      </div>
+    </div>
+    <div class="spec-body">
+      <div class="block">
+        <h4><span class="ico">📌</span>Fonctionnel</h4>
+        <ul>
+          <li>Recherche d'un mot/phrase exacte ou par regex</li>
+          <li>Pour chaque occurrence : ajouter une annotation popup (note jaune)</li>
+          <li>Variantes : Highlight + popup (combiné avec H6), ou popup seul</li>
+          <li>Mode "seulement première occurrence par page" / "toutes"</li>
+          <li>Génération automatique du contenu : variables <code>{word}</code>, <code>{section}</code>, <code>{user}</code>, <code>{date}</code></li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🔧</span>Stack technique</h4>
+        <pre><code><span class="k">def</span> <span class="f">add_anchored_notes</span>(<span class="v">self</span>, input_path, output_path,
+                       query, comment_template, mode=<span class="s">"all"</span>):
+    doc = fitz.open(input_path)
+    count = <span class="n">0</span>
+    <span class="k">for</span> page <span class="k">in</span> doc:
+        rects = page.search_for(query)
+        <span class="k">if</span> mode == <span class="s">"first_per_page"</span>:
+            rects = rects[:<span class="n">1</span>]
+        <span class="k">for</span> r <span class="k">in</span> rects:
+            annot = page.add_text_annot(point=r.tl, text=<span class="s">""</span>)
+            comment = comment_template.format(
+                word=query, page=page.number+<span class="n">1</span>,
+                user=os.getlogin(),
+                date=datetime.now().strftime(<span class="s">"%Y-%m-%d"</span>))
+            annot.set_info(content=comment, title=os.getlogin())
+            annot.update()
+            count += <span class="n">1</span>
+    doc.save(output_path)
+    <span class="k">return</span> count</code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🎨</span>UX proposée</h4>
+        <ul>
+          <li>Nouvelle section "Notes ancrées" dans la page Annotateur</li>
+          <li>Champs : Mot/Phrase, Type (text/regex), Mode (toutes/1ère par page), Template comment</li>
+          <li>Aperçu nombre de matches avant exécution</li>
+          <li>Combinable avec H1 (un profil multi-listes peut générer des notes ancrées par catégorie)</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">📋</span>Plan</h4>
+        <ol>
+          <li>Méthode <code>PDFAnnotator.add_anchored_notes()</code></li>
+          <li>Ré-utiliser logique de matching du Highlighter (refactor commun)</li>
+          <li>UI : nouvelle sous-page Annotateur</li>
+          <li>Tests : regex, multilingue</li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer-spec">
+      <span><strong>Effort :</strong> 3 j (en partie partagé avec H6)</span>
+      <span><strong>Coût :</strong> 0</span>
+      <span><strong>Cible :</strong> review collaboratif, instructions à intégrer</span>
+    </div>
+  </article>
+
+  <!-- A5 CSV/Excel -->
+  <article class="spec" id="A5">
+    <div class="spec-head">
+      <div class="spec-id">A5</div>
+      <div class="spec-title-block">
+        <h3>Annotations depuis CSV / Excel (batch programmatique)</h3>
+        <p class="spec-tagline">Une feuille Excel = 1 ligne par annotation à créer. Type, page, x, y, texte, couleur, style — tout est configurable à la mass.</p>
+      </div>
+      <div class="spec-badges">
+        <span class="badge badge-val-2">⭐⭐ Utile</span>
+        <span class="badge badge-effort">🟢 1 j</span>
+      </div>
+    </div>
+    <div class="spec-body">
+      <div class="block">
+        <h4><span class="ico">📌</span>Fonctionnel</h4>
+        <ul>
+          <li>Colonnes : <code>file</code> · <code>type</code> · <code>page</code> · <code>x</code> · <code>y</code> · <code>width</code> · <code>height</code> · <code>text</code> · <code>color</code> · <code>opacity</code> · <code>author</code></li>
+          <li><code>file</code> peut être vide (s'applique au PDF en cours) ou contenir un chemin (batch multi-fichiers)</li>
+          <li>Modes additionnels : ancrage à un texte (<code>anchor_text</code>) au lieu de x/y</li>
+          <li>Bouton "Télécharger template Excel" pré-formaté</li>
+          <li>Validation : ligne par ligne, signaler les erreurs sans bloquer le reste</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🔧</span>Stack technique</h4>
+        <pre><code><span class="k">def</span> <span class="f">annotate_from_csv</span>(<span class="v">self</span>, csv_path, default_pdf=<span class="k">None</span>):
+    <span class="k">import</span> pandas <span class="k">as</span> pd
+    df = pd.read_csv(csv_path) <span class="k">if</span> csv_path.endswith(<span class="s">".csv"</span>) <span class="k">else</span> pd.read_excel(csv_path)
+    <span class="c"># Group by file pour minimiser open/save</span>
+    results = []
+    <span class="k">for</span> file_path, group <span class="k">in</span> df.groupby(df[<span class="s">"file"</span>].fillna(default_pdf)):
+        doc = fitz.open(file_path)
+        <span class="k">for</span> _, row <span class="k">in</span> group.iterrows():
+            <span class="k">try</span>:
+                _apply_row(doc, row)
+            <span class="k">except</span> <span class="t">Exception</span> <span class="k">as</span> e:
+                results.append({<span class="s">"row"</span>: row.name, <span class="s">"error"</span>: str(e)})
+        output = file_path.replace(<span class="s">".pdf"</span>, <span class="s">"_annotated.pdf"</span>)
+        doc.save(output)
+    <span class="k">return</span> results</code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🎨</span>UX proposée</h4>
+        <ul>
+          <li>Bouton "Importer annotations depuis CSV/Excel"</li>
+          <li>Aperçu tableau : rouge sur lignes invalides + tooltip raison</li>
+          <li>Toggle "Continuer en cas d'erreur"</li>
+          <li>Rapport final : X/Y annotations appliquées, Z erreurs</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">📋</span>Plan</h4>
+        <ol>
+          <li>Méthode <code>PDFAnnotator.annotate_from_csv()</code></li>
+          <li>Validator de schema CSV/Excel</li>
+          <li>Template livré <code>assets/templates/annotations_template.xlsx</code></li>
+          <li>UI + tests sur 50 annotations</li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer-spec">
+      <span><strong>Effort :</strong> 1 j</span>
+      <span><strong>Coût :</strong> 0</span>
+      <span><strong>Cible :</strong> automatisations métier (RH, juridique, conformité)</span>
+    </div>
+  </article>
+
+  <!-- A6 AcroForm -->
+  <article class="spec" id="A6">
+    <div class="spec-head">
+      <div class="spec-id">A6</div>
+      <div class="spec-title-block">
+        <h3>Création de champs AcroForm (cases, signatures, dates, texte)</h3>
+        <p class="spec-tagline">Aujourd'hui PDF Tools ne fait que lire les form fields. Ajouter la création : transformer un PDF "plat" en formulaire remplissable.</p>
+      </div>
+      <div class="spec-badges">
+        <span class="badge badge-val-3">⭐⭐⭐ Game-changer</span>
+        <span class="badge badge-effort">🟠 3–5 j</span>
+      </div>
+    </div>
+    <div class="spec-body">
+      <div class="block">
+        <h4><span class="ico">📌</span>Fonctionnel</h4>
+        <ul>
+          <li>Types de champs supportés : Text, Checkbox, RadioButton, ComboBox, ListBox, SignatureField, DatePicker</li>
+          <li>Création par coordonnées (mode CSV — voir A5) ou interactive (nécessite P1 viewer)</li>
+          <li>Auto-détection de zones candidates : lignes vides après "Nom :", checkboxes vides "☐"</li>
+          <li>Propriétés : obligatoire, valeur par défaut, regex de validation, max length, options pour combo</li>
+          <li>Export du schéma de formulaire en JSON pour reuse</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🔧</span>Stack technique</h4>
+        <p>PyMuPDF supporte la création via <code>page.add_widget()</code>.</p>
+        <pre><code><span class="k">def</span> <span class="f">add_form_field</span>(<span class="v">self</span>, doc, page_num, field_type, rect, name, **opts):
+    page = doc[page_num]
+    widget = fitz.Widget()
+    widget.rect = fitz.Rect(*rect)
+    widget.field_name = name
+    widget.field_type = {
+        <span class="s">"text"</span>: fitz.PDF_WIDGET_TYPE_TEXT,
+        <span class="s">"checkbox"</span>: fitz.PDF_WIDGET_TYPE_CHECKBOX,
+        <span class="s">"combo"</span>: fitz.PDF_WIDGET_TYPE_COMBOBOX,
+        <span class="s">"signature"</span>: fitz.PDF_WIDGET_TYPE_SIGNATURE,
+    }[field_type]
+    <span class="k">if</span> opts.get(<span class="s">"required"</span>):
+        widget.field_flags |= fitz.PDF_FIELD_IS_REQUIRED
+    <span class="k">if</span> opts.get(<span class="s">"default"</span>):
+        widget.field_value = opts[<span class="s">"default"</span>]
+    <span class="k">if</span> field_type == <span class="s">"combo"</span>:
+        widget.choice_values = opts[<span class="s">"choices"</span>]
+    page.add_widget(widget)</code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🎨</span>UX proposée</h4>
+        <ul>
+          <li>Sous-page "Convertir en formulaire" dans Annotateur</li>
+          <li>Mode auto-détection : analyse → liste champs candidats avec types proposés (l'utilisateur valide / corrige)</li>
+          <li>Mode manuel : tableau de champs (type, page, x, y, taille, props)</li>
+          <li>Import schéma JSON (templates : formulaire RH, devis, contrat)</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">📋</span>Plan</h4>
+        <ol>
+          <li>Module <code>src/modules/form_builder.py</code></li>
+          <li>Algorithme auto-détection (lignes blanches après ":", motifs checkbox)</li>
+          <li>UI : tableau éditable + preview position (P1 amélioration future)</li>
+          <li>Schémas templates dans <code>assets/templates/forms/</code></li>
+          <li>Tests : roundtrip création → A7 remplissage</li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer-spec">
+      <span><strong>Effort :</strong> 3–5 j</span>
+      <span><strong>Coût :</strong> 0 (PyMuPDF natif)</span>
+      <span><strong>Cible :</strong> RH, juridique, devis, processus signature</span>
+    </div>
+  </article>
+
+  <!-- A7 Remplissage formulaires -->
+  <article class="spec" id="A7">
+    <div class="spec-head">
+      <div class="spec-id">A7</div>
+      <div class="spec-title-block">
+        <h3>Remplissage automatique de formulaires (JSON / Excel / CSV)</h3>
+        <p class="spec-tagline">Charger un Excel avec une ligne par formulaire, remplir massivement N PDFs identiques. Génération de centaines de documents personnalisés en un clic.</p>
+      </div>
+      <div class="spec-badges">
+        <span class="badge badge-val-3">⭐⭐⭐ Game-changer</span>
+        <span class="badge badge-effort">🟡 2 j</span>
+      </div>
+    </div>
+    <div class="spec-body">
+      <div class="block">
+        <h4><span class="ico">📌</span>Fonctionnel</h4>
+        <ul>
+          <li>Source : 1 PDF template avec form fields + 1 fichier Excel/CSV/JSON (1 ligne = 1 instance)</li>
+          <li>Colonne par nom de champ : <code>name</code>, <code>address</code>, <code>amount</code>, <code>signed</code>…</li>
+          <li>Output : N PDFs nommés via template <code>{name}_{date}.pdf</code></li>
+          <li>Option "aplatir" (rendre les champs non éditables) ou "garder éditable"</li>
+          <li>Détection champs manquants : rapport pré-exécution</li>
+          <li>Génération avec signature image (par cellule contenant chemin .png/.jpg)</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🔧</span>Stack technique</h4>
+        <pre><code><span class="k">from</span> pypdf <span class="k">import</span> PdfReader, PdfWriter
+
+<span class="k">def</span> <span class="f">fill_form_batch</span>(template_path, data_file, output_dir,
+                    name_template=<span class="s">"{name}_{date}.pdf"</span>, flatten=<span class="k">True</span>):
+    df = pd.read_excel(data_file) <span class="k">if</span> data_file.endswith(<span class="s">".xlsx"</span>) <span class="k">else</span> pd.read_csv(data_file)
+    results = []
+    <span class="k">for</span> _, row <span class="k">in</span> df.iterrows():
+        reader = PdfReader(template_path)
+        writer = PdfWriter(clone_from=reader)
+        values = {k: str(v) <span class="k">for</span> k, v <span class="k">in</span> row.items() <span class="k">if</span> pd.notna(v)}
+        writer.update_page_form_field_values(writer.pages[<span class="n">0</span>], values)
+        <span class="k">if</span> flatten:
+            _flatten_form(writer)
+        out_name = name_template.format(**values, date=datetime.now().strftime(<span class="s">"%Y%m%d"</span>))
+        out_path = Path(output_dir) / out_name
+        <span class="k">with</span> open(out_path, <span class="s">"wb"</span>) <span class="k">as</span> f:
+            writer.write(f)
+        results.append(out_path)
+    <span class="k">return</span> results</code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🎨</span>UX proposée</h4>
+        <ul>
+          <li>Wizard 3 étapes : Choisir template → Charger données → Configurer sortie</li>
+          <li>Étape 1 : preview des champs détectés dans le PDF template</li>
+          <li>Étape 2 : tableau mapping colonne Excel → champ PDF (auto-rempli par nom)</li>
+          <li>Étape 3 : template de nom de fichier + dossier + toggle flatten</li>
+          <li>Rapport : "X PDFs générés, Y erreurs"</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">📋</span>Plan</h4>
+        <ol>
+          <li>Module <code>src/modules/form_filler.py</code></li>
+          <li>Helper <code>_flatten_form()</code> via pypdf annotations</li>
+          <li>UI Wizard 3 étapes</li>
+          <li>Templates exemples (devis, contrat, attestation)</li>
+          <li>Tests : 100 lignes Excel → 100 PDFs en &lt;30 s</li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer-spec">
+      <span><strong>Effort :</strong> 2 j</span>
+      <span><strong>Coût :</strong> 0 (pypdf déjà présent)</span>
+      <span><strong>Dépendances :</strong> A6 améliore l'expérience (création template intégrée)</span>
+      <span><strong>Cible :</strong> RH, juridique, commercial, administration</span>
+    </div>
+  </article>
+
+  <!-- A8 Stylet -->
+  <article class="spec" id="A8">
+    <div class="spec-head">
+      <div class="spec-id">A8</div>
+      <div class="spec-title-block">
+        <h3>Annotation à main levée / stylet (Surface, tablette graphique)</h3>
+        <p class="spec-tagline">Capture des traits de stylet (ink annotations PDF) avec lissage Bezier, conversion en signature ou commentaire dessiné.</p>
+      </div>
+      <div class="spec-badges">
+        <span class="badge badge-val-2">⭐⭐ Utile</span>
+        <span class="badge badge-effort">🟠 3–5 j</span>
+      </div>
+    </div>
+    <div class="spec-body">
+      <div class="block">
+        <h4><span class="ico">📌</span>Fonctionnel</h4>
+        <ul>
+          <li>Canvas Tk capture les événements <code>&lt;Motion&gt;</code> avec pression (si Wacom/Surface)</li>
+          <li>Lissage des traces par courbes de Bezier (algorithme Catmull-Rom)</li>
+          <li>Stockage en PDF Ink annotation (compatible Acrobat / Foxit)</li>
+          <li>Modes : stylet libre · ligne droite · rectangle · cercle</li>
+          <li>Outils : couleur, épaisseur, opacité, gomme</li>
+          <li>Bouton "Sauvegarder comme signature" → réutilisable plus tard via Stamp</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🔧</span>Stack technique</h4>
+        <p>Bloquant : <strong>nécessite un viewer PDF intégré (P1)</strong> ou au moins un canvas Tk rendant une page.</p>
+        <pre><code><span class="k">def</span> <span class="f">capture_ink</span>(canvas, color, width):
+    <span class="v">self</span>.strokes = []  <span class="c"># liste de [(x,y,p), …]</span>
+    canvas.bind(<span class="s">"&lt;Button-1&gt;"</span>, <span class="v">self</span>._start_stroke)
+    canvas.bind(<span class="s">"&lt;B1-Motion&gt;"</span>, <span class="v">self</span>._add_point)
+    canvas.bind(<span class="s">"&lt;ButtonRelease-1&gt;"</span>, <span class="v">self</span>._end_stroke)
+
+<span class="k">def</span> <span class="f">save_ink_to_pdf</span>(<span class="v">self</span>, page, strokes, color, width):
+    points = [_smooth_bezier(s) <span class="k">for</span> s <span class="k">in</span> strokes]
+    annot = page.add_ink_annot(points)
+    annot.set_colors(stroke=color)
+    annot.set_border(width=width)
+    annot.update()</code></pre>
+      </div>
+      <div class="block">
+        <h4><span class="ico">🎨</span>UX proposée</h4>
+        <ul>
+          <li>Sous-page "Stylet" (visible uniquement si P1 viewer disponible)</li>
+          <li>Toolbar : couleur, épaisseur, opacité, gomme, mode (libre/forme)</li>
+          <li>Détection automatique d'un stylet Surface/Wacom (sinon : mode souris)</li>
+          <li>Bouton "Enregistrer comme signature" → bibliothèque réutilisable</li>
+        </ul>
+      </div>
+      <div class="block">
+        <h4><span class="ico">📋</span>Plan</h4>
+        <ol>
+          <li><strong>Bloqué par P1 (viewer intégré)</strong></li>
+          <li>Module <code>src/modules/ink.py</code></li>
+          <li>Algorithme Bezier smoothing</li>
+          <li>UI canvas dans P1</li>
+          <li>Tests : sur écran tactile + souris (dégradé)</li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer-spec">
+      <span><strong>Effort :</strong> 3–5 j (après P1)</span>
+      <span><strong>Coût :</strong> 0 (PyMuPDF natif)</span>
+      <span><strong>Dépendances :</strong> P1 (viewer intégré) bloquant</span>
+      <span><strong>Cible :</strong> utilisateurs Surface/iPad, signature manuelle</span>
+    </div>
+  </article>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- FOOTER                                                      -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<footer style="text-align:center;padding-top:32px;border-top:1px solid var(--border);color:var(--fg-muted);font-size:13px;">
+  <p>Spécifications détaillées · 30 features · 2026-05-18</p>
+  <p style="margin-top:8px;"><a href="audit_roadmap.html" class="nav-back">← Retour à la roadmap</a></p>
+</footer>
+
+</div>
+</body>
+</html>

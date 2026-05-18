@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF Tools Pro — Audit stratégique &amp; roadmap d'évolutions</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --bg-elev: #161b22;
+    --bg-card: #1c2230;
+    --bg-card-hover: #232a3a;
+    --border: #2d3748;
+    --border-strong: #404a5e;
+    --fg: #e6edf3;
+    --fg-dim: #8b949e;
+    --fg-muted: #6e7681;
+    --accent: #f97316;
+    --accent-soft: rgba(249, 115, 22, 0.12);
+    --gold: #fbbf24;
+    --silver: #cbd5e1;
+    --bronze: #d97706;
+    --green: #10b981;
+    --yellow: #facc15;
+    --orange: #fb923c;
+    --red: #ef4444;
+    --blue: #3b82f6;
+    --purple: #a855f7;
+    --radius: 12px;
+    --radius-sm: 8px;
+    --shadow: 0 4px 20px rgba(0,0,0,0.3);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--fg);
+    line-height: 1.6;
+    min-height: 100vh;
+    background-image:
+      radial-gradient(circle at 10% 0%, rgba(249, 115, 22, 0.08) 0%, transparent 40%),
+      radial-gradient(circle at 90% 100%, rgba(59, 130, 246, 0.06) 0%, transparent 40%);
+    background-attachment: fixed;
+  }
+
+  /* ───── LAYOUT ───── */
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 32px 24px 96px; }
+  header {
+    padding: 48px 0 32px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 48px;
+  }
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--accent);
+    padding: 6px 12px;
+    background: var(--accent-soft);
+    border-radius: 999px;
+    margin-bottom: 16px;
+  }
+  .eyebrow::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    background: var(--accent);
+    border-radius: 50%;
+    box-shadow: 0 0 12px var(--accent);
+  }
+  h1 {
+    font-size: clamp(28px, 4vw, 44px);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    margin-bottom: 12px;
+    background: linear-gradient(135deg, #fff 0%, #94a3b8 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .subtitle {
+    font-size: 17px;
+    color: var(--fg-dim);
+    max-width: 800px;
+    margin-bottom: 24px;
+  }
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 13px;
+    color: var(--fg-muted);
+  }
+  .meta span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .meta span::before {
+    content: "•";
+    color: var(--border-strong);
+  }
+  .meta span:first-child::before { display: none; }
+
+  /* ───── STATS ───── */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+    margin-bottom: 56px;
+  }
+  .stat {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    transition: all 0.2s ease;
+  }
+  .stat:hover { border-color: var(--border-strong); transform: translateY(-2px); }
+  .stat-value {
+    font-size: 32px;
+    font-weight: 800;
+    color: var(--accent);
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+  .stat-label {
+    font-size: 13px;
+    color: var(--fg-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  /* ───── SECTIONS ───── */
+  section { margin-bottom: 64px; }
+  h2 {
+    font-size: 26px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  h2 .num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 700;
+  }
+  h3 {
+    font-size: 17px;
+    font-weight: 600;
+    margin: 28px 0 12px;
+    color: var(--fg);
+  }
+  .section-intro {
+    color: var(--fg-dim);
+    margin-bottom: 24px;
+    max-width: 900px;
+  }
+
+  /* ───── TOP 10 ───── */
+  .top10 {
+    background: linear-gradient(135deg, rgba(249, 115, 22, 0.08) 0%, rgba(251, 191, 36, 0.04) 100%);
+    border: 1px solid rgba(249, 115, 22, 0.3);
+    border-radius: var(--radius);
+    padding: 32px;
+  }
+  .top10-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 14px;
+  }
+  .top10-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 18px;
+    transition: all 0.2s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .top10-card::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0;
+    width: 3px;
+    height: 100%;
+    background: var(--accent);
+    opacity: 0.6;
+  }
+  .top10-card:hover {
+    border-color: var(--accent);
+    transform: translateY(-3px);
+    box-shadow: var(--shadow);
+  }
+  .rank {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .medal {
+    font-size: 22px;
+    line-height: 1;
+  }
+  .rank-num {
+    font-size: 13px;
+    color: var(--fg-muted);
+    font-weight: 600;
+  }
+  .top10-title {
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 8px;
+    color: var(--fg);
+  }
+  .top10-desc {
+    font-size: 13px;
+    color: var(--fg-dim);
+    line-height: 1.5;
+    margin-bottom: 12px;
+  }
+  .roi {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--fg-muted);
+    padding: 4px 10px;
+    background: rgba(255,255,255,0.03);
+    border-radius: 6px;
+    border: 1px solid var(--border);
+  }
+
+  /* ───── FILTRES ───── */
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 24px;
+    padding: 16px;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+  .filter-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .filter-label {
+    font-size: 12px;
+    color: var(--fg-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-right: 4px;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font-size: 12px;
+    color: var(--fg-dim);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    user-select: none;
+  }
+  .chip:hover { color: var(--fg); border-color: var(--border-strong); }
+  .chip.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  /* ───── TABLEAU AJOUTS ───── */
+  .module {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-bottom: 24px;
+  }
+  .module-header {
+    padding: 20px 24px;
+    background: linear-gradient(135deg, rgba(255,255,255,0.02) 0%, transparent 100%);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .module-title {
+    font-size: 19px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .module-icon {
+    width: 36px;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--accent-soft);
+    border-radius: 10px;
+    font-size: 18px;
+  }
+  .module-meta {
+    font-size: 13px;
+    color: var(--fg-muted);
+  }
+  .table-wrap { overflow-x: auto; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+  th {
+    text-align: left;
+    padding: 12px 16px;
+    background: var(--bg);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--fg-muted);
+    font-weight: 600;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  td {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr.row { transition: background 0.15s ease; }
+  tr.row:hover { background: rgba(255,255,255,0.02); }
+  td.id {
+    font-family: "SF Mono", Monaco, Consolas, monospace;
+    font-size: 12px;
+    color: var(--accent);
+    font-weight: 600;
+    width: 50px;
+  }
+  td.feat {
+    min-width: 280px;
+  }
+  td.feat strong { color: var(--fg); display: block; margin-bottom: 4px; }
+  td.feat small { color: var(--fg-dim); font-size: 12px; line-height: 1.5; }
+  td.score { text-align: center; white-space: nowrap; }
+
+  /* ───── BADGES ───── */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    border: 1px solid transparent;
+  }
+  .badge-val-3 {
+    background: rgba(251, 191, 36, 0.12);
+    color: var(--gold);
+    border-color: rgba(251, 191, 36, 0.3);
+  }
+  .badge-val-2 {
+    background: rgba(59, 130, 246, 0.12);
+    color: var(--blue);
+    border-color: rgba(59, 130, 246, 0.25);
+  }
+  .badge-val-1 {
+    background: rgba(110, 118, 129, 0.15);
+    color: var(--fg-muted);
+    border-color: var(--border);
+  }
+  .badge-cost-1 { color: var(--green); }
+  .badge-cost-2 { color: var(--yellow); }
+  .badge-cost-3 { color: var(--orange); }
+  .badge-cost-4 { color: var(--red); }
+  .dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+  .dot-1 { background: var(--green); box-shadow: 0 0 8px rgba(16, 185, 129, 0.4); }
+  .dot-2 { background: var(--yellow); box-shadow: 0 0 8px rgba(250, 204, 21, 0.4); }
+  .dot-3 { background: var(--orange); box-shadow: 0 0 8px rgba(251, 146, 60, 0.4); }
+  .dot-4 { background: var(--red); box-shadow: 0 0 8px rgba(239, 68, 68, 0.4); }
+
+  /* ───── RISQUES ───── */
+  .risks {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+  }
+  .risk {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    border-left: 3px solid var(--red);
+  }
+  .risk.warn { border-left-color: var(--yellow); }
+  .risk.info { border-left-color: var(--blue); }
+  .risk-title {
+    font-weight: 700;
+    margin-bottom: 8px;
+    color: var(--fg);
+  }
+  .risk-source {
+    font-size: 12px;
+    color: var(--fg-muted);
+    margin-bottom: 12px;
+    padding: 4px 10px;
+    background: rgba(255,255,255,0.03);
+    border-radius: 6px;
+    display: inline-block;
+  }
+  .risk-mit {
+    font-size: 13px;
+    color: var(--fg-dim);
+    line-height: 1.5;
+  }
+  .risk-mit::before {
+    content: "→ ";
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  /* ───── ROADMAP ───── */
+  .roadmap {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 20px;
+  }
+  .lot {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    position: relative;
+  }
+  .lot-tag {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  .lot-1 .lot-tag { background: rgba(16, 185, 129, 0.15); color: var(--green); }
+  .lot-2 .lot-tag { background: rgba(251, 191, 36, 0.15); color: var(--gold); }
+  .lot-3 .lot-tag { background: rgba(168, 85, 247, 0.15); color: var(--purple); }
+  .lot h3 { margin: 0 0 8px; }
+  .lot-effort {
+    font-size: 13px;
+    color: var(--fg-muted);
+    margin-bottom: 16px;
+  }
+  .lot-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .lot-item {
+    padding: 4px 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-family: "SF Mono", Monaco, monospace;
+    font-size: 12px;
+    color: var(--accent);
+  }
+
+  /* ───── NAV ───── */
+  nav.toc {
+    position: sticky;
+    top: 16px;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px;
+    margin-bottom: 32px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    backdrop-filter: blur(12px);
+    background: rgba(22, 27, 34, 0.85);
+    z-index: 10;
+  }
+  nav.toc a {
+    font-size: 12px;
+    color: var(--fg-dim);
+    text-decoration: none;
+    padding: 6px 12px;
+    border-radius: 6px;
+    transition: all 0.15s ease;
+    font-weight: 500;
+  }
+  nav.toc a:hover { background: var(--bg-card); color: var(--fg); }
+
+  /* ───── LEGEND ───── */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px;
+    padding: 16px 20px;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    margin-bottom: 32px;
+    font-size: 13px;
+  }
+  .legend-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .legend-label {
+    font-size: 11px;
+    color: var(--fg-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-right: 4px;
+  }
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--fg-dim);
+  }
+
+  /* ───── FOOTER ───── */
+  footer {
+    text-align: center;
+    padding-top: 32px;
+    border-top: 1px solid var(--border);
+    color: var(--fg-muted);
+    font-size: 13px;
+  }
+  footer code {
+    background: var(--bg-card);
+    padding: 2px 6px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    color: var(--accent);
+    font-size: 12px;
+  }
+
+  /* ───── HIDDEN ROW (filtres) ───── */
+  tr.hidden { display: none; }
+
+  /* ───── RESPONSIVE ───── */
+  @media (max-width: 720px) {
+    .wrap { padding: 20px 16px 64px; }
+    header { padding: 24px 0 24px; margin-bottom: 32px; }
+    nav.toc { position: static; }
+    th, td { padding: 10px 12px; font-size: 13px; }
+    td.feat { min-width: 200px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- ═══════════════════════ HEADER ═══════════════════════ -->
+<header>
+  <span class="eyebrow">Audit stratégique · v1.0</span>
+  <h1>PDF Tools Pro — Roadmap d'évolutions</h1>
+  <p class="subtitle">
+    Audit minutieux des 5 modules existants, ajouts plausibles ranked par valeur / coût dev / coût performance et maintenance à long terme, suivi d'un top 10 des fonctionnalités <em>game-changer</em>.
+  </p>
+  <div class="meta">
+    <span>2026-05-18</span>
+    <span>~4 676 LoC métier auditées</span>
+    <span>5 modules · 60+ propositions</span>
+    <span>Cible : Windows · Python 3.13 · PyInstaller</span>
+  </div>
+</header>
+
+<!-- ═══════════════════════ STATS ═══════════════════════ -->
+<div class="stats">
+  <div class="stat">
+    <div class="stat-value">5</div>
+    <div class="stat-label">Modules audités</div>
+  </div>
+  <div class="stat">
+    <div class="stat-value">60+</div>
+    <div class="stat-label">Ajouts identifiés</div>
+  </div>
+  <div class="stat">
+    <div class="stat-value">10</div>
+    <div class="stat-label">Game-changers</div>
+  </div>
+  <div class="stat">
+    <div class="stat-value">~5j</div>
+    <div class="stat-label">Lot 1 (Quick wins)</div>
+  </div>
+  <div class="stat">
+    <div class="stat-value">~64MB</div>
+    <div class="stat-label">Binaire actuel</div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ NAV ═══════════════════════ -->
+<nav class="toc">
+  <a href="#top10">🏆 Top 10</a>
+  <a href="#toolkit">🧰 Toolkit</a>
+  <a href="#extractor">📋 Extracteur</a>
+  <a href="#highlighter">🖍️ Surligneur</a>
+  <a href="#renamer">📝 Renommeur</a>
+  <a href="#annotator">✏️ Annotateur</a>
+  <a href="#transverse">⚙️ Transverse</a>
+  <a href="#risks">⚠️ Risques</a>
+  <a href="#roadmap">🗺️ Roadmap</a>
+</nav>
+
+<!-- ═══════════════════════ LEGEND ═══════════════════════ -->
+<div class="legend">
+  <div class="legend-group">
+    <span class="legend-label">Valeur</span>
+    <span class="legend-item"><span class="badge badge-val-3">⭐⭐⭐</span> game-changer</span>
+    <span class="legend-item"><span class="badge badge-val-2">⭐⭐</span> utile</span>
+    <span class="legend-item"><span class="badge badge-val-1">⭐</span> marginal</span>
+  </div>
+  <div class="legend-group">
+    <span class="legend-label">Coût</span>
+    <span class="legend-item"><span class="dot dot-1"></span>&lt;1 j / négligeable</span>
+    <span class="legend-item"><span class="dot dot-2"></span>1–3 j / ciblé</span>
+    <span class="legend-item"><span class="dot dot-3"></span>3–7 j / lourd</span>
+    <span class="legend-item"><span class="dot dot-4"></span>&gt;7 j / systémique</span>
+  </div>
+</div>
+
+<!-- ═══════════════════════ TOP 10 ═══════════════════════ -->
+<section id="top10">
+  <h2><span class="num">★</span> Top 10 Game-Changers</h2>
+  <p class="section-intro">
+    Sélection finale par croisement <strong>valeur ⭐⭐⭐</strong> × <strong>ratio coût/impact favorable</strong> × <strong>alignement avec le public cible</strong> (académique / pro Windows).
+  </p>
+  <div class="top10">
+    <div class="top10-grid">
+      <div class="top10-card">
+        <div class="rank"><span class="medal">🥇</span><span class="rank-num">#1 · E4</span></div>
+        <div class="top10-title">Extraction automatique du texte surligné</div>
+        <div class="top10-desc">Le manque #1 actuel. Trivial techniquement (PyMuPDF expose <code>quadpoints</code>), instantanément utile pour tout reviewer.</div>
+        <span class="roi">Dev 🟢 · Valeur ⭐⭐⭐</span>
+      </div>
+      <div class="top10-card">
+        <div class="rank"><span class="medal">🥈</span><span class="rank-num">#2 · R1</span></div>
+        <div class="top10-title">Renommeur via DOI / CrossRef</div>
+        <div class="top10-desc">Transforme le module de "best effort" à "fiable". Cible chercheurs = public principal probable.</div>
+        <span class="roi">Dev 🟡 · Valeur ⭐⭐⭐</span>
+      </div>
+      <div class="top10-card">
+        <div class="rank"><span class="medal">🥉</span><span class="rank-num">#3 · T17</span></div>
+        <div class="top10-title">Caviardage RGPD (redaction)</div>
+        <div class="top10-desc">Aucune appli gratuite Windows ne le fait proprement. Énorme valeur juridique / RH. PyMuPDF natif.</div>
+        <span class="roi">Dev 🟡 · Valeur ⭐⭐⭐</span>
+      </div>
+      <div class="top10-card">
+        <div class="rank"><span class="rank-num">#4 · T8</span></div>
+        <div class="top10-title">Split par signets / bookmarks</div>
+        <div class="top10-desc">Public livres / rapports énorme. <code>get_toc()</code> natif PyMuPDF.</div>
+        <span class="roi">Dev 🟡 · Valeur ⭐⭐⭐</span>
+      </div>
+      <div class="top10-card">
+        <div class="rank"><span class="rank-num">#5 · T15</span></div>
+        <div class="top10-title">Comparaison 2 PDFs (diff visuel)</div>
+        <div class="top10-desc">Killer feature juridique. Aucune concurrence gratuite sérieuse sous Windows.</div>
+        <span class="roi">Dev 🟠 · Valeur ⭐⭐⭐</span>
+      </div>
+      <div class="top10-card">
+        <div class="rank"><span class="rank-num">#6 · A7</span></div>
+        <div class="top10-title">Remplissage de formulaires depuis Excel/JSON</div>
+        <div class="top10-desc">Cas B2B massif (RH, gestion, juridique). pypdf supporte nativement <code>update_form_field_values</code>.</div>
+        <span class="roi">Dev 🟡 · Valeur ⭐⭐⭐</span>
+      </div>
+      <div class="top10-card">
+        <div class="rank"><span class="rank-num">#7 · T1</span></div>
+        <div class="top10-title">OCR (pytesseract)</div>
+        <div class="top10-desc">Débloque tous les PDFs scannés (~50% du parc réel). Justifie +50 MB binaire.</div>
+        <span class="roi">Dev 🟠 · Valeur ⭐⭐⭐</span>
+      </div>
+      <div class="top10-card">
+        <div class="rank"><span class="rank-num">#8 · P8</span></div>
+        <div class="top10-title">Chaînes d'opérations (macros)</div>
+        <div class="top10-desc">Multiplie la valeur de tout l'existant. Conversion habitudes → productivité 10×.</div>
+        <span class="roi">Dev 🟡 · Valeur ⭐⭐⭐</span>
+      </div>
+      <div class="top10-card">
+        <div class="rank"><span class="rank-num">#9 · H1</span></div>
+        <div class="top10-title">Profils multi-listes / multi-couleurs</div>
+        <div class="top10-desc">Aujourd'hui 1 couleur / passage = friction. Couvre les workflows "code couleur" universels.</div>
+        <span class="roi">Dev 🟡 · Valeur ⭐⭐⭐</span>
+      </div>
+      <div class="top10-card">
+        <div class="rank"><span class="rank-num">#10 · P14</span></div>
+        <div class="top10-title">IA locale via Ollama (résumé / Q&amp;A)</div>
+        <div class="top10-desc">Différenciateur 2026 absolu. Détection runtime ⇒ zéro coût binaire si Ollama installé séparément.</div>
+        <span class="roi">Dev 🟠 · Valeur ⭐⭐⭐</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════ FILTRES ═══════════════════════ -->
+<section>
+  <h2><span class="num">⚙</span> Catalogue détaillé par module</h2>
+  <p class="section-intro">Filtre l'ensemble des propositions selon ta priorité du moment.</p>
+  <div class="filters">
+    <div class="filter-group">
+      <span class="filter-label">Valeur</span>
+      <span class="chip active" data-filter="val" data-val="all">Toutes</span>
+      <span class="chip" data-filter="val" data-val="3">⭐⭐⭐</span>
+      <span class="chip" data-filter="val" data-val="2">⭐⭐</span>
+      <span class="chip" data-filter="val" data-val="1">⭐</span>
+    </div>
+    <div class="filter-group">
+      <span class="filter-label">Coût dev</span>
+      <span class="chip active" data-filter="dev" data-val="all">Tous</span>
+      <span class="chip" data-filter="dev" data-val="1">🟢</span>
+      <span class="chip" data-filter="dev" data-val="2">🟡</span>
+      <span class="chip" data-filter="dev" data-val="3">🟠</span>
+      <span class="chip" data-filter="dev" data-val="4">🔴</span>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════ MODULE : TOOLKIT ═══════════════════════ -->
+<section id="toolkit">
+  <div class="module">
+    <div class="module-header">
+      <div class="module-title">
+        <span class="module-icon">🧰</span>
+        Module Toolkit
+      </div>
+      <div class="module-meta">30+ opérations · 1 341 LoC · <code>toolkit.py</code></div>
+    </div>
+
+    <h3 style="padding: 20px 24px 0; margin: 0;">1.1 — Conversions</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Ajout</th><th>Valeur</th><th>Dev</th><th>Perf</th></tr></thead>
+        <tbody>
+          <tr class="row" data-val="3" data-dev="3"><td class="id">T1</td><td class="feat"><strong>OCR intégré (pytesseract + pdf2image)</strong><small>Rendre cherchable un PDF scanné. Tesseract +30 MB + langues = +50–80 MB binaire. Mais débloque un public énorme.</small></td><td class="score"><span class="badge badge-val-3">⭐⭐⭐</span></td><td class="score"><span class="dot dot-3"></span></td><td class="score"><span class="dot dot-3"></span></td></tr>
+          <tr class="row" data-val="3" data-dev="3"><td class="id">T2</td><td class="feat"><strong>PDF → Excel (tables détectées)</strong><small>Via Camelot ou pdfplumber. Énorme valeur métier (compta, finance).</small></td><td class="score"><span class="badge badge-val-3">⭐⭐⭐</span></td><td class="score"><span class="dot dot-3"></span></td><td class="score"><span class="dot dot-2"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="2"><td class="id">T3</td><td class="feat"><strong>PDF → Markdown / HTML structuré</strong><small>pymupdf4llm existe nativement. Quasi gratuit, utile pour pipelines IA.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="2"><td class="id">T4</td><td class="feat"><strong>PDF → PDF/A (archivage ISO 19005)</strong><small>Via Ghostscript ou pikepdf. Indispensable archives / juridique.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="1" data-dev="3"><td class="id">T5</td><td class="feat"><strong>PDF → ePub</strong><small>Niche (lecteurs ebooks). À reporter.</small></td><td class="score"><span class="badge badge-val-1">⭐</span></td><td class="score"><span class="dot dot-3"></span></td><td class="score"><span class="dot dot-2"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="2"><td class="id">T6</td><td class="feat"><strong>WEB_TO_PDF via Playwright headless</strong><small>+400 MB Chromium si embarqué ⇒ préférer fallback "Chrome installé".</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-3"></span></td></tr>
+          <tr class="row" data-val="3" data-dev="3"><td class="id">T7</td><td class="feat"><strong>Office → PDF batch (LibreOffice headless)</strong><small>LibreOffice ~400 MB. Alternative : dépendance externe optionnelle, pas d'embed.</small></td><td class="score"><span class="badge badge-val-3">⭐⭐⭐</span></td><td class="score"><span class="dot dot-3"></span></td><td class="score"><span class="dot dot-4"></span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 style="padding: 20px 24px 0; margin: 0;">1.2 — Organisation / Pages</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Ajout</th><th>Valeur</th><th>Dev</th><th>Perf</th></tr></thead>
+        <tbody>
+          <tr class="row" data-val="3" data-dev="2"><td class="id">T8</td><td class="feat"><strong>Split intelligent par signets / bookmarks</strong><small>1 chapitre = 1 PDF. PyMuPDF expose <code>get_toc()</code>. Énorme valeur livres / rapports.</small></td><td class="score"><span class="badge badge-val-3">⭐⭐⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="1"><td class="id">T9</td><td class="feat"><strong>Split par taille max (ex : 25 MB pour email)</strong><small>Quasi gratuit, très demandé.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-1"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="2"><td class="id">T10</td><td class="feat"><strong>Split par texte détecté (regex en-tête)</strong><small>Utile pour relevés bancaires, factures groupées.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="2"><td class="id">T11</td><td class="feat"><strong>N-up / Booklet (2 ou 4 pages par feuille)</strong><small>Demande récurrente impression.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="2"><td class="id">T12</td><td class="feat"><strong>Crop / Redimensionner pages</strong><small>PyMuPDF <code>set_cropbox()</code>. Quick win.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="1"><td class="id">T13</td><td class="feat"><strong>Insérer / remplacer une page depuis un autre PDF</strong><small>Variante de <code>merge</code>.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-1"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="3" data-dev="2"><td class="id">T14</td><td class="feat"><strong>Numérotation automatique (Bates numbering)</strong><small>Standard juridique US. Forte demande professionnelle.</small></td><td class="score"><span class="badge badge-val-3">⭐⭐⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="3" data-dev="3"><td class="id">T15</td><td class="feat"><strong>Compare 2 PDFs (diff visuel + texte)</strong><small>Game-changer juridique / contrats. Rasterisation + diff pixel + diff texte.</small></td><td class="score"><span class="badge badge-val-3">⭐⭐⭐</span></td><td class="score"><span class="dot dot-3"></span></td><td class="score"><span class="dot dot-2"></span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 style="padding: 20px 24px 0; margin: 0;">1.3 — Optimisation / Sécurité</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Ajout</th><th>Valeur</th><th>Dev</th><th>Perf</th></tr></thead>
+        <tbody>
+          <tr class="row" data-val="2" data-dev="2"><td class="id">T16</td><td class="feat"><strong>Compression avec preview qualité</strong><small>Slider qualité + estimation taille avant export.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="3" data-dev="2"><td class="id">T17</td><td class="feat"><strong>Caviardage / Redaction permanente</strong><small>Critique RGPD/légal. PyMuPDF expose <code>add_redact_annot</code> + <code>apply_redactions</code>.</small></td><td class="score"><span class="badge badge-val-3">⭐⭐⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="3" data-dev="4"><td class="id">T18</td><td class="feat"><strong>Signature numérique PKCS#7</strong><small>pyHanko mature. Énorme valeur B2B mais effort élevé.</small></td><td class="score"><span class="badge badge-val-3">⭐⭐⭐</span></td><td class="score"><span class="dot dot-4"></span></td><td class="score"><span class="dot dot-2"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="3"><td class="id">T19</td><td class="feat"><strong>Vérification de signature existante</strong><small>Plus simple que T18, validation only.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-3"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="1" data-dev="1"><td class="id">T20</td><td class="feat"><strong>Linéarisation Web (Fast Web View)</strong><small><code>qpdf --linearize</code> ou pikepdf. Marginal.</small></td><td class="score"><span class="badge badge-val-1">⭐</span></td><td class="score"><span class="dot dot-1"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="2"><td class="id">T21</td><td class="feat"><strong>Détection PDFs malveillants (JS, lancements)</strong><small>Différenciateur sécurité.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 style="padding: 20px 24px 0; margin: 0;">1.4 — Filigrane / Métadonnées</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Ajout</th><th>Valeur</th><th>Dev</th><th>Perf</th></tr></thead>
+        <tbody>
+          <tr class="row" data-val="2" data-dev="1"><td class="id">T22</td><td class="feat"><strong>Filigrane image (logo) avec opacité/rotation</strong><small>Watermark texte existe ; étendre à image. Quick win.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-1"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="2"><td class="id">T23</td><td class="feat"><strong>Suppression de filigrane existant</strong><small>Demandé fréquemment sur forums.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="1" data-dev="2"><td class="id">T24</td><td class="feat"><strong>Édition métadonnées XMP (DublinCore, RDF)</strong><small>Niche pro DAM.</small></td><td class="score"><span class="badge badge-val-1">⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════ MODULE : EXTRACTOR ═══════════════════════ -->
+<section id="extractor">
+  <div class="module">
+    <div class="module-header">
+      <div class="module-title">
+        <span class="module-icon">📋</span>
+        Module Extracteur d'annotations
+      </div>
+      <div class="module-meta">679 LoC · <code>extractor.py</code></div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Ajout</th><th>Valeur</th><th>Dev</th><th>Perf</th></tr></thead>
+        <tbody>
+          <tr class="row" data-val="3" data-dev="2"><td class="id">E1</td><td class="feat"><strong>Export Word formaté avec hyperliens</strong><small>1 annotation = 1 paragraphe avec lien vers la page. Énorme valeur reviewer académique.</small></td><td class="score"><span class="badge badge-val-3">⭐⭐⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="3" data-dev="1"><td class="id">E2</td><td class="feat"><strong>Export Markdown / Obsidian / Notion</strong><small>Public chercheur / PKM en explosion. Très bon ROI.</small></td><td class="score"><span class="badge badge-val-3">⭐⭐⭐</span></td><td class="score"><span class="dot dot-1"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="3" data-dev="1"><td class="id">E3</td><td class="feat"><strong>Regroupement par couleur de surlignage</strong><small>Pattern universel (jaune=important, vert=définition…). Quasi gratuit.</small></td><td class="score"><span class="badge badge-val-3">⭐⭐⭐</span></td><td class="score"><span class="dot dot-1"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="3" data-dev="1"><td class="id">E4</td><td class="feat"><strong>Extraction du texte surligné automatique</strong><small>Manque énorme aujourd'hui. PyMuPDF expose <code>quadpoints</code> ⇒ trivial. #1 priorité.</small></td><td class="score"><span class="badge badge-val-3">⭐⭐⭐</span></td><td class="score"><span class="dot dot-1"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="1"><td class="id">E5</td><td class="feat"><strong>Filtres par auteur / type / date dans l'export</strong><small>Logique pure Python, quick win.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-1"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="2"><td class="id">E6</td><td class="feat"><strong>Statistiques visuelles (chart par auteur, chapitre)</strong><small>matplotlib (transitive). Différenciation.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="2"><td class="id">E7</td><td class="feat"><strong>Diff annotations entre 2 versions</strong><small>Workflow review collaboratif.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="1" data-dev="1"><td class="id">E8</td><td class="feat"><strong>Détection de questions ouvertes (regex ?, "TODO")</strong><small>Bonus.</small></td><td class="score"><span class="badge badge-val-1">⭐</span></td><td class="score"><span class="dot dot-1"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="3" data-dev="2"><td class="id">E9</td><td class="feat"><strong>Lien retour vers PDF (URI custom)</strong><small>Clic depuis Excel = ouvre le PDF à la bonne page. Massive UX.</small></td><td class="score"><span class="badge badge-val-3">⭐⭐⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="3"><td class="id">E10</td><td class="feat"><strong>OCR fallback pour PDF scannés</strong><small>Dépend de T1.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-3"></span></td><td class="score"><span class="dot dot-3"></span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════ MODULE : HIGHLIGHTER ═══════════════════════ -->
+<section id="highlighter">
+  <div class="module">
+    <div class="module-header">
+      <div class="module-title">
+        <span class="module-icon">🖍️</span>
+        Module Surligneur
+      </div>
+      <div class="module-meta">613 LoC · <code>highlighter.py</code></div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Ajout</th><th>Valeur</th><th>Dev</th><th>Perf</th></tr></thead>
+        <tbody>
+          <tr class="row" data-val="3" data-dev="2"><td class="id">H1</td><td class="feat"><strong>Profils multi-listes × multi-couleurs en un passage</strong><small>Aujourd'hui 1 liste = 1 couleur. Permettre N listes × N couleurs simultanées. Profils "Légal", "Médical", "Bio".</small></td><td class="score"><span class="badge badge-val-3">⭐⭐⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="1"><td class="id">H2</td><td class="feat"><strong>Surligner depuis un fichier .xlsx / .csv</strong><small>Workflow entreprise (glossaire métier).</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-1"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="2"><td class="id">H3</td><td class="feat"><strong>Fuzzy matching (Levenshtein, accents)</strong><small><code>unidecode</code> déjà installé. Couvre les variantes.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="3" data-dev="3"><td class="id">H4</td><td class="feat"><strong>Surlignage par entité nommée (NER auto)</strong><small>Noms / lieux / dates auto-détectés. spaCy modèle FR lourd ⇒ alternative légère (flair / stanza compact).</small></td><td class="score"><span class="badge badge-val-3">⭐⭐⭐</span></td><td class="score"><span class="dot dot-3"></span></td><td class="score"><span class="dot dot-3"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="1"><td class="id">H5</td><td class="feat"><strong>Surligner / barrer / souligner (4 types annot)</strong><small>PyMuPDF expose les 4. Trivial.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-1"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="1"><td class="id">H6</td><td class="feat"><strong>Annotation = commentaire ajouté à chaque mot</strong><small>Lien fort avec module Annotateur.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-1"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="3" data-dev="2"><td class="id">H7</td><td class="feat"><strong>Aperçu live sur la 1re page avant batch</strong><small>Sécurité psychologique avant traitement batch destructif.</small></td><td class="score"><span class="badge badge-val-3">⭐⭐⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="2"><td class="id">H8</td><td class="feat"><strong>Whitelist pages/sections (skip headers, footers)</strong><small>Surligne actuellement les en-têtes répétés.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="1"><td class="id">H9</td><td class="feat"><strong>Export occurrences trouvées + contexte ±20 chars</strong><small>Croisement avec Extracteur.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-1"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="1"><td class="id">H10</td><td class="feat"><strong>Regex named groups → couleurs</strong><small>Améliorer l'UX du mode pattern existant.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-1"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════ MODULE : RENAMER ═══════════════════════ -->
+<section id="renamer">
+  <div class="module">
+    <div class="module-header">
+      <div class="module-title">
+        <span class="module-icon">📝</span>
+        Module Renommeur
+      </div>
+      <div class="module-meta">473 LoC · <code>renamer.py</code></div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Ajout</th><th>Valeur</th><th>Dev</th><th>Perf</th></tr></thead>
+        <tbody>
+          <tr class="row" data-val="3" data-dev="2"><td class="id">R1</td><td class="feat"><strong>Requête CrossRef / DOI.org auto depuis DOI</strong><small>Métadonnées canoniques ⇒ titre/auteur fiables. Game-changer académique.</small></td><td class="score"><span class="badge badge-val-3">⭐⭐⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="2"><td class="id">R2</td><td class="feat"><strong>Lookup Semantic Scholar sur titre</strong><small>Rate-limiting à gérer. API gratuite.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-2"></span></td></tr>
+          <tr class="row" data-val="3" data-dev="2"><td class="id">R3</td><td class="feat"><strong>Présentation tabulaire éditable avant validation</strong><small>Preview interactive : l'utilisateur corrige titre/auteur/année 1 par 1 avant batch. Évite les ratés.</small></td><td class="score"><span class="badge badge-val-3">⭐⭐⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="1"><td class="id">R4</td><td class="feat"><strong>Templates conditionnels <code>{YYYY?-}</code></strong><small>Évite "2024 -  - .pdf" quand un champ est vide.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-1"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="1"><td class="id">R5</td><td class="feat"><strong>Profils enregistrables (template + abbréviations)</strong><small>"Mes thèses", "Mes factures", "Mes contrats".</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-1"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="3"><td class="id">R6</td><td class="feat"><strong>Détection type de document (article/thèse/facture)</strong><small>Heuristique ou ML léger ⇒ routage automatique vers template.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-3"></span></td><td class="score"><span class="dot dot-2"></span></td></tr>
+          <tr class="row" data-val="3" data-dev="1"><td class="id">R7</td><td class="feat"><strong>Rangement automatique dans arborescence</strong><small><code>{Year}/{Journal}/{T}.pdf</code>. Combiné R5 = workflow Zotero-like.</small></td><td class="score"><span class="badge badge-val-3">⭐⭐⭐</span></td><td class="score"><span class="dot dot-1"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="2"><td class="id">R8</td><td class="feat"><strong>Détection doublons / quasi-doublons</strong><small>Hash MD5 + comparaison titres.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="1"><td class="id">R9</td><td class="feat"><strong>Mise à jour métadonnées PDF en plus du nom</strong><small>Cohérence : auteur connu ⇒ écrit aussi dans le PDF.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-1"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="2"><td class="id">R10</td><td class="feat"><strong>Import/export bibliographique (BibTeX, RIS, CSL-JSON)</strong><small>Pont vers Zotero / Mendeley.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════ MODULE : ANNOTATOR ═══════════════════════ -->
+<section id="annotator">
+  <div class="module">
+    <div class="module-header">
+      <div class="module-title">
+        <span class="module-icon">✏️</span>
+        Module Annotateur
+      </div>
+      <div class="module-meta">549 LoC · <code>annotator.py</code></div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Ajout</th><th>Valeur</th><th>Dev</th><th>Perf</th></tr></thead>
+        <tbody>
+          <tr class="row" data-val="3" data-dev="4"><td class="id">A1</td><td class="feat"><strong>Annotation interactive sur preview</strong><small>Clic direct sur page rendue (canvas Tk + render PyMuPDF). UX énorme mais demande viewer intégré.</small></td><td class="score"><span class="badge badge-val-3">⭐⭐⭐</span></td><td class="score"><span class="dot dot-4"></span></td><td class="score"><span class="dot dot-3"></span></td></tr>
+          <tr class="row" data-val="3" data-dev="1"><td class="id">A2</td><td class="feat"><strong>Tampons personnalisables (PAYÉ, CONFIDENTIEL…)</strong><small>Stamps prédéfinis + slot pour PNG perso. Très forte demande pro.</small></td><td class="score"><span class="badge badge-val-3">⭐⭐⭐</span></td><td class="score"><span class="dot dot-1"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="1"><td class="id">A3</td><td class="feat"><strong>Tampons date/heure + utilisateur Windows</strong><small>"Reçu le 18/05/2026 par M. Grolleau".</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-1"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="3"><td class="id">A4</td><td class="feat"><strong>Notes "ancrées" texte (clic mot → comment lié)</strong><small>Lien fort avec H6.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-3"></span></td><td class="score"><span class="dot dot-2"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="1"><td class="id">A5</td><td class="feat"><strong>Annotations depuis CSV / Excel</strong><small>Templating : 1 ligne = 1 annotation. Batch programmatique.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-1"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="3" data-dev="3"><td class="id">A6</td><td class="feat"><strong>Création champs AcroForm (cases, signatures, dates)</strong><small>Aujourd'hui ne lit que les form fields. Création = nouveau territoire.</small></td><td class="score"><span class="badge badge-val-3">⭐⭐⭐</span></td><td class="score"><span class="dot dot-3"></span></td><td class="score"><span class="dot dot-2"></span></td></tr>
+          <tr class="row" data-val="3" data-dev="2"><td class="id">A7</td><td class="feat"><strong>Remplissage automatique de formulaires (JSON/Excel)</strong><small>Énorme valeur B2B (RH, juridique). pypdf supporte <code>update_form_field_values</code>.</small></td><td class="score"><span class="badge badge-val-3">⭐⭐⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="3"><td class="id">A8</td><td class="feat"><strong>Annotation à main levée / stylet (Surface, tablette)</strong><small>Dépend de A1.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-3"></span></td><td class="score"><span class="dot dot-2"></span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════ MODULE : TRANSVERSE ═══════════════════════ -->
+<section id="transverse">
+  <div class="module">
+    <div class="module-header">
+      <div class="module-title">
+        <span class="module-icon">⚙️</span>
+        Plateforme &amp; Transverse
+      </div>
+      <div class="module-meta">Infrastructure produit · UX globale</div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Ajout</th><th>Valeur</th><th>Dev</th><th>Perf</th></tr></thead>
+        <tbody>
+          <tr class="row" data-val="3" data-dev="4"><td class="id">P1</td><td class="feat"><strong>Viewer PDF intégré (preview + zoom + nav)</strong><small>Bloquant pour A1 et beaucoup d'autres. Investissement structurant.</small></td><td class="score"><span class="badge badge-val-3">⭐⭐⭐</span></td><td class="score"><span class="dot dot-4"></span></td><td class="score"><span class="dot dot-3"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="2"><td class="id">P2</td><td class="feat"><strong>CLI scriptable (<code>pdftools merge a.pdf b.pdf</code>)</strong><small>Power-users, intégration CI / scripts. Modules métier déjà découplés.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="2"><td class="id">P3</td><td class="feat"><strong>API serveur local (FastAPI 127.0.0.1) + MCP existant</strong><small>Le serveur MCP <code>mcp__PDF_Tools_*</code> est déjà dispo dans Claude. Étendre.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-2"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="1"><td class="id">P4</td><td class="feat"><strong>Drag-and-drop natif étendu (fichier + dossier)</strong><small><code>tkinterdnd2</code> déjà installé. Quick win.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-1"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="1"><td class="id">P5</td><td class="feat"><strong>Persistance UI (taille fenêtre, derniers chemins)</strong><small>Déjà listé <code>RECOMMANDATIONS_HORS_SCOPE.md</code> #12.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-1"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="2"><td class="id">P6</td><td class="feat"><strong>Mode "Watch folder" (auto-traitement à l'arrivée)</strong><small><code>watchdog</code>. Workflow scanner → OCR → rename → archivage.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="2"><td class="id">P7</td><td class="feat"><strong>Historique opérations + rollback (undo last batch)</strong><small>Sauvegarde automatique avant batch. Tranquillité utilisateur.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-2"></span></td></tr>
+          <tr class="row" data-val="3" data-dev="2"><td class="id">P8</td><td class="feat"><strong>Chaînes d'opérations / Macros</strong><small>Chaîner : merge → compress → watermark → save. "Macro" PDF Tools.</small></td><td class="score"><span class="badge badge-val-3">⭐⭐⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="2"><td class="id">P9</td><td class="feat"><strong>Mises à jour automatiques (PyUpdater)</strong><small>Bon pour rétention utilisateur.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-2"></span></td></tr>
+          <tr class="row" data-val="1" data-dev="2"><td class="id">P10</td><td class="feat"><strong>Télémétrie opt-in anonyme</strong><small>Aide à prioriser le roadmap.</small></td><td class="score"><span class="badge badge-val-1">⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="2" data-dev="2"><td class="id">P11</td><td class="feat"><strong>Internationalisation (en, es, de)</strong><small>FR-only aujourd'hui. Marché 10×.</small></td><td class="score"><span class="badge badge-val-2">⭐⭐</span></td><td class="score"><span class="dot dot-2"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="1" data-dev="1"><td class="id">P12</td><td class="feat"><strong>Switch mode sombre/clair + theming custom</strong><small>Déjà partiel via customtkinter.</small></td><td class="score"><span class="badge badge-val-1">⭐</span></td><td class="score"><span class="dot dot-1"></span></td><td class="score"><span class="dot dot-1"></span></td></tr>
+          <tr class="row" data-val="1" data-dev="3"><td class="id">P13</td><td class="feat"><strong>Plugins / extensions (drop-in folder)</strong><small>Niche, à éviter avant maturité produit.</small></td><td class="score"><span class="badge badge-val-1">⭐</span></td><td class="score"><span class="dot dot-3"></span></td><td class="score"><span class="dot dot-3"></span></td></tr>
+          <tr class="row" data-val="3" data-dev="3"><td class="id">P14</td><td class="feat"><strong>IA locale via Ollama (résumé / traduction / Q&amp;A)</strong><small>Différenciateur 2026 absolu. Détection runtime d'Ollama installé ⇒ zéro coût binaire.</small></td><td class="score"><span class="badge badge-val-3">⭐⭐⭐</span></td><td class="score"><span class="dot dot-3"></span></td><td class="score"><span class="dot dot-4"></span></td></tr>
+          <tr class="row" data-val="1" data-dev="3"><td class="id">P15</td><td class="feat"><strong>Synchronisation cloud (profils WebDAV/Drive)</strong><small>Niche entreprise.</small></td><td class="score"><span class="badge badge-val-1">⭐</span></td><td class="score"><span class="dot dot-3"></span></td><td class="score"><span class="dot dot-2"></span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════ RISKS ═══════════════════════ -->
+<section id="risks">
+  <h2><span class="num">!</span> Coûts à long terme à surveiller</h2>
+  <p class="section-intro">
+    Les ajouts proposés ont des effets cumulatifs sur le binaire, la latence et la maintenabilité. Anticipations &amp; mitigations.
+  </p>
+  <div class="risks">
+    <div class="risk">
+      <div class="risk-title">Taille binaire (déjà ~64 MB)</div>
+      <span class="risk-source">T1 OCR · T7 LibreOffice · H4 spaCy · T6 Playwright</span>
+      <div class="risk-mit">Détection runtime de dépendance externe + downloader optionnel. <strong>JAMAIS embarquer</strong>.</div>
+    </div>
+    <div class="risk warn">
+      <div class="risk-title">Latence démarrage</div>
+      <span class="risk-source">Imports lourds : pandas, openpyxl, reportlab</span>
+      <div class="risk-mit">Imports paresseux (<code>lazy_import</code>) pour modules pas toujours utilisés. Audit gagne ~200–400 ms.</div>
+    </div>
+    <div class="risk warn">
+      <div class="risk-title">Surface bugs</div>
+      <span class="risk-source">T18 signature · T2 tables · P1 viewer</span>
+      <div class="risk-mit">Tests visuels (snapshot) + corpus PDFs golden. <code>tests/fixtures/golden/</code> existe déjà.</div>
+    </div>
+    <div class="risk warn">
+      <div class="risk-title">Dette IA (P14)</div>
+      <span class="risk-source">Modèles évoluent vite</span>
+      <div class="risk-mit">Adapter pattern : provider Ollama / OpenAI / Anthropic interchangeables.</div>
+    </div>
+    <div class="risk info">
+      <div class="risk-title">Maintenance i18n (P11)</div>
+      <span class="risk-source">Strings dispersées dans toutes les pages</span>
+      <div class="risk-mit">Centraliser dans <code>src/ui/i18n/</code> <strong>AVANT</strong> de traduire. Sinon coût exponentiel.</div>
+    </div>
+    <div class="risk info">
+      <div class="risk-title">Couplage UI / métier</div>
+      <span class="risk-source">Pages déjà bien découplées</span>
+      <div class="risk-mit">Maintenir l'invariant : tout ajout doit garder <code>modules/</code> testable sans Tk.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════ ROADMAP ═══════════════════════ -->
+<section id="roadmap">
+  <h2><span class="num">→</span> Roadmap suggérée</h2>
+  <p class="section-intro">
+    Trois lots cumulatifs. Le <strong>Lot 1 livré seul</strong> suffit déjà à doubler la valeur perçue (effort ~5 jours, impact UX énorme, zéro coût performance / binaire) — c'est le meilleur point de départ.
+  </p>
+  <div class="roadmap">
+    <div class="lot lot-1">
+      <span class="lot-tag">Lot 1 · Quick Wins</span>
+      <h3>Sprint éclair ~5 jours</h3>
+      <div class="lot-effort">Aucun coût performance ni binaire. Impact UX immédiat.</div>
+      <div class="lot-items">
+        <span class="lot-item">E4</span>
+        <span class="lot-item">E3</span>
+        <span class="lot-item">E2</span>
+        <span class="lot-item">H5</span>
+        <span class="lot-item">T9</span>
+        <span class="lot-item">T12</span>
+        <span class="lot-item">R4</span>
+        <span class="lot-item">P4</span>
+        <span class="lot-item">P5</span>
+        <span class="lot-item">A2</span>
+      </div>
+    </div>
+    <div class="lot lot-2">
+      <span class="lot-tag">Lot 2 · Game-Changers techniques</span>
+      <h3>2 sprints ~20 jours</h3>
+      <div class="lot-effort">Différenciateurs forts vs concurrence gratuite.</div>
+      <div class="lot-items">
+        <span class="lot-item">R1</span>
+        <span class="lot-item">T17</span>
+        <span class="lot-item">T8</span>
+        <span class="lot-item">A7</span>
+        <span class="lot-item">H1</span>
+        <span class="lot-item">H7</span>
+      </div>
+    </div>
+    <div class="lot lot-3">
+      <span class="lot-tag">Lot 3 · Structurels</span>
+      <h3>3+ sprints (par chantier)</h3>
+      <div class="lot-effort">Investissements long terme qui débloquent plusieurs autres features.</div>
+      <div class="lot-items">
+        <span class="lot-item">P1 viewer</span>
+        <span class="lot-item">T1 OCR</span>
+        <span class="lot-item">T15 diff</span>
+        <span class="lot-item">P8 macros</span>
+        <span class="lot-item">P14 Ollama</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════ FOOTER ═══════════════════════ -->
+<footer>
+  Audit généré le 2026-05-18 — basé sur la branche <code>main</code> · commit <code>31e3e95</code>
+</footer>
+
+</div>
+
+<script>
+  // Filtres interactifs
+  const filterState = { val: 'all', dev: 'all' };
+
+  document.querySelectorAll('.chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const filter = chip.dataset.filter;
+      const val = chip.dataset.val;
+      filterState[filter] = val;
+
+      // Désactiver les autres chips du même groupe
+      document.querySelectorAll(`.chip[data-filter="${filter}"]`).forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+
+      applyFilters();
+    });
+  });
+
+  function applyFilters() {
+    document.querySelectorAll('tr.row').forEach(row => {
+      const rowVal = row.dataset.val;
+      const rowDev = row.dataset.dev;
+      const matchVal = filterState.val === 'all' || rowVal === filterState.val;
+      const matchDev = filterState.dev === 'all' || rowDev === filterState.dev;
+      row.classList.toggle('hidden', !(matchVal && matchDev));
+    });
+  }
+</script>
+
+</body>
+</html>
