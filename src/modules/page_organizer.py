@@ -84,7 +84,7 @@ def split_by_bookmarks(
         sections = [t for t in toc if t[0] == level]
 
         if not sections:
-            result.error = "Aucun signet au niveau demande"
+            result.error = "Aucun signet au niveau demandé"
             result.details["toc_size"] = len(toc)
             return result
 
@@ -93,7 +93,7 @@ def split_by_bookmarks(
 
         for i, (_, title, start) in enumerate(sections):
             if is_cancelled and is_cancelled():
-                result.error = "cancelled"
+                result.error = "Opération annulée"
                 return result
 
             if progress_callback:
@@ -163,7 +163,7 @@ def split_by_size(
 
         for i in range(total):
             if is_cancelled and is_cancelled():
-                result.error = "cancelled"
+                result.error = "Opération annulée"
                 return result
 
             current.insert_pdf(src, from_page=i, to_page=i)
@@ -246,7 +246,7 @@ def split_by_pattern(
         cuts: list[tuple[int, str]] = []  # (page_start, captured_name)
         for i in range(doc.page_count):
             if is_cancelled and is_cancelled():
-                result.error = "cancelled"
+                result.error = "Opération annulée"
                 return result
             text = doc[i].get_text()
             m = regex.search(text)
@@ -255,7 +255,7 @@ def split_by_pattern(
                 cuts.append((i, captured))
 
         if not cuts:
-            result.error = "Aucune correspondance trouvee"
+            result.error = "Aucune correspondance trouvée"
             return result
 
         cuts.append((doc.page_count, ""))  # sentinelle

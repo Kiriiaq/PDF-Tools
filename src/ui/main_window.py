@@ -446,12 +446,12 @@ class MainWindow(ctk.CTk):
             "renamer": {
                 "class": RenamerPage,
                 "title": "Renommeur intelligent",
-                "desc": "Renommer les PDFs académiques selon leurs métadonnées",
+                "desc": "Renommer les PDF académiques selon leurs métadonnées",
             },
             "toolkit": {
                 "class": ToolkitPage,
                 "title": "Boîte à outils PDF",
-                "desc": "Compression, fusion, extraction, conversion et plus (incl. T1-T4, T8-T11, T22-T24)",
+                "desc": "Compression, fusion, extraction, conversion et plus (incluant T1-T4, T8-T11, T22-T24)",
             },
             "help": {"class": HelpPage, "title": "Aide", "desc": "Documentation et support"},
         }

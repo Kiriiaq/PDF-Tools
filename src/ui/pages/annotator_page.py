@@ -359,39 +359,39 @@ class AnnotatorPage(BasePage):
         ctk.CTkFrame(content, fg_color=self.colors.border, height=1).pack(fill="x", pady=(8, 12))
 
         ctk.CTkLabel(
-            content, text="Modes batch (audit)",
+            content, text="Modes par lot (audit)",
             font=("Segoe UI", 12, "bold"),
             text_color=self.colors.text_primary,
         ).pack(anchor="w", pady=(0, 8))
 
         # A4 — Notes ancrees au texte
         ctk.CTkLabel(
-            content, text="A4 — Notes ancrees a un mot/regex",
+            content, text="A4 — Notes ancrées à un mot ou un motif",
             font=("Segoe UI", 11),
             text_color=self.colors.text_primary,
         ).pack(anchor="w", pady=(0, 4))
         self.anchor_query = ctk.StringVar(value="")
         ctk.CTkEntry(
             content, textvariable=self.anchor_query,
-            placeholder_text="Mot/regex a annoter (ex: confidentiel)",
+            placeholder_text="Mot ou motif à annoter (ex. : confidentiel)",
         ).pack(fill="x", pady=(0, 4))
         self.anchor_template = ctk.StringVar(value="Note: {word} (p.{page})")
         ctk.CTkEntry(
             content, textvariable=self.anchor_template,
-            placeholder_text="Comment template avec {word} {page} {date} {user}",
+            placeholder_text="Modèle de commentaire avec {word} {page} {date} {user}",
         ).pack(fill="x", pady=(0, 4))
         anchor_row = ctk.CTkFrame(content, fg_color="transparent")
         anchor_row.pack(fill="x", pady=(0, 4))
         self.anchor_regex = ctk.BooleanVar(value=False)
         ctk.CTkCheckBox(
-            anchor_row, text="Regex", variable=self.anchor_regex,
+            anchor_row, text="Motif (regex)", variable=self.anchor_regex,
         ).pack(side="left")
         self.anchor_first_only = ctk.BooleanVar(value=False)
         ctk.CTkCheckBox(
-            anchor_row, text="1re par page", variable=self.anchor_first_only,
+            anchor_row, text="1ʳᵉ par page", variable=self.anchor_first_only,
         ).pack(side="left", padx=10)
         ctk.CTkButton(
-            content, text="Executer A4 (notes ancrees)",
+            content, text="Exécuter A4 (notes ancrées)",
             command=self._run_anchored_notes,
             fg_color=self.colors.surface, hover_color=self.colors.surface_hover,
             border_width=1, border_color=self.colors.border,
@@ -399,19 +399,19 @@ class AnnotatorPage(BasePage):
 
         # A5 — Annotations CSV
         ctk.CTkLabel(
-            content, text="A5 — Annotations depuis Excel/CSV",
+            content, text="A5 — Annotations depuis un fichier Excel ou CSV",
             font=("Segoe UI", 11),
             text_color=self.colors.text_primary,
         ).pack(anchor="w", pady=(0, 4))
         ctk.CTkLabel(
             content,
-            text="1 ligne = 1 annotation. Voir assets/templates/annotations_template.csv",
+            text="1 ligne = 1 annotation. Voir le modèle dans assets/templates/annotations_template.csv",
             font=("Segoe UI", 10),
             text_color=self.colors.text_muted,
             wraplength=360, justify="left",
         ).pack(anchor="w", pady=(0, 4))
         ctk.CTkButton(
-            content, text="Importer et appliquer un CSV",
+            content, text="Importer et appliquer un fichier CSV",
             command=self._run_annotate_from_csv,
             fg_color=self.colors.surface, hover_color=self.colors.surface_hover,
             border_width=1, border_color=self.colors.border,
@@ -419,32 +419,32 @@ class AnnotatorPage(BasePage):
 
         # A7 — Form fill batch
         ctk.CTkLabel(
-            content, text="A7 — Remplissage formulaire (batch)",
+            content, text="A7 — Remplissage de formulaire en masse",
             font=("Segoe UI", 11),
             text_color=self.colors.text_primary,
         ).pack(anchor="w", pady=(0, 4))
         ctk.CTkLabel(
             content,
-            text="Le 1er PDF charge = template AcroForm. Excel = 1 ligne par instance.",
+            text="Le 1er PDF chargé sert de modèle AcroForm. Le fichier Excel contient 1 ligne par PDF à générer.",
             font=("Segoe UI", 10),
             text_color=self.colors.text_muted,
             wraplength=360, justify="left",
         ).pack(anchor="w", pady=(0, 4))
         ctk.CTkButton(
-            content, text="Lancer le remplissage en masse",
+            content, text="Lancer le remplissage par lot",
             command=self._run_form_fill,
             fg_color=self.colors.surface, hover_color=self.colors.surface_hover,
             border_width=1, border_color=self.colors.border,
         ).pack(fill="x", pady=(0, 4))
 
     def _run_anchored_notes(self) -> None:
-        """A4 — Notes ancrees aux occurrences d'un mot/regex."""
+        """A4 — Notes ancrées aux occurrences d'un mot ou motif."""
         if not self.files:
-            self.log_warning("Selectionnez d'abord un ou plusieurs PDFs")
+            self.log_warning("Sélectionnez d'abord un ou plusieurs PDF")
             return
         query = self.anchor_query.get().strip()
         if not query:
-            self.log_warning("Saisissez un mot ou une regex a annoter")
+            self.log_warning("Saisissez un mot ou un motif à annoter")
             return
         template = self.anchor_template.get() or "Note: {word} (p.{page})"
         use_regex = bool(self.anchor_regex.get())
@@ -461,20 +461,20 @@ class AnnotatorPage(BasePage):
             )
             if result.success:
                 self.log_success(
-                    f"{Path(f).name} : {result.annotations_added} note(s) ancree(s) -> {out_path}"
+                    f"{Path(f).name} : {result.annotations_added} note(s) ancrée(s) → {out_path}"
                 )
             else:
                 self.log_error(f"{Path(f).name} : {result.error}")
 
     def _run_annotate_from_csv(self) -> None:
-        """A5 — Charge un CSV/Excel et applique les annotations."""
+        """A5 — Charge un fichier Excel ou CSV et applique les annotations."""
         if not self.files:
-            self.log_warning("Selectionnez d'abord un PDF cible (default_pdf)")
+            self.log_warning("Sélectionnez d'abord un PDF cible")
             return
         from tkinter import filedialog
         csv_path = filedialog.askopenfilename(
             filetypes=[("Excel/CSV", "*.xlsx *.xls *.csv"), ("Tous", "*.*")],
-            title="Selectionner le fichier d'annotations",
+            title="Sélectionner le fichier d'annotations",
         )
         if not csv_path:
             return
@@ -489,14 +489,14 @@ class AnnotatorPage(BasePage):
                 self.log_error(f"{Path(r.input_path).name} : {r.error}")
 
     def _run_form_fill(self) -> None:
-        """A7 — Remplissage formulaire en masse."""
+        """A7 — Remplissage de formulaire par lot."""
         if not self.files:
-            self.log_warning("Selectionnez d'abord un PDF template AcroForm")
+            self.log_warning("Sélectionnez d'abord un PDF modèle AcroForm")
             return
         from tkinter import filedialog
         data_file = filedialog.askopenfilename(
             filetypes=[("Excel/CSV", "*.xlsx *.xls *.csv"), ("Tous", "*.*")],
-            title="Donnees a injecter (1 ligne = 1 PDF)",
+            title="Données à injecter (1 ligne = 1 PDF)",
         )
         if not data_file:
             return
@@ -508,7 +508,7 @@ class AnnotatorPage(BasePage):
             name_template="{file_index}.pdf",
             flatten=True,
         )
-        self.log_success(f"{len(results)} PDF(s) genere(s) dans {out_dir}")
+        self.log_success(f"{len(results)} PDF(s) généré(s) dans {out_dir}")
 
     def _on_annot_focus_in(self, _event=None) -> None:
         """Clear placeholder on focus."""

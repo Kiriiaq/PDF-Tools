@@ -421,7 +421,7 @@ class RenamerPage(BasePage):
         ctk.CTkFrame(content, fg_color=self.colors.border, height=1).pack(fill="x", pady=(12, 12))
 
         ctk.CTkLabel(
-            content, text="Enrichissement & rangement (audit)",
+            content, text="Enrichissement et rangement (audit)",
             font=("Segoe UI", 12, "bold"),
             text_color=self.colors.text_primary,
         ).pack(anchor="w", pady=(0, 8))
@@ -430,15 +430,15 @@ class RenamerPage(BasePage):
         self.use_crossref = ctk.BooleanVar(value=False)
         ctk.CTkCheckBox(
             content,
-            text="Enrichir via CrossRef si DOI detecte (R1)",
+            text="Enrichir via CrossRef si un DOI est détecté (R1)",
             variable=self.use_crossref,
             fg_color=self.colors.primary,
             font=("Segoe UI", 12),
         ).pack(anchor="w", pady=(0, 4))
         ctk.CTkLabel(
             content,
-            text="Recupere titre/auteurs/journal canoniques depuis api.crossref.org. "
-                 "Cache local + fallback offline.",
+            text="Récupère titre, auteurs et revue canoniques depuis api.crossref.org. "
+                 "Mise en cache locale et repli hors ligne.",
             font=("Segoe UI", 10),
             text_color=self.colors.text_muted,
             wraplength=360,
@@ -449,15 +449,15 @@ class RenamerPage(BasePage):
         self.tree_mode = ctk.BooleanVar(value=False)
         ctk.CTkCheckBox(
             content,
-            text="Mode arborescence : template avec / cree des sous-dossiers (R7)",
+            text="Mode arborescence : un modèle avec « / » crée des sous-dossiers (R7)",
             variable=self.tree_mode,
             fg_color=self.colors.primary,
             font=("Segoe UI", 12),
         ).pack(anchor="w", pady=(0, 4))
         ctk.CTkLabel(
             content,
-            text="Ex de template : {YYYY}/{Jabbr}/{A3etal}_{Tshort}.pdf. "
-                 "Bascule rename_file vers rename_with_tree avec mode=copy.",
+            text="Exemple de modèle : {YYYY}/{Jabbr}/{A3etal}_{Tshort}.pdf. "
+                 "Bascule le renommage vers le mode arborescence en copiant les fichiers.",
             font=("Segoe UI", 10),
             text_color=self.colors.text_muted,
             wraplength=360,
@@ -483,7 +483,7 @@ class RenamerPage(BasePage):
             ).pack(side="left", padx=(0, 6))
         ctk.CTkLabel(
             content,
-            text="Genere un fichier pour les PDFs charges. Bibliographie consolidee.",
+            text="Génère un fichier bibliographique consolidé pour tous les PDF chargés.",
             font=("Segoe UI", 10),
             text_color=self.colors.text_muted,
         ).pack(anchor="w")
@@ -492,14 +492,14 @@ class RenamerPage(BasePage):
         """R10 — Exporte les metadonnees vers BibTeX/RIS/CSL-JSON."""
         from tkinter import filedialog
         if not self.files:
-            self.log_warning("Aucun fichier PDF charge")
+            self.log_warning("Aucun fichier PDF chargé")
             return
         ext = {"bib": ".bib", "ris": ".ris", "json": ".json"}[fmt]
         ftype = {"bib": "BibTeX", "ris": "RIS", "json": "CSL-JSON"}[fmt]
         out = filedialog.asksaveasfilename(
             defaultextension=ext,
             filetypes=[(ftype, f"*{ext}"), ("Tous", "*.*")],
-            title=f"Exporter en {ftype}",
+            title=f"Exporter au format {ftype}",
         )
         if not out:
             return
@@ -510,7 +510,7 @@ class RenamerPage(BasePage):
                 try:
                     metas.append(self.renamer.extract_metadata(f))
                 except Exception as e:  # noqa: BLE001
-                    self.log_warning(f"{Path(f).name} : metadata KO ({e})")
+                    self.log_warning(f"{Path(f).name} : métadonnées non lues ({e})")
             if not metas:
                 return False
             if fmt == "bib":
@@ -524,7 +524,7 @@ class RenamerPage(BasePage):
             if ok:
                 self.log_success(f"Export {ftype} -> {out}")
             else:
-                self.log_warning(f"Export {ftype} echoue")
+                self.log_warning(f"Échec de l'export {ftype}")
         except Exception as e:  # noqa: BLE001
             self.log_error(f"Export {ftype} : {e}")
 

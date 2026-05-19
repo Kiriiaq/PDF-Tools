@@ -390,7 +390,7 @@ class HighlighterPage(BasePage):
         ctk.CTkFrame(content, fg_color=self.colors.border, height=1).pack(fill="x", pady=(12, 12))
 
         ctk.CTkLabel(
-            content, text="Modes avances (audit)",
+            content, text="Modes avancés (audit)",
             font=("Segoe UI", 12, "bold"),
             text_color=self.colors.text_primary,
         ).pack(anchor="w", pady=(0, 4))
@@ -401,11 +401,24 @@ class HighlighterPage(BasePage):
             font=("Segoe UI", 11),
             text_color=self.colors.text_primary,
         ).pack(anchor="w", pady=(4, 2))
+        # Mapping affichage francais -> valeur interne (preserve l'API metier)
+        STYLE_FR_TO_EN = {
+            "Surligner": "highlight",
+            "Souligner": "underline",
+            "Barrer": "strikeout",
+            "Onduler": "squiggly",
+        }
+        self.annot_style_display = ctk.StringVar(value="Surligner")
         self.annot_style = ctk.StringVar(value="highlight")
+
+        def _sync_style(*_):
+            self.annot_style.set(STYLE_FR_TO_EN[self.annot_style_display.get()])
+        self.annot_style_display.trace_add("write", _sync_style)
+
         ctk.CTkSegmentedButton(
             content,
-            values=["highlight", "underline", "strikeout", "squiggly"],
-            variable=self.annot_style,
+            values=list(STYLE_FR_TO_EN.keys()),
+            variable=self.annot_style_display,
             selected_color=self.colors.primary,
         ).pack(fill="x", pady=(0, 8))
 
@@ -415,16 +428,29 @@ class HighlighterPage(BasePage):
             font=("Segoe UI", 11),
             text_color=self.colors.text_primary,
         ).pack(anchor="w", pady=(4, 2))
+        # Mapping affichage francais -> nom interne du profil (cf. highlight_profiles.py)
+        PROFILE_FR_TO_EN = {
+            "Aucun": "",
+            "Académique": "academique",
+            "Juridique": "juridique",
+            "Médical": "medical",
+        }
+        self.builtin_profile_display = ctk.StringVar(value="Aucun")
         self.builtin_profile = ctk.StringVar(value="")
+
+        def _sync_profile(*_):
+            self.builtin_profile.set(PROFILE_FR_TO_EN[self.builtin_profile_display.get()])
+        self.builtin_profile_display.trace_add("write", _sync_profile)
+
         ctk.CTkOptionMenu(
             content,
-            values=["", "academique", "juridique", "medical"],
-            variable=self.builtin_profile,
+            values=list(PROFILE_FR_TO_EN.keys()),
+            variable=self.builtin_profile_display,
         ).pack(anchor="w", pady=(0, 4))
         ctk.CTkLabel(
             content,
-            text="Si selectionne, remplace la liste manuelle de mots. "
-                 "Chaque liste du profil applique sa couleur/style.",
+            text="Si un profil est sélectionné, il remplace la liste manuelle de mots. "
+                 "Chaque liste du profil applique sa couleur et son style.",
             font=("Segoe UI", 10),
             text_color=self.colors.text_muted,
             wraplength=360,
@@ -435,14 +461,14 @@ class HighlighterPage(BasePage):
         self.ner_mode = ctk.BooleanVar(value=False)
         ctk.CTkCheckBox(
             content,
-            text="Surligner les entites nommees (H4 NER auto)",
+            text="Surligner les entités nommées (H4 — détection automatique)",
             variable=self.ner_mode,
             fg_color=self.colors.primary,
             font=("Segoe UI", 12),
         ).pack(anchor="w", pady=(0, 4))
         ctk.CTkLabel(
             content,
-            text="Detection regex pure : EMAIL, PHONE, IBAN, DATE, MONEY, PERCENT, URL.",
+            text="Détection par motifs : courriel, téléphone, IBAN, date, montant, pourcentage, URL.",
             font=("Segoe UI", 10),
             text_color=self.colors.text_muted,
             wraplength=360,
@@ -451,7 +477,7 @@ class HighlighterPage(BasePage):
 
         # H2 — Import Excel/CSV
         ctk.CTkButton(
-            content, text="Importer mots depuis Excel/CSV (H2)",
+            content, text="Importer des mots depuis Excel/CSV (H2)",
             command=self._import_words_xlsx,
             fg_color=self.colors.surface,
             hover_color=self.colors.surface_hover,
@@ -460,7 +486,7 @@ class HighlighterPage(BasePage):
         ctk.CTkLabel(
             content,
             text="Colonnes : word (obligatoire), color, category, style, "
-                 "case_sensitive, whole_word. Voir assets/templates/.",
+                 "case_sensitive, whole_word. Voir le modèle dans assets/templates/.",
             font=("Segoe UI", 10),
             text_color=self.colors.text_muted,
             wraplength=360,
@@ -480,8 +506,8 @@ class HighlighterPage(BasePage):
         ).pack(fill="x", pady=(0, 4))
         ctk.CTkLabel(
             content,
-            text="Si rempli, court-circuite la liste manuelle. "
-                 "Chaque groupe nomme prend la couleur de sa ligne dans la liste.",
+            text="Si ce champ est rempli, il court-circuite la liste manuelle. "
+                 "Chaque groupe nommé prend la couleur de la ligne correspondante dans la liste.",
             font=("Segoe UI", 10),
             text_color=self.colors.text_muted,
             wraplength=360,
@@ -489,11 +515,11 @@ class HighlighterPage(BasePage):
         ).pack(anchor="w")
 
     def _import_words_xlsx(self) -> None:
-        """H2 — Importe une liste de mots depuis Excel/CSV."""
+        """H2 — Importe une liste de mots depuis un fichier Excel ou CSV."""
         from tkinter import filedialog
         path = filedialog.askopenfilename(
             filetypes=[("Excel/CSV", "*.xlsx *.xls *.csv"), ("Tous", "*.*")],
-            title="Selectionner un Excel/CSV de mots a surligner",
+            title="Sélectionner un Excel/CSV de mots à surligner",
         )
         if not path:
             return
@@ -501,7 +527,7 @@ class HighlighterPage(BasePage):
             from ...modules.highlighter import load_words_from_xlsx
             words = load_words_from_xlsx(path)
             if not words:
-                self.log_warning("Aucun mot charge depuis le fichier")
+                self.log_warning("Aucun mot chargé depuis le fichier")
                 return
             # Vide la liste actuelle et reinjecte
             for row in list(self.word_rows):
@@ -513,9 +539,9 @@ class HighlighterPage(BasePage):
                     last_row.word_var.set(w.word)
                     # Choisir un nom de couleur predefini si possible
                     last_row.color_var.set(self._color_label_for_hex(w.color))
-            self.log_success(f"{len(words)} mot(s) charge(s) depuis {Path(path).name}")
+            self.log_success(f"{len(words)} mot(s) chargé(s) depuis {Path(path).name}")
         except Exception as e:  # noqa: BLE001
-            self.log_error(f"Echec import : {e}")
+            self.log_error(f"Échec de l'import : {e}")
 
     @staticmethod
     def _color_label_for_hex(hex_color: str) -> str:
@@ -655,10 +681,10 @@ class HighlighterPage(BasePage):
                 pat = re.compile(named_pattern)
                 group_names = list(pat.groupindex)
             except re.error as e:
-                self.log_error(f"Regex invalide : {e}")
+                self.log_error(f"Expression régulière invalide : {e}")
                 return
             if not group_names:
-                self.log_error("Le pattern ne contient aucun groupe nomme (?P<name>...)")
+                self.log_error("Le motif ne contient aucun groupe nommé (?P<nom>...)")
                 return
             # Mapping group_name -> color depuis word_rows (par index)
             for i, name in enumerate(group_names):

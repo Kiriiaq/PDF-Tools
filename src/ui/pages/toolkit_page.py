@@ -170,26 +170,26 @@ class ToolkitPage(BasePage):
         self.operations = {
             "Organiser": [
                 ("merge", "Fusionner", "Combiner plusieurs PDFs en un seul"),
-                ("split", "Diviser", "Separer un PDF en plusieurs fichiers"),
+                ("split", "Diviser", "Séparer un PDF en plusieurs fichiers"),
                 ("split_by_bookmarks", "Diviser par signets", "T8 — Decoupe selon le TOC (1 chapitre = 1 PDF)"),
                 ("split_by_size", "Diviser par taille", "T9 — Decoupe en parts <= N Mo (email-friendly)"),
-                ("split_by_pattern", "Diviser par regex", "T10 — Decoupe a chaque page ou un motif texte apparait"),
+                ("split_by_pattern", "Diviser par regex", "T10 — Découpe à chaque page où un motif texte apparaît"),
                 ("nup_imposition", "Imposition N-up", "T11 — 2/4/6/8/9/16 pages par feuille"),
-                ("booklet", "Booklet", "T11 — Reimposition livret recto-verso"),
+                ("booklet", "Livret", "T11 — Réimposition en livret recto-verso"),
                 ("reorder", "Réorganiser", "Modifier l'ordre des pages"),
-                ("extract_pages", "Extraire pages", "Extraire des pages specifiques"),
+                ("extract_pages", "Extraire pages", "Extraire des pages spécifiques"),
                 ("remove_pages", "Supprimer pages", "Retirer des pages"),
                 ("rotate", "Rotation", "Pivoter des pages"),
             ],
             "Optimiser": [
                 ("compress", "Compresser", "Réduire la taille du fichier"),
                 ("ocr", "OCR", "T1 — Rendre cherchable un PDF scanne (Tesseract requis)"),
-                ("repair", "Reparer", "Tenter de reparer un PDF corrompu"),
+                ("repair", "Réparer", "Tenter de réparer un PDF corrompu"),
                 ("pdf_info", "Info PDF", "Analyser le contenu du PDF"),
             ],
             "Convertir": [
                 ("pdf_to_images", "PDF vers images", "Convertir les pages en images"),
-                ("images_to_pdf", "Images vers PDF", "Creer un PDF depuis des images"),
+                ("images_to_pdf", "Images vers PDF", "Créer un PDF depuis des images"),
                 ("pdf_to_excel", "PDF vers Excel", "T2 — Extraction des tables vers classeur multi-feuilles"),
                 ("pdf_to_markdown", "PDF vers Markdown", "T3 — Conversion structuree (Obsidian/Notion/LLM)"),
                 ("pdf_to_pdfa", "PDF vers PDF/A", "T4 — Archivage long terme (ISO 19005)"),
@@ -204,13 +204,13 @@ class ToolkitPage(BasePage):
                 ("extract_forms", "Champs formulaire", "Extraire les champs de formulaire"),
             ],
             "Securiser": [
-                ("protect", "Proteger", "Ajouter un mot de passe"),
-                ("unlock", "Deverrouiller", "Retirer la protection"),
+                ("protect", "Protéger", "Ajouter un mot de passe"),
+                ("unlock", "Déverrouiller", "Retirer la protection"),
                 ("watermark", "Filigrane", "Ajouter un filigrane (texte ou image)"),
-                ("watermark_image", "Filigrane image", "T22 — Logo avec ancrage, opacite, rotation, mode tile"),
+                ("watermark_image", "Filigrane image", "T22 — Logo avec ancrage, opacité, rotation, mode mosaïque"),
                 ("watermark_remove", "Retirer filigrane", "T23 — Mode safe (tags PDFTools) ou heuristique"),
-                ("metadata", "Métadonnées", "Modifier titre, auteur, sujet, mots-cles"),
-                ("xmp_metadata", "Metadonnees XMP", "T24 — Dublin Core (15 champs) + licences CC"),
+                ("metadata", "Métadonnées", "Modifier titre, auteur, sujet, mots-clés"),
+                ("xmp_metadata", "Métadonnées XMP", "T24 — Dublin Core (15 champs) + licences CC"),
             ],
         }
 
@@ -443,24 +443,24 @@ class ToolkitPage(BasePage):
         info = {
             "merge": {
                 "title": "Fusionner PDFs",
-                "desc": "Combinez plusieurs fichiers PDF en un seul document. L'ordre est preserve.",
+                "desc": "Combinez plusieurs fichiers PDF en un seul document. L'ordre est préservé.",
             },
-            "split": {"title": "Diviser PDF", "desc": "Separez un PDF en plusieurs fichiers selon le nombre de pages."},
+            "split": {"title": "Diviser PDF", "desc": "Séparez un PDF en plusieurs fichiers selon le nombre de pages."},
             "compress": {
                 "title": "Compresser PDF",
-                "desc": "Réduis la taille du fichier en optimisant les images et la structure.",
+                "desc": "Réduit la taille du fichier en optimisant les images et la structure.",
             },
             "extract_pages": {
                 "title": "Extraire pages",
-                "desc": "Extrayez des pages specifiques pour creer un nouveau document.",
+                "desc": "Extrayez des pages spécifiques pour créer un nouveau document.",
             },
             "extract_images": {
                 "title": "Extraire images",
                 "desc": "Sauvegardez toutes les images contenues dans le PDF.",
             },
             "extract_text": {"title": "Extraire texte", "desc": "Extrayez tout le contenu textuel vers un fichier."},
-            "rotate": {"title": "Rotation pages", "desc": "Pivotez les pages de 90, 180 ou 270 degres."},
-            "protect": {"title": "Proteger PDF", "desc": "Ajoutez un mot de passe pour securiser le document."},
+            "rotate": {"title": "Rotation pages", "desc": "Pivotez les pages de 90, 180 ou 270 degrés."},
+            "protect": {"title": "Protéger PDF", "desc": "Ajoutez un mot de passe pour sécuriser le document."},
             "unlock": {
                 "title": "Déverrouiller PDF",
                 "desc": "Retire la protection par mot de passe (si tu connais le mot de passe).",
@@ -472,10 +472,10 @@ class ToolkitPage(BasePage):
             "metadata": {"title": "Métadonnées", "desc": "Modifie le titre, l'auteur, le sujet et les mots-clés."},
             "repair": {"title": "Reparer PDF", "desc": "Tentez de reparer un fichier PDF corrompu."},
             "pdf_to_images": {"title": "PDF vers images", "desc": "Convertissez chaque page en image PNG ou JPEG."},
-            "images_to_pdf": {"title": "Images vers PDF", "desc": "Creez un PDF a partir d'une collection d'images."},
+            "images_to_pdf": {"title": "Images vers PDF", "desc": "Créez un PDF à partir d'une collection d'images."},
             "reorder": {"title": "Réorganiser", "desc": "Modifie l'ordre des pages dans le document."},
-            "remove_pages": {"title": "Supprimer pages", "desc": "Retirez des pages specifiques du document."},
-            "pdf_to_word": {"title": "PDF vers Word", "desc": "Convertissez le PDF en document Word editable."},
+            "remove_pages": {"title": "Supprimer pages", "desc": "Retirez des pages spécifiques du document."},
+            "pdf_to_word": {"title": "PDF vers Word", "desc": "Convertissez le PDF en document Word éditable."},
             "pdf_to_pptx": {
                 "title": "PDF vers PowerPoint",
                 "desc": "Convertissez chaque page en diapositive PowerPoint.",
@@ -483,23 +483,23 @@ class ToolkitPage(BasePage):
             "excel_to_pdf": {"title": "Excel vers PDF", "desc": "Convertissez un fichier Excel en document PDF."},
             "web_to_pdf": {"title": "Web vers PDF", "desc": "Capturez une page web et convertissez-la en PDF."},
             "extract_forms": {"title": "Champs formulaire", "desc": "Extrayez tous les champs de formulaire du PDF."},
-            "pdf_info": {"title": "Info PDF", "desc": "Analysez et affichez les informations detaillees du PDF."},
+            "pdf_info": {"title": "Info PDF", "desc": "Analysez et affichez les informations détaillées du PDF."},
             # Audit Lot — integrations directes
             "ocr": {
                 "title": "OCR — Rendre cherchable",
-                "desc": "Ajoute un calque texte invisible sur les pages images-only via Tesseract. Necessite Tesseract.exe + Poppler installes au niveau OS.",
+                "desc": "Ajoute un calque de texte invisible sur les pages composées uniquement d'images, via Tesseract. Nécessite Tesseract.exe et Poppler installés au niveau du système d'exploitation.",
             },
             "pdf_to_excel": {
                 "title": "PDF vers Excel (tables)",
-                "desc": "Detecte automatiquement les tableaux du PDF et les exporte vers un classeur Excel multi-feuilles (pdfplumber).",
+                "desc": "Détecte automatiquement les tableaux du PDF et les exporte vers un classeur Excel multi-feuilles (pdfplumber).",
             },
             "pdf_to_markdown": {
                 "title": "PDF vers Markdown",
-                "desc": "Conversion structuree preservant titres, listes, liens et tables. Ideal pour Obsidian, Notion, ou pipelines LLM.",
+                "desc": "Conversion structurée préservant titres, listes, liens et tables. Idéale pour Obsidian, Notion ou des chaînes IA.",
             },
             "pdf_to_pdfa": {
                 "title": "PDF vers PDF/A",
-                "desc": "Archivage long terme conforme ISO 19005 (niveaux 1b/2b/2u/3b). Necessite pikepdf.",
+                "desc": "Archivage long terme conforme à la norme ISO 19005 (niveaux 1b/2b/2u/3b). Nécessite pikepdf.",
             },
             "split_by_bookmarks": {
                 "title": "Diviser par signets",
@@ -511,7 +511,7 @@ class ToolkitPage(BasePage):
             },
             "split_by_pattern": {
                 "title": "Diviser par regex",
-                "desc": "Decoupe a chaque page ou un motif texte apparait (factures, releves bancaires, bulletins). Premier groupe capture = nom de fichier.",
+                "desc": "Découpe à chaque page où un motif texte apparaît (factures, relevés bancaires, bulletins). Le premier groupe capturé sert de nom de fichier.",
             },
             "nup_imposition": {
                 "title": "Imposition N-up",
@@ -519,19 +519,19 @@ class ToolkitPage(BasePage):
             },
             "booklet": {
                 "title": "Booklet (livret)",
-                "desc": "Reimposition recto-verso avec pliage central. Imprimer recto-verso bord long pour obtenir un livret lisible.",
+                "desc": "Réimposition recto-verso avec pliage central. À imprimer en recto-verso bord long pour obtenir un livret lisible.",
             },
             "watermark_image": {
                 "title": "Filigrane image (logo)",
-                "desc": "Ajoute un logo PNG/JPG avec 9 ancrages, rotation, opacite et mode tile (mosaique anti-copie).",
+                "desc": "Ajoute un logo PNG/JPG avec 9 ancrages, rotation, opacité et mode mosaïque (motif anti-copie).",
             },
             "watermark_remove": {
                 "title": "Retirer les filigranes",
-                "desc": "Mode safe : retire uniquement les filigranes ajoutes par PDF Tools (taggues). Mode heuristic : retire les images recurrentes sur >= 80% des pages.",
+                "desc": "Mode Sûr : retire uniquement les filigranes ajoutés par PDF Tools (tagués). Mode Heuristique : retire les images récurrentes présentes sur ≥ 80 % des pages.",
             },
             "xmp_metadata": {
-                "title": "Metadonnees XMP",
-                "desc": "Edition Dublin Core (15 champs) et licences Creative Commons. Utile pour archivage et conformite DAM.",
+                "title": "Métadonnées XMP",
+                "desc": "Édition Dublin Core (15 champs) et licences Creative Commons. Utile pour l'archivage et la conformité DAM.",
             },
         }
         return info.get(op_id, {"title": op_id, "desc": ""})
@@ -631,7 +631,7 @@ class ToolkitPage(BasePage):
         # Image quality
         ctk.CTkLabel(
             self.specific_options_frame,
-            text="Qualite des images",
+            text="Qualité des images",
             font=("Segoe UI", 12),
             text_color=self.colors.text_primary,
         ).pack(anchor="w", pady=(0, 4))
@@ -2002,7 +2002,7 @@ class ToolkitPage(BasePage):
 
         ctk.CTkLabel(
             container,
-            text="Images a inclure dans le PDF",
+            text="Images à inclure dans le PDF",
             font=("Segoe UI", 12, "bold"),
             text_color=self.colors.text_primary,
         ).pack(anchor="w", pady=(0, 4))
@@ -2052,7 +2052,7 @@ class ToolkitPage(BasePage):
 
         ctk.CTkLabel(
             container,
-            text="Formats acceptes : PNG, JPG, JPEG, BMP, TIFF, WEBP",
+            text="Formats acceptés : PNG, JPG, JPEG, BMP, TIFF, WEBP",
             font=("Segoe UI", 9),
             text_color=self.colors.text_muted,
         ).pack(anchor="w")
@@ -2410,7 +2410,7 @@ class ToolkitPage(BasePage):
     # ================================================================
 
     def _option_label(self, text: str, *, bold: bool = True) -> ctk.CTkLabel:
-        """Helper : cree un label d'option avec le style standard."""
+        """Helper : crée un label d'option avec le style standard."""
         return ctk.CTkLabel(
             self.specific_options_frame,
             text=text,
@@ -2437,9 +2437,9 @@ class ToolkitPage(BasePage):
             self.specific_options_frame, textvariable=self.ocr_langs, width=200,
             placeholder_text="fra+eng",
         ).pack(anchor="w", pady=(0, 8))
-        self._option_hint("Codes Tesseract joints par +. Ex: fra, eng, deu, ita...").pack(anchor="w", pady=(0, 12))
+        self._option_hint("Codes de langue Tesseract joints par « + ». Exemples : fra, eng, deu, ita...").pack(anchor="w", pady=(0, 12))
 
-        self._option_label("Resolution DPI").pack(anchor="w", pady=(0, 4))
+        self._option_label("Résolution DPI").pack(anchor="w", pady=(0, 4))
         self.ocr_dpi = ctk.IntVar(value=300)
         ctk.CTkSegmentedButton(
             self.specific_options_frame, values=["150", "300", "600"],
@@ -2447,21 +2447,30 @@ class ToolkitPage(BasePage):
             command=lambda v: self.ocr_dpi.set(int(v)),
             selected_color=self.colors.primary,
         ).pack(anchor="w")
-        self._option_hint("300 = recommande. Plus eleve = plus lent mais meilleure precision.").pack(
+        self._option_hint("300 = recommandé. Plus eleve = plus lent mais meilleure precision.").pack(
             anchor="w", pady=(4, 0)
         )
 
     def _create_pdf_to_excel_options(self) -> None:
         """T2 — Options PDF -> Excel."""
-        self._option_label("Strategie de detection").pack(anchor="w", pady=(0, 4))
+        self._option_label("Stratégie de détection").pack(anchor="w", pady=(0, 4))
+        # Mapping affichage francais -> valeur interne (preserve l'API metier)
+        STRATEGY_FR_TO_EN = {"Auto": "auto", "Bordures": "lattice", "Espacement": "stream"}
+        self.table_strategy_display = ctk.StringVar(value="Auto")
         self.table_strategy = ctk.StringVar(value="auto")
+
+        def _sync_strategy(*_):
+            self.table_strategy.set(STRATEGY_FR_TO_EN[self.table_strategy_display.get()])
+        self.table_strategy_display.trace_add("write", _sync_strategy)
+
         ctk.CTkSegmentedButton(
-            self.specific_options_frame, values=["auto", "lattice", "stream"],
-            variable=self.table_strategy, selected_color=self.colors.primary,
+            self.specific_options_frame, values=list(STRATEGY_FR_TO_EN.keys()),
+            variable=self.table_strategy_display, selected_color=self.colors.primary,
         ).pack(fill="x", pady=(0, 8))
         self._option_hint(
-            "auto : essaie lattice (bordures) puis fallback stream. "
-            "lattice : tables avec bordures. stream : alignement spatial."
+            "Auto : essaie Bordures puis bascule sur Espacement. "
+            "Bordures : tables avec lignes visibles. Espacement : "
+            "détection par alignement spatial."
         ).pack(anchor="w")
 
     def _create_pdf_to_markdown_options(self) -> None:
@@ -2483,15 +2492,15 @@ class ToolkitPage(BasePage):
 
     def _create_pdf_to_pdfa_options(self) -> None:
         """T4 — Options PDF/A."""
-        self._option_label("Niveau de conformite").pack(anchor="w", pady=(0, 4))
+        self._option_label("Niveau de conformité").pack(anchor="w", pady=(0, 4))
         self.pdfa_level = ctk.StringVar(value="2b")
         ctk.CTkSegmentedButton(
             self.specific_options_frame, values=["1b", "2b", "2u", "3b"],
             variable=self.pdfa_level, selected_color=self.colors.primary,
         ).pack(fill="x", pady=(0, 8))
         self._option_hint(
-            "1b = strict texte uniquement. 2b = JPEG2000/transparence (recommande). "
-            "3b = autorise pieces jointes (factures electroniques FR)."
+            "1b = texte uniquement (le plus strict). 2b = autorise JPEG2000/transparence (recommandé). "
+            "3b = autorise les pièces jointes (factures électroniques FR)."
         ).pack(anchor="w")
 
     def _create_split_by_bookmarks_options(self) -> None:
@@ -2505,8 +2514,8 @@ class ToolkitPage(BasePage):
             selected_color=self.colors.primary,
         ).pack(fill="x", pady=(0, 8))
         self._option_hint(
-            "Niveau 1 = parties principales (top-level). Niveau 2 = chapitres. "
-            "Necessite que le PDF contienne une table des matieres."
+            "Niveau 1 = parties principales. Niveau 2 = chapitres. "
+            "Nécessite que le PDF contienne une table des matières."
         ).pack(anchor="w")
 
     def _create_split_by_size_options(self) -> None:
@@ -2523,8 +2532,8 @@ class ToolkitPage(BasePage):
                 command=lambda p=preset: self.max_mb.set(float(p)),
             ).pack(side="left", padx=4)
         self._option_hint(
-            "Presets : 10 Mo (Gmail), 25 Mo (Outlook), 50 Mo (custom). "
-            "Algorithme greedy : ajoute pages tant que < max."
+            "Préréglages : 10 Mo (Gmail), 25 Mo (Outlook), 50 Mo (personnalisé). "
+            "Algorithme glouton : ajoute des pages tant que la taille reste sous la limite."
         ).pack(anchor="w")
 
     def _create_split_by_pattern_options(self) -> None:
@@ -2541,8 +2550,8 @@ class ToolkitPage(BasePage):
             self.specific_options_frame, textvariable=self.split_name, width=200,
         ).pack(anchor="w")
         self._option_hint(
-            "Le 1er groupe capture remplace {1}. {n} = index sequentiel. "
-            "{page} = numero de page. Ex de pattern: ^FACTURE N°(\\d+)"
+            "Le 1er groupe capturé remplace {1}. {n} = numéro d'ordre. "
+            "{page} = numéro de page. Exemple de motif : ^FACTURE N°(\\d+)"
         ).pack(anchor="w", pady=(8, 0))
 
     def _create_imposition_options(self, op_id: str) -> None:
@@ -2566,7 +2575,7 @@ class ToolkitPage(BasePage):
         if op_id == "booklet":
             self._option_hint(
                 "Pour impression : recto-verso, retournement bord LONG. "
-                "Pliage central donne le livret lisible."
+                "Le pliage central donne le livret lisible."
             ).pack(anchor="w")
 
     def _create_watermark_image_options(self) -> None:
@@ -2591,16 +2600,27 @@ class ToolkitPage(BasePage):
         ctk.CTkButton(row, text="...", width=40, command=_pick).pack(side="left")
 
         self._option_label("Ancrage").pack(anchor="w", pady=(0, 4))
+        # Mapping affichage francais -> valeur interne anglais (preserve l'API metier)
+        ANCHOR_FR_TO_EN = {
+            "Haut-Gauche": "top-left", "Haut-Centre": "top-center", "Haut-Droite": "top-right",
+            "Milieu-Gauche": "middle-left", "Centre": "center", "Milieu-Droite": "middle-right",
+            "Bas-Gauche": "bottom-left", "Bas-Centre": "bottom-center", "Bas-Droite": "bottom-right",
+        }
+        self._anchor_fr_to_en = ANCHOR_FR_TO_EN
+        self.watermark_anchor_display = ctk.StringVar(value="Centre")
         self.watermark_anchor = ctk.StringVar(value="center")
+
+        def _sync_anchor(*_):
+            self.watermark_anchor.set(ANCHOR_FR_TO_EN[self.watermark_anchor_display.get()])
+        self.watermark_anchor_display.trace_add("write", _sync_anchor)
+
         ctk.CTkOptionMenu(
             self.specific_options_frame,
-            values=["top-left", "top-center", "top-right",
-                    "middle-left", "center", "middle-right",
-                    "bottom-left", "bottom-center", "bottom-right"],
-            variable=self.watermark_anchor,
+            values=list(ANCHOR_FR_TO_EN.keys()),
+            variable=self.watermark_anchor_display,
         ).pack(anchor="w", pady=(0, 8))
 
-        self._option_label("Echelle (proportion de la largeur)").pack(anchor="w", pady=(0, 4))
+        self._option_label("Échelle (proportion de la largeur)").pack(anchor="w", pady=(0, 4))
         self.watermark_scale = ctk.DoubleVar(value=0.5)
         ctk.CTkEntry(
             self.specific_options_frame, textvariable=self.watermark_scale, width=80,
@@ -2608,30 +2628,38 @@ class ToolkitPage(BasePage):
 
         self.watermark_tile = ctk.BooleanVar(value=False)
         ctk.CTkCheckBox(
-            self.specific_options_frame, text="Mode tile (mosaique anti-copie)",
+            self.specific_options_frame, text="Mode mosaïque (motif anti-copie)",
             variable=self.watermark_tile,
         ).pack(anchor="w", pady=(8, 0))
 
     def _create_watermark_remove_options(self) -> None:
         """T23 — Options suppression filigrane."""
         self._option_label("Mode de suppression").pack(anchor="w", pady=(0, 4))
+        # Mapping affichage francais -> valeur interne anglais (preserve l'API metier)
+        REMOVE_FR_TO_EN = {"Sûr": "safe", "Heuristique": "heuristic"}
+        self.watermark_remove_mode_display = ctk.StringVar(value="Sûr")
         self.watermark_remove_mode = ctk.StringVar(value="safe")
+
+        def _sync_remove(*_):
+            self.watermark_remove_mode.set(REMOVE_FR_TO_EN[self.watermark_remove_mode_display.get()])
+        self.watermark_remove_mode_display.trace_add("write", _sync_remove)
+
         ctk.CTkSegmentedButton(
-            self.specific_options_frame, values=["safe", "heuristic"],
-            variable=self.watermark_remove_mode, selected_color=self.colors.primary,
+            self.specific_options_frame, values=list(REMOVE_FR_TO_EN.keys()),
+            variable=self.watermark_remove_mode_display, selected_color=self.colors.primary,
         ).pack(fill="x", pady=(0, 8))
         self._option_hint(
-            "safe : retire uniquement les filigranes ajoutes par PDF Tools "
-            "(tag interne). heuristic : retire les images recurrentes "
-            "sur >= 80% des pages (a verifier visuellement)."
+            "Sûr : retire uniquement les filigranes ajoutés par PDF Tools "
+            "(tagués). Heuristique : retire les images récurrentes "
+            "présentes sur ≥ 80 % des pages (à vérifier visuellement après coup)."
         ).pack(anchor="w")
 
     def _create_xmp_metadata_options(self) -> None:
-        """T24 — Options XMP. Reutilise les champs metadata standards."""
+        """T24 — Options XMP. Réutilise les champs métadonnées standards."""
         ctk.CTkLabel(
             self.specific_options_frame,
-            text="Les champs Titre/Auteur/Sujet ci-dessous (memes que Metadonnees) "
-                 "seront ecrits en Dublin Core. Choisis une licence CC en plus si besoin.",
+            text="Les champs Titre/Auteur/Sujet ci-dessous (mêmes que Métadonnées) "
+                 "seront écrits en Dublin Core. Choisissez une licence CC en plus si besoin.",
             font=("Segoe UI", 10),
             text_color=self.colors.text_muted,
             wraplength=380,

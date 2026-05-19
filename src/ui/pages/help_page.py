@@ -204,11 +204,11 @@ class HelpPage(BasePage):
 
         # Keyboard shortcuts
         shortcuts = [
-            ("Ctrl+1", "Boîte à outils — incl. 11 ops audit (T1-T4, T8-T11, T22-T24)"),
-            ("Ctrl+2", "Extracteur — incl. Markdown, filtres, URI handler"),
-            ("Ctrl+3", "Surlignage — incl. profils, NER, named groups, 4 styles"),
-            ("Ctrl+4", "Annotateur — incl. notes ancrées, batch CSV, form fill"),
-            ("Ctrl+5", "Renommeur — incl. CrossRef, arborescence, exports biblio"),
+            ("Ctrl+1", "Boîte à outils — incluant les 11 opérations audit (T1-T4, T8-T11, T22-T24)"),
+            ("Ctrl+2", "Extracteur — incluant Markdown, filtres et gestionnaire d'URI"),
+            ("Ctrl+3", "Surlignage — incluant profils, détection d'entités, groupes nommés, 4 styles"),
+            ("Ctrl+4", "Annotateur — incluant notes ancrées, lot CSV, remplissage de formulaire"),
+            ("Ctrl+5", "Renommeur — incluant CrossRef, arborescence, exports bibliographiques"),
             ("Ctrl+6", "Aide"),
             ("Ctrl+O", "Ouvrir des fichiers PDF"),
             ("Ctrl+Q", "Quitter l'application"),

@@ -141,16 +141,24 @@ class ExtractorPage(BasePage):
             ).pack(side="left", padx=(0, 12))
 
         # E2 — options Markdown (visibles si format == 'markdown')
+        # Mapping affichage -> valeur interne (preserve l'API metier)
+        FLAVOR_FR_TO_EN = {"Obsidian": "obsidian", "Notion": "notion", "Standard": "standard"}
+        self.md_flavor_display = ctk.StringVar(value="Obsidian")
         self.md_flavor = ctk.StringVar(value="obsidian")
+
+        def _sync_flavor(*_):
+            self.md_flavor.set(FLAVOR_FR_TO_EN[self.md_flavor_display.get()])
+        self.md_flavor_display.trace_add("write", _sync_flavor)
+
         self.md_use_links = ctk.BooleanVar(value=False)
         self._md_frame = ctk.CTkFrame(content, fg_color=self.colors.bg_light, corner_radius=6)
         ctk.CTkLabel(
-            self._md_frame, text="Saveur Markdown",
+            self._md_frame, text="Variante Markdown",
             font=("Segoe UI", 11), text_color=self.colors.text_primary,
         ).pack(anchor="w", padx=8, pady=(6, 2))
         ctk.CTkSegmentedButton(
-            self._md_frame, values=["obsidian", "notion", "standard"],
-            variable=self.md_flavor, selected_color=self.colors.primary,
+            self._md_frame, values=list(FLAVOR_FR_TO_EN.keys()),
+            variable=self.md_flavor_display, selected_color=self.colors.primary,
         ).pack(fill="x", padx=8, pady=(0, 6))
         ctk.CTkCheckBox(
             self._md_frame,
@@ -230,17 +238,17 @@ class ExtractorPage(BasePage):
         self.filter_authors = ctk.StringVar(value="")
         ctk.CTkEntry(
             content, textvariable=self.filter_authors,
-            placeholder_text="Auteurs (CSV : alice,bob)",
+            placeholder_text="Auteurs séparés par des virgules (ex. : alice,bob)",
         ).pack(fill="x", pady=(0, 4))
         self.filter_regex = ctk.StringVar(value="")
         ctk.CTkEntry(
             content, textvariable=self.filter_regex,
-            placeholder_text=r"Regex sur contenu (ex: \bimportant\b)",
+            placeholder_text=r"Motif (regex) sur le contenu, ex. : \bimportant\b",
         ).pack(fill="x", pady=(0, 12))
 
         ctk.CTkLabel(
             content,
-            text="Laisse vide pour ne pas filtrer. Filtres combinables en ET.",
+            text="Laissez vide pour ne pas filtrer. Les deux filtres se combinent en ET logique.",
             font=("Segoe UI", 10),
             text_color=self.colors.text_muted,
         ).pack(anchor="w", pady=(0, 12))
@@ -256,7 +264,7 @@ class ExtractorPage(BasePage):
         ).pack(fill="x", pady=(0, 8))
         ctk.CTkLabel(
             content,
-            text="Enregistre le protocole pdftools:// dans Windows pour cliquer depuis Excel/Markdown.",
+            text="Enregistre le protocole pdftools:// dans Windows pour permettre les clics depuis Excel ou Markdown.",
             font=("Segoe UI", 10),
             text_color=self.colors.text_muted,
             wraplength=360,
@@ -274,9 +282,9 @@ class ExtractorPage(BasePage):
 
         ok = register_uri_handler()
         if ok:
-            self.log_success("Handler pdftools:// enregistre dans Windows")
+            self.log_success("Gestionnaire pdftools:// enregistré dans Windows")
         else:
-            self.log_warning("Echec enregistrement handler (non-Windows ou droits insuffisants)")
+            self.log_warning("Échec de l'enregistrement du gestionnaire (système non Windows ou droits insuffisants)")
 
     def _on_files_changed(self, files: list[str]) -> None:
         """Handle files changed."""

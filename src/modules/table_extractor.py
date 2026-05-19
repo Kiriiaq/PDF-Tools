@@ -118,7 +118,7 @@ def extract_tables_to_excel(
 
     available, missing = is_available()
     if not available:
-        result.error = "Extraction de tables indisponible: " + ", ".join(missing)
+        result.error = "Extraction de tables indisponible : " + ", ".join(missing)
         raise TableExtractorUnavailableError(result.error)
 
     settings_map = {
@@ -140,7 +140,7 @@ def extract_tables_to_excel(
         total = len(pdf.pages)
         for page_num, page in enumerate(pdf.pages, start=1):
             if is_cancelled and is_cancelled():
-                result.error = "cancelled"
+                result.error = "Opération annulée"
                 break
 
             if progress_callback:
@@ -165,11 +165,11 @@ def extract_tables_to_excel(
                         ws.append([str(c) if c is not None else "" for c in row])
                 table_idx += 1
 
-    # Si aucune table trouvee, on cree quand meme un classeur informatif
+    # Si aucune table trouvée, on crée quand même un classeur informatif
     if table_idx == 1:
         ws = wb.create_sheet("Aucune_table")
-        ws.append(["Aucune table detectee dans ce PDF."])
-        ws.append([f"Strategie utilisee: {strategy}"])
+        ws.append(["Aucune table détectée dans ce PDF."])
+        ws.append([f"Stratégie utilisée : {strategy}"])
 
     wb.save(output_path)
     result.tables_found = table_idx - 1

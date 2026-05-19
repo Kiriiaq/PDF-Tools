@@ -189,7 +189,7 @@ def ocr_pdf(
 
     available, missing = is_available()
     if not available:
-        result.error = "OCR indisponible: " + ", ".join(missing)
+        result.error = "OCR indisponible : " + ", ".join(missing)
         raise OcrUnavailableError(result.error)
 
     # Configuration explicite de Tesseract si trouve hors PATH
@@ -208,12 +208,12 @@ def ocr_pdf(
             doc.save(output_path)
             result.success = True
             result.pages_skipped = total_pages
-            result.details["note"] = "Toutes les pages sont deja cherchables"
+            result.details["note"] = "Toutes les pages sont déjà cherchables"
             return result
 
         for processed_idx, page_idx in enumerate(target_pages):
             if is_cancelled and is_cancelled():
-                result.error = "cancelled"
+                result.error = "Opération annulée"
                 return result
 
             if progress_callback:

@@ -118,21 +118,21 @@ def convert_to_pdfa(
 
     available, missing = is_available()
     if not available:
-        result.error = "PDF/A indisponible: " + ", ".join(missing)
+        result.error = "PDF/A indisponible : " + ", ".join(missing)
         raise PdfaUnavailableError(result.error)
 
     if level not in VALID_LEVELS:
-        result.error = f"Niveau invalide '{level}' (attendu: {sorted(VALID_LEVELS)})"
+        result.error = f"Niveau invalide « {level} » (attendu : {sorted(VALID_LEVELS)})"
         return result
 
-    # 1. Verification pre-conversion
+    # 1. Vérification pré-conversion
     if progress_callback:
-        progress_callback(10, "Verification de conformite...")
+        progress_callback(10, "Vérification de conformité...")
     issues = check_compliance(input_path)
     result.issues = issues
 
     if progress_callback:
-        progress_callback(40, "Injection metadonnees XMP...")
+        progress_callback(40, "Injection des métadonnées XMP...")
 
     try:
         with pikepdf.open(input_path) as pdf:
@@ -161,9 +161,9 @@ def convert_to_pdfa(
         result.details = {"level": f"PDF/A-{level}", "issues_count": len(issues)}
 
         if progress_callback:
-            progress_callback(100, f"PDF/A-{level} genere")
+            progress_callback(100, f"PDF/A-{level} généré")
 
     except Exception as e:  # noqa: BLE001
-        result.error = f"Conversion echouee: {e}"
+        result.error = f"Échec de la conversion : {e}"
 
     return result

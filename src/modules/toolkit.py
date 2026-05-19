@@ -177,7 +177,7 @@ class PDFToolkit:
             if success:
                 result.success = True
                 result.output_files = [output_path]
-                result.message = f"Merged {len(input_files)} files"
+                result.message = f"{len(input_files)} fichier(s) fusionné(s)"
                 result.details["file_count"] = len(input_files)
             else:
                 # Audit log 2026-05-13 : ne plus laisser ``error=""``.
@@ -189,7 +189,7 @@ class PDFToolkit:
 
         except Exception as e:
             result.error = str(e)
-            self.logger.error(f"Merge failed: {e}", "Toolkit")
+            self.logger.error(f"Échec de la fusion : {e}", "Toolkit")
 
         return result
 
@@ -225,15 +225,15 @@ class PDFToolkit:
 
             result.success = True
             result.output_files = output_files
-            result.message = f"Split into {len(output_files)} files"
+            result.message = f"Divisé en {len(output_files)} fichier(s)"
             result.details["parts"] = len(output_files)
 
             if progress_callback:
-                progress_callback(100, "Split complete")
+                progress_callback(100, "Division terminée")
 
         except Exception as e:
             result.error = str(e)
-            self.logger.error(f"Split failed: {e}", "Toolkit")
+            self.logger.error(f"Échec de la division : {e}", "Toolkit")
 
         return result
 
@@ -264,7 +264,7 @@ class PDFToolkit:
                     result.error = "cancelled"
                     result.message = f"Annule a {i}/{total}"
                     result.output_files = output_files  # partiel
-                    self.logger.info(f"Split by ranges annule a {i}/{total}", "Toolkit")
+                    self.logger.info(f"Division par plages annulée à {i}/{total}", "Toolkit")
                     return result
 
                 if progress_callback:
@@ -278,11 +278,11 @@ class PDFToolkit:
 
             result.success = True
             result.output_files = output_files
-            result.message = f"Created {len(output_files)} files"
+            result.message = f"{len(output_files)} fichier(s) créé(s)"
 
         except Exception as e:
             result.error = str(e)
-            self.logger.error(f"Split by ranges failed: {e}", "Toolkit")
+            self.logger.error(f"Échec de la division par plages : {e}", "Toolkit")
 
         return result
 
@@ -320,7 +320,7 @@ class PDFToolkit:
 
         except Exception as e:
             result.error = str(e)
-            self.logger.error(f"Compression failed: {e}", "Toolkit")
+            self.logger.error(f"Échec de la compression : {e}", "Toolkit")
 
         return result
 
@@ -348,7 +348,7 @@ class PDFToolkit:
             # (audit T-023). On ne tue pas le fichier en cours pour
             # eviter une sortie corrompue.
             if is_cancelled and is_cancelled():
-                self.logger.info(f"Compression batch annulee a {i}/{total}", "Toolkit")
+                self.logger.info(f"Compression par lot annulée à {i}/{total}", "Toolkit")
                 cancel_result = OperationResult(
                     success=False,
                     operation=OperationType.COMPRESS,
@@ -382,14 +382,14 @@ class PDFToolkit:
 
         try:
             if progress_callback:
-                progress_callback(0, "Extracting pages...")
+                progress_callback(0, "Extraction des pages...")
 
             success = self.engine.extract_pages(input_path, pages, output_path)
 
             if success:
                 result.success = True
                 result.output_files = [output_path]
-                result.message = f"Extracted {len(pages)} pages"
+                result.message = f"{len(pages)} page(s) extraite(s)"
                 result.details["pages"] = pages
 
             if progress_callback:
@@ -397,7 +397,7 @@ class PDFToolkit:
 
         except Exception as e:
             result.error = str(e)
-            self.logger.error(f"Page extraction failed: {e}", "Toolkit")
+            self.logger.error(f"Échec de l'extraction de pages : {e}", "Toolkit")
 
         return result
 
@@ -417,11 +417,11 @@ class PDFToolkit:
             if success:
                 result.success = True
                 result.output_files = [output_path]
-                result.message = f"Removed {len(pages)} pages"
+                result.message = f"{len(pages)} page(s) supprimée(s)"
 
         except Exception as e:
             result.error = str(e)
-            self.logger.error(f"Page removal failed: {e}", "Toolkit")
+            self.logger.error(f"Échec de la suppression de pages : {e}", "Toolkit")
 
         return result
 
@@ -442,11 +442,11 @@ class PDFToolkit:
             if success:
                 result.success = True
                 result.output_files = [output_path]
-                result.message = f"Rotated {len(pages)} pages by {rotation}°"
+                result.message = f"{len(pages)} page(s) pivotée(s) de {rotation}°"
 
         except Exception as e:
             result.error = str(e)
-            self.logger.error(f"Rotation failed: {e}", "Toolkit")
+            self.logger.error(f"Échec de la rotation : {e}", "Toolkit")
 
         return result
 
@@ -466,11 +466,11 @@ class PDFToolkit:
             if success:
                 result.success = True
                 result.output_files = [output_path]
-                result.message = f"Reordered {len(new_order)} pages"
+                result.message = f"{len(new_order)} page(s) réorganisée(s)"
 
         except Exception as e:
             result.error = str(e)
-            self.logger.error(f"Reorder failed: {e}", "Toolkit")
+            self.logger.error(f"Échec de la réorganisation : {e}", "Toolkit")
 
         return result
 
@@ -497,14 +497,14 @@ class PDFToolkit:
 
             result.success = True
             result.output_files = output_files
-            result.message = f"Extracted {len(output_files)} images"
+            result.message = f"{len(output_files)} image(s) extraite(s)"
 
             if progress_callback:
                 progress_callback(100, "Extraction complete")
 
         except Exception as e:
             result.error = str(e)
-            self.logger.error(f"Image extraction failed: {e}", "Toolkit")
+            self.logger.error(f"Échec de l'extraction d'images : {e}", "Toolkit")
 
         return result
 
@@ -530,7 +530,7 @@ class PDFToolkit:
 
             result.success = True
             result.output_files = output_files
-            result.message = f"Created {len(output_files)} images"
+            result.message = f"{len(output_files)} image(s) créée(s)"
 
             if progress_callback:
                 progress_callback(100, "Conversion complete")
@@ -549,7 +549,7 @@ class PDFToolkit:
 
         try:
             if not PIL_AVAILABLE:
-                result.error = "PIL required for image conversion"
+                result.error = "PIL est requis pour la conversion d'images"
                 return result
 
             if progress_callback:
@@ -576,14 +576,14 @@ class PDFToolkit:
 
                 result.success = True
                 result.output_files = [output_path]
-                result.message = f"Created PDF from {len(images)} images"
+                result.message = f"PDF créé à partir de {len(images)} image(s)"
 
             if progress_callback:
                 progress_callback(100, "Conversion complete")
 
         except Exception as e:
             result.error = str(e)
-            self.logger.error(f"Images to PDF failed: {e}", "Toolkit")
+            self.logger.error(f"Échec de Images vers PDF : {e}", "Toolkit")
 
         return result
 
@@ -610,7 +610,7 @@ class PDFToolkit:
 
             result.success = True
             result.output_files = [output_path]
-            result.message = f"Extracted {len(text)} characters"
+            result.message = f"{len(text)} caractère(s) extrait(s)"
             result.details["character_count"] = len(text)
 
             if progress_callback:
@@ -618,7 +618,7 @@ class PDFToolkit:
 
         except Exception as e:
             result.error = str(e)
-            self.logger.error(f"Text extraction failed: {e}", "Toolkit")
+            self.logger.error(f"Échec de l'extraction de texte : {e}", "Toolkit")
 
         return result
 
@@ -651,7 +651,7 @@ class PDFToolkit:
 
         except Exception as e:
             result.error = str(e)
-            self.logger.error(f"Protection failed: {e}", "Toolkit")
+            self.logger.error(f"Échec de la protection : {e}", "Toolkit")
 
         return result
 
@@ -683,7 +683,7 @@ class PDFToolkit:
 
         except Exception as e:
             result.error = str(e)
-            self.logger.error(f"Unlock failed: {e}", "Toolkit")
+            self.logger.error(f"Échec du déverrouillage : {e}", "Toolkit")
 
         return result
 
@@ -712,7 +712,7 @@ class PDFToolkit:
             if success:
                 result.success = True
                 result.output_files = [output_path]
-                result.message = "Watermark added successfully"
+                result.message = "Filigrane ajouté avec succès"
             else:
                 result.error = self.engine.last_error or "add_watermark returned False (see PDFEngine log)"
 
@@ -721,7 +721,7 @@ class PDFToolkit:
 
         except Exception as e:
             result.error = str(e)
-            self.logger.error(f"Watermark failed: {e}", "Toolkit")
+            self.logger.error(f"Échec du filigrane : {e}", "Toolkit")
 
         return result
 
@@ -757,7 +757,7 @@ class PDFToolkit:
 
         except Exception as e:
             result.error = str(e)
-            self.logger.error(f"Metadata update failed: {e}", "Toolkit")
+            self.logger.error(f"Échec de la mise à jour des métadonnées : {e}", "Toolkit")
 
         return result
 
@@ -785,7 +785,7 @@ class PDFToolkit:
 
         except Exception as e:
             result.error = str(e)
-            self.logger.error(f"Repair failed: {e}", "Toolkit")
+            self.logger.error(f"Échec de la réparation : {e}", "Toolkit")
 
         return result
 
@@ -884,7 +884,7 @@ class PDFToolkit:
                 prs.save(output_path)
                 result.success = True
                 result.output_files = [output_path]
-                result.message = f"Created {total} slides"
+                result.message = f"{total} diapositive(s) créée(s)"
 
             except ImportError:
                 result.error = "python-pptx required for PowerPoint conversion"
@@ -974,7 +974,7 @@ class PDFToolkit:
 
         except Exception as e:
             result.error = str(e)
-            self.logger.error(f"Excel to PDF failed: {e}", "Toolkit")
+            self.logger.error(f"Échec de Excel vers PDF : {e}", "Toolkit")
 
         return result
 
@@ -1043,16 +1043,16 @@ class PDFToolkit:
             if success:
                 result.success = True
                 result.output_files = [output_path]
-                result.message = "Web page converted to PDF"
+                result.message = "Page web convertie en PDF"
             else:
-                result.error = "No web-to-PDF converter available. Install weasyprint, pdfkit, or playwright."
+                result.error = "Aucun convertisseur Web → PDF disponible. Installez weasyprint, pdfkit ou playwright."
 
             if progress_callback:
                 progress_callback(100, "Conversion complete")
 
         except Exception as e:
             result.error = str(e)
-            self.logger.error(f"Web to PDF failed: {e}", "Toolkit")
+            self.logger.error(f"Échec de Web vers PDF : {e}", "Toolkit")
 
         return result
 
@@ -1073,7 +1073,7 @@ class PDFToolkit:
                 progress_callback(0, "Extracting form fields...")
 
             if not FITZ_AVAILABLE:
-                result.error = "PyMuPDF required for form field extraction"
+                result.error = "PyMuPDF est requis pour l'extraction des champs de formulaire"
                 return result
 
             doc = fitz.open(input_path)
@@ -1170,7 +1170,7 @@ class PDFToolkit:
                 progress_callback(0, "Analyzing PDF...")
 
             if not FITZ_AVAILABLE:
-                result.error = "PyMuPDF required for PDF info"
+                result.error = "PyMuPDF est requis pour les informations PDF"
                 return result
 
             doc = fitz.open(input_path)
@@ -1260,7 +1260,7 @@ class PDFToolkit:
             doc.close()
 
             result.success = True
-            result.message = f"PDF analyzed: {info['page_count']} pages"
+            result.message = f"PDF analysé : {info['page_count']} page(s)"
             result.details = info
 
             if progress_callback:
@@ -1395,7 +1395,7 @@ class PDFToolkit:
             if ocr_result.success:
                 result.success = True
                 result.output_files = [output_path]
-                result.message = f"OCR: {ocr_result.pages_processed} page(s) traitee(s)"
+                result.message = f"OCR : {ocr_result.pages_processed} page(s) traitée(s)"
                 result.details = {
                     "pages_processed": ocr_result.pages_processed,
                     "pages_skipped": ocr_result.pages_skipped,
@@ -1404,7 +1404,7 @@ class PDFToolkit:
             else:
                 result.error = ocr_result.error
         except ImportError as e:
-            result.error = f"OCR module non disponible: {e}"
+            result.error = f"Module OCR non disponible : {e}"
             self.logger.error(result.error, "Toolkit")
         except Exception as e:
             result.error = str(e)
@@ -1449,7 +1449,7 @@ class PDFToolkit:
             else:
                 result.error = extraction.error or "Extraction incomplete"
         except ImportError as e:
-            result.error = f"Module table_extractor manquant: {e}"
+            result.error = f"Module d'extraction de tables manquant : {e}"
             self.logger.error(result.error, "Toolkit")
         except Exception as e:
             result.error = str(e)
@@ -1549,7 +1549,7 @@ class PDFToolkit:
             else:
                 result.error = pdfa_result.error
         except ImportError as e:
-            result.error = f"Module pdfa indisponible: {e}"
+            result.error = f"Module PDF/A indisponible : {e}"
             self.logger.error(result.error, "Toolkit")
         except Exception as e:
             result.error = str(e)
@@ -1588,7 +1588,7 @@ class PDFToolkit:
                 result.message = f"Decoupe en {len(split_res.output_files)} fichier(s) par signets"
         except Exception as e:  # noqa: BLE001
             result.error = str(e)
-            self.logger.error(f"Split by bookmarks failed: {e}", "Toolkit")
+            self.logger.error(f"Échec de la division par signets : {e}", "Toolkit")
         return result
 
     def split_by_size(
@@ -1618,7 +1618,7 @@ class PDFToolkit:
                 result.message = f"Decoupe en {len(split_res.output_files)} part(s) <= {max_mb} Mo"
         except Exception as e:  # noqa: BLE001
             result.error = str(e)
-            self.logger.error(f"Split by size failed: {e}", "Toolkit")
+            self.logger.error(f"Échec de la division par taille : {e}", "Toolkit")
         return result
 
     def split_by_pattern(
@@ -1649,7 +1649,7 @@ class PDFToolkit:
                 result.message = f"Decoupe en {len(split_res.output_files)} fichier(s) par pattern"
         except Exception as e:  # noqa: BLE001
             result.error = str(e)
-            self.logger.error(f"Split by pattern failed: {e}", "Toolkit")
+            self.logger.error(f"Échec de la division par motif : {e}", "Toolkit")
         return result
 
     def make_nup(
@@ -1744,7 +1744,7 @@ class PDFToolkit:
             result.error = wm_res.error
             result.details = wm_res.details
             if wm_res.success:
-                result.message = f"Filigrane image applique sur {wm_res.pages_affected} page(s)"
+                result.message = f"Filigrane image appliqué sur {wm_res.pages_affected} page(s)"
         except Exception as e:  # noqa: BLE001
             result.error = str(e)
             self.logger.error(f"Image watermark failed: {e}", "Toolkit")
@@ -1772,7 +1772,7 @@ class PDFToolkit:
             result.error = wm_res.error
             result.details = wm_res.details
             if wm_res.success:
-                result.message = f"Filigranes traites sur {wm_res.pages_affected} page(s)"
+                result.message = f"Filigranes traités sur {wm_res.pages_affected} page(s)"
         except Exception as e:  # noqa: BLE001
             result.error = str(e)
             self.logger.error(f"Remove watermark failed: {e}", "Toolkit")
