@@ -1,0 +1,6 @@
+file,type,page,x,y,width,height,text,color,opacity,author,anchor_text
+,text,1,100,150,150,40,Note importante,#FFFF00,0.8,QA-Tester,
+,highlight,1,72,200,400,20,,#FF6B6B,0.5,QA-Tester,
+,freetext,1,100,250,300,60,Commentaire de revision,#90EE90,0.7,QA-Tester,
+,highlight,1,0,0,0,0,,#FFA500,0.6,QA-Tester,confidentiel
+,text,2,50,80,150,40,A verifier,#ADD8E6,0.8,QA-Tester,

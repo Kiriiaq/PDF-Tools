@@ -222,15 +222,25 @@ def _extract_annotations(
 # ---------------------------------------------------------------------------
 
 REGISTRY: dict[str, tuple[str, Callable[[], Path]]] = {
-    "T-070": ("Merge nominal (output reference)", _t070_merge),
-    "T-071": ("Compression effective", _t071_compress),
-    "T-072": ("Extraction annotations -> xlsx", _t072_extract_xlsx),
-    "T-073": ("Extraction annotations -> csv", _t073_extract_csv),
-    "T-074": ("Extraction annotations -> json", _t074_extract_json),
-    "T-075": ("Surlignage non destructif", _t075_highlight),
-    "T-090": ("Non-reg highlight (vs ref)", _t090_reg_highlight),
-    "T-091": ("Non-reg merge (vs ref)", _t091_reg_merge),
-    "T-092": ("Non-reg compress (vs ref)", _t092_reg_compress),
+    # Mapping aligne avec matrice_tests.xlsx (220 tests T-001..T-220).
+    # Les tests automatisables sont principalement dans la categorie
+    # Regression (T-191..T-220) plus quelques Sorties (T-116..T-145).
+    "T-116": ("REQ-OUT-01 xlsx Excel ouvrable", _t072_extract_xlsx),
+    "T-117": ("REQ-OUT-02 csv UTF-8 BOM", _t073_extract_csv),
+    "T-118": ("REQ-OUT-03 json schema valide", _t074_extract_json),
+    "T-191": ("REQ-REG-01 Merge golden", _t070_merge),
+    "T-193": ("REQ-REG-03 Compress Moyen golden", _t071_compress),
+    "T-211": ("REQ-REG-21 Surligneur manual golden", _t075_highlight),
+    # Tests legacy (alias pour compat retro)
+    "T-070": ("[alias T-191] Merge nominal", _t070_merge),
+    "T-071": ("[alias T-193] Compression effective", _t071_compress),
+    "T-072": ("[alias T-116] Extraction xlsx", _t072_extract_xlsx),
+    "T-073": ("[alias T-117] Extraction csv", _t073_extract_csv),
+    "T-074": ("[alias T-118] Extraction json", _t074_extract_json),
+    "T-075": ("[alias T-211] Surlignage non destructif", _t075_highlight),
+    "T-090": ("[alias T-211] Non-reg highlight", _t090_reg_highlight),
+    "T-091": ("[alias T-191] Non-reg merge", _t091_reg_merge),
+    "T-092": ("[alias T-193] Non-reg compress", _t092_reg_compress),
 }
 
 

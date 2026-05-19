@@ -1,593 +1,2428 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="fr">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Validation IHM — PDF Tools Pro v1.0.0</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF Tools Pro v1.1.0 — Validation IHM (Company)</title>
 <style>
-  /* -----------------------------------------------------------------
-     Validation IHM v1.0.0 : page autonome (aucune dependance externe).
-     Concue pour ouverture directe (double-clic) et impression dossier
-     qualite papier. Persistance via localStorage.
-     ----------------------------------------------------------------- */
   :root {
-    --bg-app: #f1f5f9;
-    --bg-card: #ffffff;
-    --bg-hover: #f8fafc;
-    --bg-selected: #eff6ff;
-    --border: #e2e8f0;
-    --border-strong: #cbd5e1;
-    --text: #0f172a;
-    --text-muted: #475569;
-    --primary: #3b6ea5;
-    --primary-hover: #2e5a8a;
-    --success: #1f6649;
-    --success-bg: #ecfdf5;
-    --danger: #9e332c;
-    --danger-bg: #fef2f2;
-    --warn: #7a5a1b;
-    --warn-bg: #fffbeb;
-    --neutral: #64748b;
-    --neutral-bg: #f1f5f9;
+    --bg: #f7f8fa; --card: #fff; --border: #d8dde3;
+    --fg: #1f2937; --muted: #6b7280;
+    --accent: #1f4e78; --accent-soft: #e3eaf0;
+    --ok: #047857; --nok: #b91c1c; --na: #6b7280; --warn: #d97706;
   }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; background: var(--bg-app); color: var(--text); font-family: "Segoe UI", system-ui, sans-serif; font-size: 14px; line-height: 1.45; }
-  header {
-    background: #1b222c; color: #fff; padding: 18px 28px;
-    display: flex; align-items: center; justify-content: space-between;
-    flex-wrap: wrap; gap: 12px;
-  }
-  header h1 { margin: 0; font-size: 20px; font-weight: 600; }
-  header .meta { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; }
-  header .meta label { display: flex; flex-direction: column; color: #cbd5e1; gap: 2px; }
-  header .meta input {
-    background: #2f3847; border: 1px solid #3d4759; color: #fff;
-    padding: 4px 8px; border-radius: 4px; font-size: 12px;
-    font-family: inherit; min-width: 140px;
-  }
-
-  .toolbar {
-    background: var(--bg-card); padding: 12px 28px; border-bottom: 1px solid var(--border);
-    display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
-    position: sticky; top: 0; z-index: 10;
-  }
-  .toolbar .stat { background: var(--bg-hover); border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px; font-size: 12px; }
-  .toolbar .stat strong { color: var(--text); margin-left: 4px; }
-  .toolbar .stat.ok strong { color: var(--success); }
-  .toolbar .stat.nok strong { color: var(--danger); }
-  .toolbar .stat.na strong { color: var(--neutral); }
-  .toolbar .spacer { flex: 1; }
-  .toolbar button, .toolbar select {
-    background: var(--primary); color: #fff; border: none; border-radius: 6px;
-    padding: 7px 14px; font-size: 12px; font-weight: 600; cursor: pointer;
-    font-family: inherit;
-  }
-  .toolbar button:hover { background: var(--primary-hover); }
-  .toolbar button.secondary { background: transparent; color: var(--primary); border: 1px solid var(--primary); }
-  .toolbar button.secondary:hover { background: var(--bg-selected); }
-  .toolbar button.danger { background: var(--danger); }
-  .toolbar select {
-    background: #fff; color: var(--text); border: 1px solid var(--border);
-  }
-
-  main { padding: 20px 28px 64px; }
-
-  /* Sections par categorie (delimitation qualitative + couleur) */
-  section.cat-block { margin-bottom: 28px; }
-  section.cat-block h2 {
-    margin: 0 0 6px; padding: 8px 12px; font-size: 14px; font-weight: 700;
-    border-left: 4px solid var(--primary); background: var(--bg-card);
-    border-radius: 4px;
-  }
-  section.cat-block.IHM h2     { border-left-color: #6366f1; }
-  section.cat-block.Robust h2  { border-left-color: #9e332c; }
-  section.cat-block.Param h2   { border-left-color: #8b5cf6; }
-  section.cat-block.Entree h2  { border-left-color: #10b981; }
-  section.cat-block.Limite h2  { border-left-color: #f59e0b; }
-  section.cat-block.Sortie h2  { border-left-color: #06b6d4; }
-  section.cat-block.Perf h2    { border-left-color: #64748b; }
-  section.cat-block.Reg h2     { border-left-color: #ec4899; }
-  section.cat-block .cat-desc { color: var(--text-muted); font-size: 12px; margin: 0 0 12px 16px; }
-
-  table.tests {
-    width: 100%; border-collapse: collapse; background: var(--bg-card);
-    border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
-    table-layout: fixed;
-  }
-  table.tests thead th {
-    background: #1b222c; color: #fff; font-weight: 600; font-size: 12px;
-    text-align: left; padding: 8px 10px; border-bottom: 1px solid #3d4759;
-  }
-  table.tests tbody td {
-    padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; font-size: 12px;
-  }
-  table.tests tbody tr:hover { background: var(--bg-hover); }
-  table.tests tbody tr.ok    { background: var(--success-bg); }
-  table.tests tbody tr.nok   { background: var(--danger-bg); }
-  table.tests tbody tr.na    { background: var(--neutral-bg); }
-  table.tests tbody tr.in_progress { background: var(--warn-bg); }
-
-  td.id-col   { width: 60px; font-weight: 600; }
-  td.feat-col { width: 18%; font-weight: 600; }
-  td.desc-col { width: 30%; }
-  td.exp-col  { width: 28%; color: var(--text-muted); font-size: 11px; }
-  td.sev-col  { width: 80px; text-align: center; }
-  td.status-col { width: 110px; }
-  td.observed-col { width: 12%; }
-  td.comment-col  { width: 12%; }
-
-  td.sev-col .badge {
-    display: inline-block; padding: 2px 8px; border-radius: 999px;
-    font-size: 10px; font-weight: 700; text-transform: uppercase;
-  }
-  td.sev-col .badge.Bloquant   { background: var(--danger-bg); color: var(--danger); }
-  td.sev-col .badge.Majeur     { background: var(--warn-bg); color: var(--warn); }
-  td.sev-col .badge.Mineur     { background: var(--bg-selected); color: var(--primary); }
-  td.sev-col .badge.Cosmetique { background: var(--neutral-bg); color: var(--neutral); }
-
-  .status-buttons { display: flex; gap: 4px; }
-  .status-buttons button {
-    flex: 1; padding: 4px 6px; border-radius: 4px; border: 1px solid var(--border);
-    background: #fff; cursor: pointer; font-size: 11px; font-family: inherit;
-    font-weight: 600;
-  }
-  .status-buttons button.active.ok       { background: var(--success); color: #fff; border-color: var(--success); }
-  .status-buttons button.active.nok      { background: var(--danger); color: #fff; border-color: var(--danger); }
-  .status-buttons button.active.na       { background: var(--neutral); color: #fff; border-color: var(--neutral); }
-  .status-buttons button.active.in_progress { background: var(--warn); color: #fff; border-color: var(--warn); }
-
-  textarea.comment, input.observed {
-    width: 100%; min-height: 30px; padding: 4px 6px;
-    border: 1px solid var(--border); border-radius: 4px;
-    font-family: inherit; font-size: 11px; resize: vertical;
-  }
-  input.observed { min-height: 0; height: 30px; }
-
-  dialog#export-dialog {
-    width: min(720px, 90vw); border: 1px solid var(--border); border-radius: 8px;
-    padding: 0; box-shadow: 0 10px 40px rgba(15,23,42,.2);
-  }
-  dialog#export-dialog header {
-    background: #1b222c; color: #fff; padding: 12px 20px; border-radius: 8px 8px 0 0;
-  }
-  dialog#export-dialog .body { padding: 16px 20px; }
-  dialog#export-dialog textarea {
-    width: 100%; min-height: 360px; font-family: Consolas, monospace; font-size: 12px;
-    border: 1px solid var(--border); border-radius: 4px; padding: 8px;
-  }
-  dialog#export-dialog .actions { padding: 12px 20px; border-top: 1px solid var(--border); text-align: right; }
-  dialog#export-dialog button { padding: 6px 16px; border-radius: 4px; border: none; cursor: pointer; font-family: inherit; font-weight: 600; }
-
-  /* Impression */
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,"Segoe UI",system-ui,sans-serif;
+    background:var(--bg); color:var(--fg); line-height:1.5; }
+  .wrap { max-width:1320px; margin:0 auto; padding:24px; }
+  header.top { background:var(--card); border:1px solid var(--border);
+    border-radius:12px; padding:20px 24px; margin-bottom:20px; }
+  header.top h1 { margin:0 0 12px; font-size:22px; color:var(--accent); }
+  .meta-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+    gap:12px; margin-bottom:8px; }
+  .meta-grid label { display:block; font-size:11px; color:var(--muted);
+    text-transform:uppercase; letter-spacing:.5px; margin-bottom:4px; }
+  .meta-grid input, .meta-grid select { width:100%; padding:6px 8px;
+    border:1px solid var(--border); border-radius:6px; font-size:14px; background:#fff; }
+  .toolbar { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:20px; }
+  .btn { padding:8px 14px; border:1px solid var(--border); background:var(--card);
+    color:var(--fg); border-radius:6px; cursor:pointer; font-size:13px; }
+  .btn:hover { background:var(--accent-soft); border-color:var(--accent); }
+  .btn-primary { background:var(--accent); color:white; border-color:var(--accent); }
+  .btn-primary:hover { background:#163d5e; }
+  .btn-warn { color:var(--warn); border-color:var(--warn); }
+  .filters { display:flex; flex-wrap:wrap; gap:12px; margin-bottom:20px;
+    padding:12px 16px; background:var(--card); border:1px solid var(--border); border-radius:8px; }
+  .filters select, .filters input { padding:5px 8px; border:1px solid var(--border);
+    border-radius:5px; font-size:13px; }
+  .filters label { font-size:12px; color:var(--muted); margin-right:4px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr));
+    gap:12px; margin-bottom:20px; }
+  .stat { background:var(--card); border:1px solid var(--border); border-radius:8px;
+    padding:14px; text-align:center; }
+  .stat-num { font-size:24px; font-weight:700; color:var(--accent); line-height:1; }
+  .stat-label { font-size:11px; color:var(--muted); text-transform:uppercase;
+    letter-spacing:.5px; margin-top:4px; }
+  .stat.ok .stat-num { color:var(--ok); }
+  .stat.nok .stat-num { color:var(--nok); }
+  .stat.na .stat-num { color:var(--na); }
+  .category { background:var(--card); border:1px solid var(--border);
+    border-radius:10px; margin-bottom:16px; overflow:hidden; }
+  .category-header { background:var(--accent-soft); padding:12px 18px;
+    font-weight:600; cursor:pointer; user-select:none; display:flex;
+    justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); }
+  .category-header:hover { background:#d6e0e9; }
+  .category-toggle { font-size:13px; color:var(--muted); }
+  .category.collapsed .category-body { display:none; }
+  .category.collapsed .category-toggle::after { content:"▶"; }
+  .category:not(.collapsed) .category-toggle::after { content:"▼"; }
+  .cat-count { font-size:12px; color:var(--muted); margin-left:8px; font-weight:normal; }
+  .test { display:grid; grid-template-columns:80px 180px 1fr 110px 220px;
+    gap:12px; padding:12px 18px; align-items:start; border-bottom:1px solid #eee; }
+  .test:last-child { border-bottom:none; }
+  .test:hover { background:#fafbfc; }
+  .test.ok { border-left:3px solid var(--ok); }
+  .test.nok { border-left:3px solid var(--nok); }
+  .test.na { border-left:3px solid var(--na); }
+  .test-id { font-family:"SF Mono",Consolas,monospace; font-size:12px;
+    color:var(--accent); font-weight:600; }
+  .test-fn { font-weight:600; font-size:13px; }
+  .test-fn small { display:block; color:var(--muted); font-weight:normal;
+    font-size:11px; margin-top:2px; }
+  .test-desc { font-size:12px; }
+  .test-desc small { display:block; color:var(--muted); font-style:italic;
+    margin-top:4px; font-size:11px; }
+  .test-status { display:flex; gap:4px; }
+  .test-status button { flex:1; padding:4px 0; border:1px solid var(--border);
+    background:white; color:var(--muted); border-radius:4px; cursor:pointer;
+    font-size:11px; font-weight:600; transition:all .1s ease; }
+  .test-status button.active.ok { background:var(--ok); color:white; border-color:var(--ok); }
+  .test-status button.active.nok { background:var(--nok); color:white; border-color:var(--nok); }
+  .test-status button.active.na { background:var(--na); color:white; border-color:var(--na); }
+  .test-actions { display:flex; flex-direction:column; gap:6px; }
+  .test-comment { width:100%; min-height:40px; padding:4px 6px;
+    border:1px solid var(--border); border-radius:4px; font-size:12px;
+    font-family:inherit; resize:vertical; }
+  .test-screenshot-btn { font-size:11px; padding:3px 6px; background:#f3f4f6;
+    border:1px solid var(--border); border-radius:4px; cursor:pointer;
+    text-align:center; }
+  .test-screenshot-btn:hover { background:var(--accent-soft); }
+  .test-screenshot-preview { max-width:100%; max-height:60px; border-radius:4px;
+    cursor:zoom-in; display:block; margin-top:4px; }
+  .test.hidden { display:none; }
+  .sev { display:inline-block; padding:1px 6px; border-radius:99px;
+    font-size:10px; font-weight:600; margin-top:4px; }
+  .sev-Bloquant { background:#fee2e2; color:#991b1b; }
+  .sev-Majeur { background:#fef3c7; color:#92400e; }
+  .sev-Mineur { background:#e0f2fe; color:#0c4a6e; }
+  .sev-Cosmetique { background:#f3e8ff; color:#6b21a8; }
+  .modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,.85);
+    z-index:1000; align-items:center; justify-content:center; padding:24px; }
+  .modal.open { display:flex; }
+  .modal img { max-width:100%; max-height:100%; border-radius:6px; }
+  .modal-close { position:absolute; top:16px; right:24px; color:white;
+    font-size:28px; cursor:pointer; user-select:none; }
   @media print {
-    .toolbar, .status-buttons, dialog { display: none !important; }
-    header { background: #fff !important; color: #000 !important; border-bottom: 2px solid #000; }
-    header h1, header .meta label { color: #000 !important; }
-    header .meta input { background: #fff !important; color: #000 !important; border: 1px solid #999 !important; }
-    body { background: #fff; font-size: 11px; }
-    table.tests thead th { background: #eee !important; color: #000 !important; }
-    section.cat-block h2 { background: #f4f4f4 !important; color: #000 !important; }
-    td.sev-col .badge { border: 1px solid #999; background: #fff !important; color: #000 !important; }
-    table.tests tbody tr { page-break-inside: avoid; }
+    body { background:white; }
+    .toolbar, .filters, .test-screenshot-btn,
+    .test-status button:not(.active) { display:none !important; }
+    .category { break-inside:avoid; border:1px solid #999; }
+    .test-status button.active { border:2px solid black; }
+  }
+  @media (max-width:1100px) {
+    .test { grid-template-columns:80px 1fr; gap:8px; }
+    .test-fn, .test-desc, .test-status, .test-actions { grid-column:2; }
   }
 </style>
 </head>
 <body>
+<div class="wrap">
 
-<header>
-  <h1>Validation IHM — PDF Tools Pro v1.0.0</h1>
-  <div class="meta">
-    <label>Outil <input type="text" id="meta-tool" value="PDF Tools Pro v1.0.0" readonly></label>
-    <label>Testeur <input type="text" id="meta-tester" placeholder="Nom"></label>
-    <label>Date <input type="date" id="meta-date"></label>
-    <label>Environnement <input type="text" id="meta-env" placeholder="Win11 / Py3.11"></label>
+<header class="top">
+  <h1>📋 Validation IHM — PDF Tools Pro v1.1.0-audit</h1>
+  <div class="meta-grid">
+    <div><label>Outil</label><input type="text" id="meta-tool" value="PDF Tools Pro" readonly></div>
+    <div><label>Version</label><input type="text" id="meta-version" value="1.1.0-audit"></div>
+    <div><label>Testeur</label><input type="text" id="meta-tester" placeholder="Prénom Nom"></div>
+    <div><label>Date</label><input type="date" id="meta-date"></div>
+    <div><label>Environnement</label>
+      <select id="meta-env">
+        <option>Windows 11 / Python 3.11</option>
+        <option>Windows 10 / Python 3.11</option>
+        <option>Windows 11 / EXE PyInstaller</option>
+        <option>Windows 10 / EXE PyInstaller</option>
+      </select>
+    </div>
   </div>
 </header>
 
-<div class="toolbar">
-  <div class="stat">Total <strong id="stat-total">0</strong></div>
-  <div class="stat ok">OK <strong id="stat-ok">0</strong></div>
-  <div class="stat nok">NOK <strong id="stat-nok">0</strong></div>
-  <div class="stat na">NA <strong id="stat-na">0</strong></div>
-  <div class="stat">En cours <strong id="stat-progress">0</strong></div>
-  <div class="stat">Taux OK <strong id="stat-rate">0%</strong></div>
-
-  <div class="spacer"></div>
-
-  <select id="filter-cat" title="Filtrer par categorie">
-    <option value="">Toutes categories</option>
-    <option value="IHM">IHM</option>
-    <option value="Robust">Robust</option>
-    <option value="Param">Param</option>
-    <option value="Entree">Entree</option>
-    <option value="Limite">Limite</option>
-    <option value="Sortie">Sortie</option>
-    <option value="Perf">Perf</option>
-    <option value="Reg">Reg</option>
-  </select>
-
-  <select id="filter-status" title="Filtrer par statut">
-    <option value="">Tous statuts</option>
-    <option value="ok">OK</option>
-    <option value="nok">NOK</option>
-    <option value="na">NA</option>
-    <option value="in_progress">En cours</option>
-    <option value="">Non execute (vide)</option>
-    <option value="todo">Non execute (specifique)</option>
-  </select>
-
-  <button class="secondary" onclick="window.print()">🖨 Imprimer</button>
-  <button class="secondary" onclick="exportJSON()">⬇ Export JSON</button>
-  <button class="secondary" onclick="exportMarkdown()">📋 Resume Markdown</button>
-  <button class="danger" onclick="resetAll()">⟲ Reinitialiser</button>
+<div class="stats">
+  <div class="stat"><div class="stat-num" id="stat-total">0</div><div class="stat-label">Total</div></div>
+  <div class="stat ok"><div class="stat-num" id="stat-ok">0</div><div class="stat-label">OK</div></div>
+  <div class="stat nok"><div class="stat-num" id="stat-nok">0</div><div class="stat-label">NOK</div></div>
+  <div class="stat na"><div class="stat-num" id="stat-na">0</div><div class="stat-label">NA</div></div>
+  <div class="stat"><div class="stat-num" id="stat-pending">0</div><div class="stat-label">En attente</div></div>
+  <div class="stat"><div class="stat-num" id="stat-rate">—</div><div class="stat-label">Taux OK</div></div>
 </div>
 
-<main id="content"></main>
+<div class="toolbar">
+  <button class="btn btn-primary" onclick="exportJSON()">📥 Exporter JSON</button>
+  <button class="btn btn-primary" onclick="exportMarkdown()">📝 Exporter Markdown</button>
+  <button class="btn" onclick="exportCSV()">📊 Exporter CSV</button>
+  <button class="btn" onclick="importJSON()">📤 Importer JSON</button>
+  <button class="btn" onclick="window.print()">🖨️ Imprimer</button>
+  <button class="btn btn-warn" onclick="resetSession()">♻️ Reset session</button>
+  <span style="flex:1"></span>
+  <span style="font-size:12px; color:var(--muted); align-self:center;">💾 Auto-sauvegarde localStorage</span>
+</div>
 
-<dialog id="export-dialog">
-  <header><strong id="export-title">Export</strong></header>
-  <div class="body">
-    <textarea id="export-content" readonly></textarea>
-  </div>
-  <div class="actions">
-    <button class="secondary" onclick="copyExport()">Copier</button>
-    <button class="secondary" onclick="downloadExport()">Telecharger</button>
-    <button onclick="closeExport()" style="background: var(--primary); color: #fff;">Fermer</button>
-  </div>
-</dialog>
+<div class="filters">
+  <div><label>Catégorie</label><select id="filter-cat"><option value="">Toutes</option></select></div>
+  <div><label>Sévérité</label><select id="filter-sev">
+    <option value="">Toutes</option><option>Bloquant</option><option>Majeur</option>
+    <option>Mineur</option><option>Cosmetique</option>
+  </select></div>
+  <div><label>Statut</label><select id="filter-status">
+    <option value="">Tous</option><option value="pending">En attente</option>
+    <option value="ok">OK</option><option value="nok">NOK</option><option value="na">NA</option>
+  </select></div>
+  <div style="flex:1;"><label>Recherche</label><input type="search" id="filter-search" placeholder="Texte libre..."></div>
+</div>
+
+<main id="categories"></main>
+
+<div class="modal" id="modal" onclick="closeModal()">
+  <span class="modal-close">×</span>
+  <img id="modal-img" alt="Screenshot">
+</div>
+
+<input type="file" id="import-input" accept=".json" style="display:none">
+
+</div>
 
 <script>
-"use strict";
+'use strict';
 
-// -------------------------------------------------------------------------
-// Donnees : les 66 tests issus de la matrice (1:1 avec matrice_tests.xlsx)
-// -------------------------------------------------------------------------
+// Tests injectes par _generate_matrice.py : [[id,cat,req,fn,desc,attendu,sev], ...]
 const TESTS = [
-{id:"T-001",cat:"IHM",req:"REQ-UI-01",feat:"Lancement app",desc:"Demarrage propre, fenetre 90 % ecran, dark theme",exp:"Window 90% ecran, page Toolkit affichee, log 'Application demarree'",sev:"Majeur"},
-{id:"T-002",cat:"IHM",req:"REQ-UI-02",feat:"Sidebar visible",desc:"5 boutons modules + Aide visibles",exp:"6 entrees sidebar lisibles",sev:"Majeur"},
-{id:"T-003",cat:"IHM",req:"REQ-UI-03",feat:"DestinationPanel initial",desc:"run_btn + cancel_btn + progress bar visibles a l'etat initial",exp:"Boutons grises mais lisibles ; bar h=14 + label 'Pret - 0%'",sev:"Bloquant"},
-{id:"T-004",cat:"IHM",req:"REQ-UI-04",feat:"LogPanel visible",desc:"Panneau de logs bas-gauche present",exp:"LogPanel affiche, scrollable",sev:"Majeur"},
-{id:"T-005",cat:"IHM",req:"REQ-UI-05",feat:"Header reflete page active",desc:"Titre+description changent au switch",exp:"Titre 'Annotateur PDF' apres clic sidebar",sev:"Mineur"},
-{id:"T-006",cat:"IHM",req:"REQ-UI-06",feat:"Lisibilite textes",desc:"Aucun texte sous 11 pt visible",exp:"Inspection visuelle conforme",sev:"Mineur"},
-{id:"T-007",cat:"IHM",req:"REQ-UI-07",feat:"Contraste disabled",desc:"Boutons grises restent lisibles (palette text_disabled distincte)",exp:"text_disabled #737E91 visible sur boutons",sev:"Majeur"},
-{id:"T-010",cat:"IHM",req:"REQ-KBD-01",feat:"Ctrl+1 toolkit",desc:"Ctrl+1 -> Toolkit",exp:"Navigue vers Toolkit",sev:"Bloquant"},
-{id:"T-011",cat:"IHM",req:"REQ-KBD-02",feat:"Ctrl+1 sur page active",desc:"Flash sidebar quand deja sur Toolkit",exp:"Bouton sidebar flashe ~180ms + log debug",sev:"Majeur"},
-{id:"T-012",cat:"IHM",req:"REQ-KBD-03",feat:"Ctrl+2 extracteur",desc:"Ctrl+2 -> Extracteur",exp:"Page Extracteur",sev:"Bloquant"},
-{id:"T-013",cat:"IHM",req:"REQ-KBD-04",feat:"Ctrl+3 surlignage",desc:"Ctrl+3 -> Surlignage",exp:"Page Surlignage",sev:"Bloquant"},
-{id:"T-014",cat:"IHM",req:"REQ-KBD-05",feat:"Ctrl+4 annotateur",desc:"Ctrl+4 -> Annotateur",exp:"Page Annotateur",sev:"Bloquant"},
-{id:"T-015",cat:"IHM",req:"REQ-KBD-06",feat:"Ctrl+5 renommeur",desc:"Ctrl+5 -> Renommeur",exp:"Page Renommeur",sev:"Bloquant"},
-{id:"T-016",cat:"IHM",req:"REQ-KBD-07",feat:"Ctrl+6 aide",desc:"Ctrl+6 -> Aide",exp:"Page Aide",sev:"Majeur"},
-{id:"T-017",cat:"IHM",req:"REQ-KBD-08",feat:"F1 aide",desc:"F1 -> Aide",exp:"Page Aide",sev:"Mineur"},
-{id:"T-018",cat:"IHM",req:"REQ-KBD-09",feat:"F5 refresh",desc:"F5 rafraichit page courante",exp:"Log 'Page actualisee'",sev:"Mineur"},
-{id:"T-019",cat:"IHM",req:"REQ-KBD-10",feat:"Ctrl+O ouverture",desc:"Ctrl+O ouvre filedialog multi-PDF",exp:"Fichiers ajoutes au file_panel courant",sev:"Majeur"},
-{id:"T-020",cat:"IHM",req:"REQ-KBD-11",feat:"Ctrl+Q quitter",desc:"Ctrl+Q ferme app proprement",exp:"Fenetre fermee, log 'Fermeture'",sev:"Mineur"},
-{id:"T-021",cat:"IHM",req:"REQ-KBD-12",feat:"AZERTY keysym ampersand",desc:"Sur AZERTY, touche '1' produit '&' -> doit naviguer",exp:"Toolkit ; log keysym='ampersand'",sev:"Majeur"},
-{id:"T-030",cat:"IHM",req:"REQ-FILE-01",feat:"Bouton +Fichiers",desc:"Ouvre dialog multi-PDF, ajoute liste",exp:"Items en liste + compteur a jour + Executer active",sev:"Bloquant"},
-{id:"T-031",cat:"IHM",req:"REQ-FILE-02",feat:"Bouton Dossier",desc:"Dialog dossier, ajoute PDFs recursivement",exp:"Tous les PDFs du dossier en liste",sev:"Bloquant"},
-{id:"T-032",cat:"IHM",req:"REQ-FILE-03",feat:"Suppression item",desc:"Cocher + 'Retirer'",exp:"Items decoches retires, compteur a jour",sev:"Bloquant"},
-{id:"T-033",cat:"IHM",req:"REQ-FILE-04",feat:"Vidage liste",desc:"Bouton 'Vider'",exp:"Liste vide + label drag-drop + Executer desactive",sev:"Bloquant"},
-{id:"T-034",cat:"IHM",req:"REQ-FILE-05",feat:"Toggle Tout/Aucun coherent",desc:"Le toggle suit l'etat reel",exp:"Passe 'Aucun' quand tout coche, 'Tout' apres decoche",sev:"Mineur"},
-{id:"T-035",cat:"IHM",req:"REQ-FILE-06",feat:"Affichage titre + taille",desc:"Chaque item montre nom + taille",exp:"Nom complet + taille (MB/KB) visibles",sev:"Majeur"},
-{id:"T-036",cat:"IHM",req:"REQ-RUN-01",feat:"Executer active sur fichier(s)",desc:"run_btn (panel partage) s'active des 1er fichier",exp:"DestinationPanel.run_btn passe a 'normal'",sev:"Bloquant"},
-{id:"T-037",cat:"IHM",req:"REQ-RUN-02",feat:"Annuler active en traitement",desc:"cancel_btn passe 'normal' pendant traitement",exp:"cancel_btn active pendant l'operation",sev:"Bloquant"},
-{id:"T-038",cat:"IHM",req:"REQ-RUN-03",feat:"Progress bar visible a 0%",desc:"Bar + label visibles des le demarrage",exp:"Bar h=14, track contrastee, label 'Pret - 0%'",sev:"Bloquant"},
-{id:"T-039",cat:"IHM",req:"REQ-RUN-04",feat:"Progression met a jour %",desc:"Label suit le pourcentage en cours",exp:"Label 'Compressing X - 30%' -> 60% -> 100%",sev:"Majeur"},
-{id:"T-040",cat:"IHM",req:"REQ-RUN-05",feat:"Reset apres succes",desc:"Fin OK : run actif, cancel inactif, 'Termine - 100%'",exp:"Etats UI corrects",sev:"Majeur"},
-{id:"T-041",cat:"IHM",req:"REQ-RUN-06",feat:"Reset apres echec",desc:"Run reactif, cancel inactif, 'Echec - 0%'",exp:"Reset propre, log d'erreur visible",sev:"Majeur"},
-{id:"T-042",cat:"IHM",req:"REQ-CANCEL-01",feat:"Escape pendant traitement",desc:"Annulation visuelle immediate",exp:"cancel grise + 'Annulation en cours' + log warning",sev:"Bloquant"},
-{id:"T-043",cat:"IHM",req:"REQ-CANCEL-02",feat:"Bouton Annuler = Escape",desc:"Meme effet par clic",exp:"Identique T-042",sev:"Majeur"},
-{id:"T-044",cat:"IHM",req:"REQ-CANCEL-03",feat:"Worker honore is_cancelled (compress_batch)",desc:"Boucle s'arrete entre 2 fichiers",exp:"Log 'Compression batch annulee a X/Y' + partiels",sev:"Bloquant"},
-{id:"T-045",cat:"IHM",req:"REQ-CANCEL-04",feat:"Worker honore is_cancelled (split_by_ranges)",desc:"Boucle ranges s'arrete",exp:"Annulation propre + sorties partielles valides",sev:"Majeur"},
-{id:"T-046",cat:"IHM",req:"REQ-CANCEL-05",feat:"Pre-check is_cancelled (merge)",desc:"Escape avant lancement engine",exp:"Log 'Merge annule avant lancement engine'",sev:"Majeur"},
-{id:"T-050",cat:"Robust",req:"REQ-ROBUST-01",feat:"Anti-double-clic Executer",desc:"Pas de double lancement sur 2 clics rapides",exp:"Log 'Traitement deja en cours' ; 1 seul output",sev:"Bloquant"},
-{id:"T-051",cat:"Robust",req:"REQ-ROBUST-02",feat:"Page inconnue (log enrichi)",desc:"select_page avec ID invalide : warning + liste pages",exp:"Log warning + pages valides listees",sev:"Mineur"},
-{id:"T-052",cat:"Robust",req:"REQ-ROBUST-03",feat:"WorkerThread traceback",desc:"Une exception du target produit traceback complete",exp:"Log 'target X raised' + stack trace",sev:"Mineur"},
-{id:"T-053",cat:"Param",req:"REQ-PARAM-01",feat:"save_in_origin ON",desc:"Desactive entry + browse",exp:"get_output_dir() = None ; entry/browse grises",sev:"Majeur"},
-{id:"T-054",cat:"Param",req:"REQ-PARAM-02",feat:"save_in_origin OFF",desc:"Reactive entry + browse",exp:"Entry+browse reactives apres toggle OFF",sev:"Majeur"},
-{id:"T-055",cat:"Param",req:"REQ-PARAM-03",feat:"max_workers persistance",desc:"Valeur stockee et relue au prochain demarrage",exp:"Valeur preservee apres restart",sev:"Mineur"},
-{id:"T-056",cat:"Param",req:"REQ-PARAM-04",feat:"continue_on_error = True",desc:"Batch continue apres echec d'un fichier",exp:"4 OK, 1 KO, batch complet",sev:"Majeur"},
-{id:"T-057",cat:"Param",req:"REQ-PARAM-05",feat:"continue_on_error = False",desc:"Batch stoppe a la 1ere erreur",exp:"Stop au 1er echec, suivants non traites",sev:"Majeur"},
-{id:"T-060",cat:"Entree",req:"REQ-IN-01",feat:"Input nominal PDF",desc:"Traitement PDF standard",exp:"Output coherent",sev:"Majeur"},
-{id:"T-061",cat:"Entree",req:"REQ-IN-02",feat:"Input vide",desc:"Fichier 0 KB / sans pages",exp:"Erreur claire, pas de crash",sev:"Majeur"},
-{id:"T-062",cat:"Entree",req:"REQ-IN-03",feat:"Input corrompu",desc:"Fichier tronque/illisible",exp:"Log erreur, fail propre",sev:"Majeur"},
-{id:"T-063",cat:"Entree",req:"REQ-IN-04",feat:"Mauvais format",desc:"Refus poli d'un non-PDF",exp:"Filedialog filtre OU log erreur",sev:"Mineur"},
-{id:"T-064",cat:"Entree",req:"REQ-IN-05",feat:"Caracteres speciaux UTF-8",desc:"Path ET contenu UTF-8 (degres, +-, microns, ohms)",exp:"Traitement OK, sans corruption metadata",sev:"Majeur"},
-{id:"T-065",cat:"Entree",req:"REQ-IN-06",feat:"Chemin avec espaces",desc:"Pas de quoting casse",exp:"OK",sev:"Majeur"},
-{id:"T-066",cat:"Entree",req:"REQ-IN-07",feat:"Volume haut 1000 pages",desc:"Traitement complet sans crash",exp:"OK, duree mesuree",sev:"Mineur"},
-{id:"T-067",cat:"Entree",req:"REQ-IN-08",feat:"PDF protege par mdp",desc:"Detection + message clair",exp:"Erreur lisible 'PDF protege'",sev:"Mineur"},
-{id:"T-068",cat:"Limite",req:"REQ-LIM-01",feat:"Limite basse 1 PDF merge",desc:"Merge avec 1 seul fichier",exp:"OK ou warning explicite",sev:"Mineur"},
-{id:"T-069",cat:"Limite",req:"REQ-LIM-02",feat:"Limite haute 50 PDFs merge",desc:"Merge a 50 fichiers",exp:"OK",sev:"Mineur"},
-{id:"T-070",cat:"Sortie",req:"REQ-OUT-01",feat:"Sortie merge = reference",desc:"Comparaison structurelle vs reference",exp:"Output coherent vs ref_T-070_merge.pdf",sev:"Majeur"},
-{id:"T-071",cat:"Sortie",req:"REQ-OUT-02",feat:"Compression effective",desc:"Output compress < input",exp:"Output <= 70% taille input",sev:"Mineur"},
-{id:"T-072",cat:"Sortie",req:"REQ-OUT-03",feat:"Sortie xlsx (extracteur)",desc:"Structure xlsx coherente",exp:"Ouvrable par openpyxl, >=4 colonnes",sev:"Majeur"},
-{id:"T-073",cat:"Sortie",req:"REQ-OUT-04",feat:"Sortie csv (extracteur)",desc:"CSV UTF-8 parseable",exp:"Parseable csv.reader",sev:"Mineur"},
-{id:"T-074",cat:"Sortie",req:"REQ-OUT-05",feat:"Sortie json (extracteur)",desc:"JSON valide",exp:"json.load() succes",sev:"Mineur"},
-{id:"T-075",cat:"Sortie",req:"REQ-OUT-06",feat:"Surlignage non destructif",desc:"Texte du PDF intact apres surlignage",exp:"extract_text identique avant/apres",sev:"Majeur"},
-{id:"T-080",cat:"Perf",req:"REQ-PERF-01",feat:"Demarrage < 3 s",desc:"Lancement rapide",exp:"< 3 s jusqu'a fenetre prete",sev:"Mineur"},
-{id:"T-081",cat:"Perf",req:"REQ-PERF-02",feat:"IHM reactive en batch",desc:"UI pas bloquee pendant traitement",exp:"Click sur Annuler pris en compte <= 1 s",sev:"Majeur"},
-{id:"T-082",cat:"Perf",req:"REQ-PERF-03",feat:"Compress 20 PDFs <= 60s",desc:"Performance acceptable",exp:"Duree totale <= 60 s",sev:"Cosmetique"},
-{id:"T-090",cat:"Reg",req:"REQ-REG-01",feat:"Non-reg highlight",desc:"Output highlight == reference",exp:"compare_outputs.py highlight -> diff vide/tolere",sev:"Majeur"},
-{id:"T-091",cat:"Reg",req:"REQ-REG-02",feat:"Non-reg merge",desc:"Output merge ~ reference",exp:"compare_outputs.py merge -> OK",sev:"Majeur"},
-{id:"T-092",cat:"Reg",req:"REQ-REG-03",feat:"Non-reg compress",desc:"Output compress taille ~ ref (+-5%)",exp:"Taille dans +-5% du ref_T-092",sev:"Mineur"}
+[
+"T-001",
+"IHM",
+"REQ-UI-01",
+"Sidebar",
+"Affiche les 5 items navigables + Help",
+"6 boutons visibles : Toolkit, Extracteur, Surligneur, Annotateur, Renommeur, Help",
+"Bloquant"
+],
+[
+"T-002",
+"IHM",
+"REQ-UI-02",
+"Sidebar",
+"Tooltips au survol",
+"Tooltip affichee avec description",
+"Mineur"
+],
+[
+"T-003",
+"IHM",
+"REQ-UI-03",
+"Navigation Ctrl+1",
+"Charge Toolkit",
+"Page Toolkit affichee",
+"Bloquant"
+],
+[
+"T-004",
+"IHM",
+"REQ-UI-04",
+"Navigation Ctrl+2",
+"Charge Extracteur",
+"Page Extracteur affichee",
+"Bloquant"
+],
+[
+"T-005",
+"IHM",
+"REQ-UI-05",
+"Navigation Ctrl+3",
+"Charge Surligneur",
+"Page Surligneur affichee",
+"Bloquant"
+],
+[
+"T-006",
+"IHM",
+"REQ-UI-06",
+"Navigation Ctrl+4",
+"Charge Annotateur",
+"Page Annotateur affichee",
+"Bloquant"
+],
+[
+"T-007",
+"IHM",
+"REQ-UI-07",
+"Navigation Ctrl+5",
+"Charge Renommeur",
+"Page Renommeur affichee",
+"Bloquant"
+],
+[
+"T-008",
+"IHM",
+"REQ-UI-08",
+"Navigation Ctrl+6",
+"Charge Aide",
+"Page Help affichee",
+"Majeur"
+],
+[
+"T-009",
+"IHM",
+"REQ-UI-09",
+"Navigation clic",
+"Clic item sidebar fonctionne",
+"Page correspondante",
+"Bloquant"
+],
+[
+"T-010",
+"IHM",
+"REQ-UI-10",
+"Navigation F5",
+"Refresh page courante",
+"Page refresh sans crash",
+"Mineur"
+],
+[
+"T-011",
+"IHM",
+"REQ-UI-11",
+"FileSelector Add",
+"Bouton Ajouter ouvre filedialog",
+"filedialog s'ouvre filtrant *.pdf",
+"Bloquant"
+],
+[
+"T-012",
+"IHM",
+"REQ-UI-12",
+"FileSelector Remove",
+"Bouton Supprimer retire selection",
+"Listbox -1 item",
+"Majeur"
+],
+[
+"T-013",
+"IHM",
+"REQ-UI-13",
+"FileSelector Clear",
+"Bouton Vider efface tout",
+"Listbox vide",
+"Majeur"
+],
+[
+"T-014",
+"IHM",
+"REQ-UI-14",
+"FileSelector DnD",
+"Drag-drop ajoute fichier",
+"Listbox +1 item",
+"Majeur"
+],
+[
+"T-015",
+"IHM",
+"REQ-UI-15",
+"FileSelector DnD multi",
+"Drag-drop multi-fichiers",
+"Listbox +3 items",
+"Majeur"
+],
+[
+"T-016",
+"IHM",
+"REQ-UI-16",
+"FileSelector Filtre",
+"filedialog filtre extension",
+"Fichier rejete ou ignore",
+"Majeur"
+],
+[
+"T-017",
+"IHM",
+"REQ-UI-17",
+"FileSelector Tri",
+"Ordre de listbox preserve",
+"Ordre selection respecte",
+"Mineur"
+],
+[
+"T-018",
+"IHM",
+"REQ-UI-18",
+"FileSelector Doublons",
+"Pas de doublons silencieux",
+"Soit refus, soit warning visible",
+"Mineur"
+],
+[
+"T-019",
+"IHM",
+"REQ-UI-19",
+"DestPanel Browse",
+"Bouton Parcourir ouvre filedialog",
+"filedialog dossier s'ouvre",
+"Bloquant"
+],
+[
+"T-020",
+"IHM",
+"REQ-UI-20",
+"DestPanel Default",
+"Defaut = Desktop ou parent du source",
+"Champ pre-rempli",
+"Majeur"
+],
+[
+"T-021",
+"IHM",
+"REQ-UI-21",
+"DestPanel Execute disabled",
+"Bouton Executer grise sans fichier",
+"btn Executer disabled",
+"Bloquant"
+],
+[
+"T-022",
+"IHM",
+"REQ-UI-22",
+"DestPanel Execute enabled",
+"Bouton Executer actif avec fichier+op",
+"btn Executer enabled",
+"Bloquant"
+],
+[
+"T-023",
+"IHM",
+"REQ-UI-23",
+"DestPanel Cancel",
+"Bouton Annuler stoppe le worker",
+"Worker s'arrete <3s + log",
+"Bloquant"
+],
+[
+"T-024",
+"IHM",
+"REQ-UI-24",
+"DestPanel Progress",
+"ProgressBar progresse pendant op",
+"Progress 0 -> 100% sans saccade",
+"Majeur"
+],
+[
+"T-025",
+"IHM",
+"REQ-UI-25",
+"LogPanel Levels",
+"Couleurs differentes par niveau",
+"info=blanc, warning=orange, error=rouge, success=vert",
+"Mineur"
+],
+[
+"T-026",
+"IHM",
+"REQ-UI-26",
+"LogPanel Clear",
+"Bouton Effacer vide les logs",
+"Logs vides",
+"Mineur"
+],
+[
+"T-027",
+"IHM",
+"REQ-UI-27",
+"LogPanel Export",
+"Export texte des logs",
+"filedialog save + .txt produit",
+"Mineur"
+],
+[
+"T-028",
+"IHM",
+"REQ-UI-28",
+"LogPanel Scroll",
+"Auto-scroll vers bas",
+"Derniere ligne visible",
+"Cosmetique"
+],
+[
+"T-029",
+"IHM",
+"REQ-UI-29",
+"Toolkit Tabs",
+"5 onglets de categories",
+"Organiser, Optimiser, Convertir, Extraire, Securiser",
+"Bloquant"
+],
+[
+"T-030",
+"IHM",
+"REQ-UI-30",
+"Toolkit Ops Total",
+"33 boutons operations au total",
+"33 boutons (22 v1.0 + 11 audit)",
+"Majeur"
+],
+[
+"T-031",
+"IHM",
+"REQ-UI-31",
+"Toolkit Op Selection",
+"Clic op active la zone options",
+"Options compress visibles",
+"Bloquant"
+],
+[
+"T-032",
+"IHM",
+"REQ-UI-32",
+"Toolkit Op Switch",
+"Switch entre 2 ops re-rend options",
+"Options rotate visibles, anciennes detruites",
+"Majeur"
+],
+[
+"T-033",
+"IHM",
+"REQ-UI-33",
+"Toolkit Title",
+"Titre op visible apres selection",
+"'Compresser PDF' affiche",
+"Mineur"
+],
+[
+"T-034",
+"IHM",
+"REQ-UI-34",
+"Toolkit Desc",
+"Description op visible",
+"Texte descriptif affiche",
+"Mineur"
+],
+[
+"T-035",
+"IHM",
+"REQ-UI-35",
+"Toolkit Org Ops",
+"11 ops Organiser",
+"merge, split, split_*, nup, booklet, reorder, extract_pages, remove_pages, rotate",
+"Majeur"
+],
+[
+"T-036",
+"IHM",
+"REQ-UI-36",
+"Toolkit Opt Ops",
+"4 ops Optimiser",
+"compress, ocr, repair, pdf_info",
+"Majeur"
+],
+[
+"T-037",
+"IHM",
+"REQ-UI-37",
+"Toolkit Conv Ops",
+"9 ops Convertir",
+"pdf_to_*, *_to_pdf (9)",
+"Majeur"
+],
+[
+"T-038",
+"IHM",
+"REQ-UI-38",
+"Toolkit Ext Ops",
+"3 ops Extraire",
+"extract_images, extract_text, extract_forms",
+"Majeur"
+],
+[
+"T-039",
+"IHM",
+"REQ-UI-39",
+"Toolkit Sec Ops",
+"7 ops Securiser",
+"protect, unlock, watermark, watermark_image, watermark_remove, metadata, xmp_metadata",
+"Majeur"
+],
+[
+"T-040",
+"IHM",
+"REQ-UI-40",
+"Toolkit Tooltip",
+"Tooltips au survol des boutons",
+"Tooltip avec description courte",
+"Mineur"
+],
+[
+"T-041",
+"IHM",
+"REQ-UI-41",
+"Extracteur Format radio",
+"4 formats radio (xlsx/csv/json/markdown)",
+"4 radio buttons",
+"Majeur"
+],
+[
+"T-042",
+"IHM",
+"REQ-UI-42",
+"Extracteur MD subframe",
+"Sous-panneau MD visible si format=markdown",
+"Panneau flavor+links visible",
+"Majeur"
+],
+[
+"T-043",
+"IHM",
+"REQ-UI-43",
+"Extracteur Filtres",
+"Panneau Filtres avec 2 entries",
+"Authors + Regex entries",
+"Majeur"
+],
+[
+"T-044",
+"IHM",
+"REQ-UI-44",
+"Surligneur Add row",
+"Bouton + ajoute une ligne",
+"Nouvelle ligne mot+couleur",
+"Majeur"
+],
+[
+"T-045",
+"IHM",
+"REQ-UI-45",
+"Surligneur Remove row",
+"Bouton - retire une ligne",
+"Ligne supprimee",
+"Majeur"
+],
+[
+"T-046",
+"IHM",
+"REQ-UI-46",
+"Surligneur 4 modes",
+"4 modes priorise selon remplissage",
+"manual / profile / NER / named_groups",
+"Bloquant"
+],
+[
+"T-047",
+"IHM",
+"REQ-UI-47",
+"Annotateur Sections audit",
+"3 sections batch audit visibles",
+"A4, A5, A7 visibles",
+"Majeur"
+],
+[
+"T-048",
+"IHM",
+"REQ-UI-48",
+"Annotateur Type combo",
+"ComboBox 4 types",
+"text/freetext/highlight/stamp",
+"Majeur"
+],
+[
+"T-049",
+"IHM",
+"REQ-UI-49",
+"Renommeur Preview",
+"Treeview preview before/after",
+"Tableau visible : original | propose",
+"Bloquant"
+],
+[
+"T-050",
+"IHM",
+"REQ-UI-50",
+"Renommeur 3 boutons biblio",
+"BibTeX/RIS/CSL-JSON visibles",
+"3 boutons exports biblio",
+"Majeur"
+],
+[
+"T-051",
+"Parametres",
+"REQ-PRM-01",
+"Compress level Faible",
+"Niveau Faible donne sortie compressee",
+"Sortie <= input -10%",
+"Majeur"
+],
+[
+"T-052",
+"Parametres",
+"REQ-PRM-02",
+"Compress level Moyen",
+"Niveau Moyen",
+"Sortie <= input -30%",
+"Majeur"
+],
+[
+"T-053",
+"Parametres",
+"REQ-PRM-03",
+"Compress level Fort",
+"Niveau Fort",
+"Sortie <= input -50%",
+"Majeur"
+],
+[
+"T-054",
+"Parametres",
+"REQ-PRM-04",
+"Compress image quality",
+"Slider qualite 10-100",
+"Pas de crash, ratio respecte",
+"Mineur"
+],
+[
+"T-055",
+"Parametres",
+"REQ-PRM-05",
+"OCR langs default",
+"fra+eng par defaut",
+"PDF cherchable",
+"Majeur"
+],
+[
+"T-056",
+"Parametres",
+"REQ-PRM-06",
+"OCR langs custom",
+"fra seul accepte",
+"PDF cherchable francais",
+"Mineur"
+],
+[
+"T-057",
+"Parametres",
+"REQ-PRM-07",
+"OCR DPI",
+"300 DPI fonctionne",
+"Texte extractible avec accuracy >=85%",
+"Majeur"
+],
+[
+"T-058",
+"Parametres",
+"REQ-PRM-08",
+"Table strategy auto",
+"Strategy=auto",
+"xlsx avec onglets tables",
+"Majeur"
+],
+[
+"T-059",
+"Parametres",
+"REQ-PRM-09",
+"Table strategy lattice",
+"Strategy=lattice",
+"xlsx genere",
+"Majeur"
+],
+[
+"T-060",
+"Parametres",
+"REQ-PRM-10",
+"Table strategy stream",
+"Strategy=stream",
+"xlsx genere",
+"Mineur"
+],
+[
+"T-061",
+"Parametres",
+"REQ-PRM-11",
+"Markdown plain",
+"Sans images sans chunks",
+"1 fichier .md",
+"Majeur"
+],
+[
+"T-062",
+"Parametres",
+"REQ-PRM-12",
+"Markdown chunks",
+"page_chunks=True",
+"N fichiers .md (1/page)",
+"Mineur"
+],
+[
+"T-063",
+"Parametres",
+"REQ-PRM-13",
+"PDF/A 1b",
+"Conformite 1b",
+"XMP avec pdfaid:part=1",
+"Majeur"
+],
+[
+"T-064",
+"Parametres",
+"REQ-PRM-14",
+"PDF/A 2b",
+"Conformite 2b (default)",
+"XMP pdfaid:part=2",
+"Majeur"
+],
+[
+"T-065",
+"Parametres",
+"REQ-PRM-15",
+"PDF/A 2u",
+"Conformite 2u",
+"XMP pdfaid:part=2u",
+"Mineur"
+],
+[
+"T-066",
+"Parametres",
+"REQ-PRM-16",
+"PDF/A 3b",
+"Conformite 3b (pieces jointes)",
+"XMP pdfaid:part=3",
+"Mineur"
+],
+[
+"T-067",
+"Parametres",
+"REQ-PRM-17",
+"Split bookmarks lvl1",
+"Niveau 1 par defaut",
+"1 PDF par section niveau 1",
+"Majeur"
+],
+[
+"T-068",
+"Parametres",
+"REQ-PRM-18",
+"Split bookmarks lvl2",
+"Niveau 2",
+"PDFs sub-sections",
+"Mineur"
+],
+[
+"T-069",
+"Parametres",
+"REQ-PRM-19",
+"Split size 25Mo",
+"Default 25 Mo",
+"Parts ≤25 Mo",
+"Majeur"
+],
+[
+"T-070",
+"Parametres",
+"REQ-PRM-20",
+"Split pattern regex",
+"Pattern simple",
+"1 PDF par chapitre",
+"Majeur"
+],
+[
+"T-071",
+"Parametres",
+"REQ-PRM-21",
+"N-up 4 pages",
+"n=4",
+"4 feuilles 4-up",
+"Majeur"
+],
+[
+"T-072",
+"Parametres",
+"REQ-PRM-22",
+"N-up 16 pages",
+"n=16",
+"1 feuille 16-up",
+"Mineur"
+],
+[
+"T-073",
+"Parametres",
+"REQ-PRM-23",
+"Booklet a4",
+"Format A4",
+"PDF booklet 4 feuilles A4",
+"Majeur"
+],
+[
+"T-074",
+"Parametres",
+"REQ-PRM-24",
+"Filigrane image PNG",
+"PNG transparent",
+"Logo applique 50% taille",
+"Majeur"
+],
+[
+"T-075",
+"Parametres",
+"REQ-PRM-25",
+"Filigrane ancrages",
+"9 ancrages",
+"Position correcte",
+"Mineur"
+],
+[
+"T-076",
+"Parametres",
+"REQ-PRM-26",
+"Filigrane tile mode",
+"Mode mosaique",
+"Mosaique anti-copie",
+"Mineur"
+],
+[
+"T-077",
+"Parametres",
+"REQ-PRM-27",
+"XMP DublinCore",
+"Champs DC ecrits",
+"XMP avec dc:title, dc:creator",
+"Majeur"
+],
+[
+"T-078",
+"Parametres",
+"REQ-PRM-28",
+"XMP Licence CC",
+"Licence Creative Commons",
+"xmpRights present",
+"Mineur"
+],
+[
+"T-079",
+"Parametres",
+"REQ-PRM-29",
+"Extracteur xlsx",
+"Format Excel",
+"annotations.xlsx genere",
+"Bloquant"
+],
+[
+"T-080",
+"Parametres",
+"REQ-PRM-30",
+"Extracteur markdown obsidian",
+"Flavor obsidian",
+"MD avec wikilinks",
+"Majeur"
+],
+[
+"T-081",
+"Parametres",
+"REQ-PRM-31",
+"Extracteur markdown notion",
+"Flavor notion",
+"MD adapte Notion",
+"Mineur"
+],
+[
+"T-082",
+"Parametres",
+"REQ-PRM-32",
+"Extracteur filtre auteur",
+"Filtre par auteur",
+"Annotations alice/bob only",
+"Majeur"
+],
+[
+"T-083",
+"Parametres",
+"REQ-PRM-33",
+"Extracteur filtre regex",
+"Filtre regex contenu",
+"Annotations matchant only",
+"Majeur"
+],
+[
+"T-084",
+"Parametres",
+"REQ-PRM-34",
+"Surligneur style highlight",
+"Style standard",
+"Annot Highlight",
+"Bloquant"
+],
+[
+"T-085",
+"Parametres",
+"REQ-PRM-35",
+"Surligneur style underline",
+"Soulignement",
+"Annot Underline",
+"Majeur"
+],
+[
+"T-086",
+"Parametres",
+"REQ-PRM-36",
+"Surligneur profil juridique",
+"Profile builtin",
+"Mots de la liste rouges/jaunes",
+"Majeur"
+],
+[
+"T-087",
+"Parametres",
+"REQ-PRM-37",
+"Surligneur NER auto",
+"Detection regex pure",
+"EMAIL/PHONE surlignes",
+"Majeur"
+],
+[
+"T-088",
+"Parametres",
+"REQ-PRM-38",
+"Renommeur template defaut",
+"{YYYY} - {A3etal} - {T}",
+"Nom correct genere",
+"Bloquant"
+],
+[
+"T-089",
+"Parametres",
+"REQ-PRM-39",
+"Renommeur CrossRef ON",
+"Enrichissement DOI",
+"Metadata enrichie",
+"Majeur"
+],
+[
+"T-090",
+"Parametres",
+"REQ-PRM-40",
+"Renommeur arborescence",
+"Mode arborescence",
+"Sous-dossier annee cree",
+"Majeur"
+],
+[
+"T-091",
+"Entrees",
+"REQ-IN-01",
+"PDF nominal",
+"Article scientifique 10p avec DOI",
+"Toutes ops succedent",
+"Bloquant"
+],
+[
+"T-092",
+"Entrees",
+"REQ-IN-02",
+"PDF vide 0p",
+"Sans aucune page",
+"Erreur capturee + log explicite",
+"Majeur"
+],
+[
+"T-093",
+"Entrees",
+"REQ-IN-03",
+"PDF 1p",
+"Limite basse 1 page",
+"Toutes ops OK",
+"Majeur"
+],
+[
+"T-094",
+"Entrees",
+"REQ-IN-04",
+"PDF 500p volumineux",
+"Stress volume",
+"Pas OOM, duree raisonnable",
+"Majeur"
+],
+[
+"T-095",
+"Entrees",
+"REQ-IN-05",
+"PDF 10000p (XXL)",
+"Stress extreme",
+"info_pdf OK ≤60s, pas OOM",
+"Mineur"
+],
+[
+"T-096",
+"Entrees",
+"REQ-IN-06",
+"PDF chiffre",
+"Protection mot de passe",
+"Erreur explicite",
+"Bloquant"
+],
+[
+"T-097",
+"Entrees",
+"REQ-IN-07",
+"PDF corrompu",
+"Header invalide",
+"Erreur capturee, pas crash",
+"Bloquant"
+],
+[
+"T-098",
+"Entrees",
+"REQ-IN-08",
+"PDF mauvais format",
+".txt renomme .pdf",
+"Rejet propre",
+"Bloquant"
+],
+[
+"T-099",
+"Entrees",
+"REQ-IN-09",
+"UTF-8 accents",
+"Caracteres speciaux dans contenu",
+"Matches OK avec accents",
+"Majeur"
+],
+[
+"T-100",
+"Entrees",
+"REQ-IN-10",
+"I&C symboles",
+"° ± μ Ω dans le texte",
+"Symboles extraits intacts",
+"Majeur"
+],
+[
+"T-101",
+"Entrees",
+"REQ-IN-11",
+"Chemin avec espaces",
+"D:\\test dir\\f.pdf",
+"Ops OK sans warning",
+"Majeur"
+],
+[
+"T-102",
+"Entrees",
+"REQ-IN-12",
+"Chemin avec accents",
+"C:\\Etudes\\Théo\\f.pdf",
+"Ops OK",
+"Majeur"
+],
+[
+"T-103",
+"Entrees",
+"REQ-IN-13",
+"Chemin long",
+">200 chars (Windows MAX_PATH)",
+"Pas de crash, troncature OK",
+"Majeur"
+],
+[
+"T-104",
+"Entrees",
+"REQ-IN-14",
+"Nom emoji",
+"Fichier 🚀.pdf",
+"Ops OK ou rejet propre",
+"Mineur"
+],
+[
+"T-105",
+"Entrees",
+"REQ-IN-15",
+"PDF scanne",
+"Pages images only",
+"OCR injecte calque",
+"Majeur"
+],
+[
+"T-106",
+"Entrees",
+"REQ-IN-16",
+"PDF avec tables",
+"Tableaux delimites",
+"Tables exportees xlsx",
+"Majeur"
+],
+[
+"T-107",
+"Entrees",
+"REQ-IN-17",
+"PDF avec TOC",
+"Table des matieres",
+"Splits selon TOC",
+"Majeur"
+],
+[
+"T-108",
+"Entrees",
+"REQ-IN-18",
+"PDF avec AcroForm",
+"Champs de formulaire",
+"Form fields detectes/remplis",
+"Majeur"
+],
+[
+"T-109",
+"Entrees",
+"REQ-IN-19",
+"PDF avec annotations",
+"Surlignages/notes presents",
+"Annotations extraites",
+"Majeur"
+],
+[
+"T-110",
+"Entrees",
+"REQ-IN-20",
+"PDF avec DOI",
+"DOI 10.xxx/yyy en page 1",
+"DOI extrait",
+"Majeur"
+],
+[
+"T-111",
+"Entrees",
+"REQ-IN-21",
+"Excel xlsx valide",
+"Mots glossaire",
+"Mots charges",
+"Majeur"
+],
+[
+"T-112",
+"Entrees",
+"REQ-IN-22",
+"CSV valide",
+"Annotations batch",
+"N annotations creees",
+"Majeur"
+],
+[
+"T-113",
+"Entrees",
+"REQ-IN-23",
+"Excel form data",
+"Donnees remplissage",
+"N PDFs generes",
+"Majeur"
+],
+[
+"T-114",
+"Entrees",
+"REQ-IN-24",
+"Image PNG",
+"Logo filigrane",
+"Logo applique",
+"Majeur"
+],
+[
+"T-115",
+"Entrees",
+"REQ-IN-25",
+"Image JPG",
+"Logo en JPG",
+"Logo applique",
+"Mineur"
+],
+[
+"T-116",
+"Sorties",
+"REQ-OUT-01",
+"xlsx Excel ouvrable",
+"openpyxl read",
+"xlsx parsable",
+"Bloquant"
+],
+[
+"T-117",
+"Sorties",
+"REQ-OUT-02",
+"csv UTF-8 BOM",
+"Excel ouverture directe",
+"CSV avec BOM",
+"Majeur"
+],
+[
+"T-118",
+"Sorties",
+"REQ-OUT-03",
+"json schema valide",
+"Schema annotations",
+"json valide",
+"Majeur"
+],
+[
+"T-119",
+"Sorties",
+"REQ-OUT-04",
+"markdown YAML front",
+"Frontmatter present",
+"--- au debut + meta",
+"Majeur"
+],
+[
+"T-120",
+"Sorties",
+"REQ-OUT-05",
+"PDF/A XMP injecte",
+"pdfaid:part present",
+"XMP avec part=1/2/3",
+"Majeur"
+],
+[
+"T-121",
+"Sorties",
+"REQ-OUT-06",
+"PDF cherchable apres OCR",
+"page.get_text() non vide",
+"Text non vide",
+"Majeur"
+],
+[
+"T-122",
+"Sorties",
+"REQ-OUT-07",
+"xlsx tables N feuilles",
+"1 onglet par table",
+"3 onglets",
+"Majeur"
+],
+[
+"T-123",
+"Sorties",
+"REQ-OUT-08",
+"Markdown 1 fichier",
+"Sans chunks",
+"1 .md",
+"Majeur"
+],
+[
+"T-124",
+"Sorties",
+"REQ-OUT-09",
+"Markdown N fichiers",
+"Avec chunks",
+"10 .md",
+"Mineur"
+],
+[
+"T-125",
+"Sorties",
+"REQ-OUT-10",
+"Split bookmarks N PDFs",
+"1 PDF par section",
+"5 PDFs",
+"Majeur"
+],
+[
+"T-126",
+"Sorties",
+"REQ-OUT-11",
+"Split size taille",
+"Chaque part <=25Mo",
+"4-5 parts, ≤25Mo chacune",
+"Majeur"
+],
+[
+"T-127",
+"Sorties",
+"REQ-OUT-12",
+"Split regex N PDFs",
+"1 PDF par match",
+"3 PDFs",
+"Majeur"
+],
+[
+"T-128",
+"Sorties",
+"REQ-OUT-13",
+"N-up rendu correct",
+"N pages par feuille",
+"4 feuilles avec 4 minis chacune",
+"Majeur"
+],
+[
+"T-129",
+"Sorties",
+"REQ-OUT-14",
+"Booklet ordre pages",
+"Reimposition correcte",
+"Ordre 8,1,2,7,6,3,4,5",
+"Majeur"
+],
+[
+"T-130",
+"Sorties",
+"REQ-OUT-15",
+"Watermark image visible",
+"Logo present sur toutes les pages",
+"Logo visible pages",
+"Majeur"
+],
+[
+"T-131",
+"Sorties",
+"REQ-OUT-16",
+"Watermark remove safe",
+"Filigranes PDFTools retires",
+"PDF sans filigrane",
+"Majeur"
+],
+[
+"T-132",
+"Sorties",
+"REQ-OUT-17",
+"XMP DC champs",
+"Dublin Core present",
+"dc:title/creator/subject lisibles",
+"Majeur"
+],
+[
+"T-133",
+"Sorties",
+"REQ-OUT-18",
+"Surligneur PDF valide",
+"PDF ouvre dans Acrobat",
+"PDF ouvrable, annotations visibles",
+"Bloquant"
+],
+[
+"T-134",
+"Sorties",
+"REQ-OUT-19",
+"Renommeur fichier",
+"Renomme correctement",
+"Fichier renomme sur disque",
+"Bloquant"
+],
+[
+"T-135",
+"Sorties",
+"REQ-OUT-20",
+"Renommeur arbo",
+"Sous-dossiers crees",
+"Arborescence YYYY/T",
+"Majeur"
+],
+[
+"T-136",
+"Sorties",
+"REQ-OUT-21",
+"BibTeX parsable",
+"Format valide bibtexparser",
+"Parser ne plante pas",
+"Majeur"
+],
+[
+"T-137",
+"Sorties",
+"REQ-OUT-22",
+"RIS parsable",
+"TY/TI/AU/ER presents",
+"Structure RIS valide",
+"Mineur"
+],
+[
+"T-138",
+"Sorties",
+"REQ-OUT-23",
+"CSL-JSON parsable",
+"Array dicts valides",
+"JSON parsable + schema CSL",
+"Mineur"
+],
+[
+"T-139",
+"Sorties",
+"REQ-OUT-24",
+"Annotateur ancrees",
+"Notes attachees aux mots",
+"N notes ancrees",
+"Majeur"
+],
+[
+"T-140",
+"Sorties",
+"REQ-OUT-25",
+"Annotateur CSV",
+"N annots depuis CSV",
+"N annotations injectees",
+"Majeur"
+],
+[
+"T-141",
+"Sorties",
+"REQ-OUT-26",
+"Form fill N PDFs",
+"N instances generees",
+"N PDFs avec form rempli",
+"Majeur"
+],
+[
+"T-142",
+"Sorties",
+"REQ-OUT-27",
+"PDF non-corruption",
+"Sortie ouvrable",
+"PDF valide Acrobat",
+"Bloquant"
+],
+[
+"T-143",
+"Sorties",
+"REQ-OUT-28",
+"PDF taille reasonable",
+"Pas explosion taille",
+"Sortie <= 2x input",
+"Majeur"
+],
+[
+"T-144",
+"Sorties",
+"REQ-OUT-29",
+"Logs structurees",
+"Niveau + timestamp + message",
+"Logs parsables",
+"Mineur"
+],
+[
+"T-145",
+"Sorties",
+"REQ-OUT-30",
+"Code retour OperationResult",
+"success / error / output_files",
+"Champs presents",
+"Bloquant"
+],
+[
+"T-146",
+"Cas limites",
+"REQ-LIM-01",
+"0 fichier selectionne",
+"Bouton Executer grise",
+"btn disabled",
+"Bloquant"
+],
+[
+"T-147",
+"Cas limites",
+"REQ-LIM-02",
+"1 fichier 0 pages",
+"Erreur explicite",
+"Erreur capturee",
+"Majeur"
+],
+[
+"T-148",
+"Cas limites",
+"REQ-LIM-03",
+"100 fichiers batch",
+"Batch large",
+"Tous traites + progress",
+"Majeur"
+],
+[
+"T-149",
+"Cas limites",
+"REQ-LIM-04",
+"Mot vide surligneur",
+"Word=\"\" ignored",
+"Ignoree, warning log",
+"Majeur"
+],
+[
+"T-150",
+"Cas limites",
+"REQ-LIM-05",
+"Couleur invalide",
+"Color=#XYZ",
+"Fallback yellow ou erreur",
+"Mineur"
+],
+[
+"T-151",
+"Cas limites",
+"REQ-LIM-06",
+"Pages out of range",
+"Pages 99 sur 10p",
+"Pages invalides ignorees + warning",
+"Majeur"
+],
+[
+"T-152",
+"Cas limites",
+"REQ-LIM-07",
+"Range inverse",
+"Pages 10-5",
+"Soit re-normalise soit erreur",
+"Mineur"
+],
+[
+"T-153",
+"Cas limites",
+"REQ-LIM-08",
+"Range single 1-1",
+"Une seule page",
+"OK 1 page",
+"Mineur"
+],
+[
+"T-154",
+"Cas limites",
+"REQ-LIM-09",
+"Template vide",
+"Template=\"\"",
+"Warning + Executer disabled",
+"Majeur"
+],
+[
+"T-155",
+"Cas limites",
+"REQ-LIM-10",
+"Template tags inconnus",
+"{XXX}",
+"Tag laisse litteral ou warning",
+"Mineur"
+],
+[
+"T-156",
+"Cas limites",
+"REQ-LIM-11",
+"Regex invalide H10",
+"Pattern mal forme",
+"Erreur ergonomique pas crash",
+"Majeur"
+],
+[
+"T-157",
+"Cas limites",
+"REQ-LIM-12",
+"Regex sans groupe nomme",
+"H10 sans (?P<>)",
+"Erreur explicite",
+"Mineur"
+],
+[
+"T-158",
+"Cas limites",
+"REQ-LIM-13",
+"Max_mb=0",
+"Taille max nulle",
+"Erreur ou comportement defini",
+"Mineur"
+],
+[
+"T-159",
+"Cas limites",
+"REQ-LIM-14",
+"DPI=0 OCR",
+"DPI nul",
+"Default 300 ou erreur",
+"Mineur"
+],
+[
+"T-160",
+"Cas limites",
+"REQ-LIM-15",
+"Image inexistante watermark",
+"Path image invalide",
+"Erreur explicite",
+"Majeur"
+],
+[
+"T-161",
+"Cas limites",
+"REQ-LIM-16",
+"Output_dir read-only",
+"Pas de droits ecriture",
+"Erreur permission",
+"Majeur"
+],
+[
+"T-162",
+"Cas limites",
+"REQ-LIM-17",
+"Disk full",
+"Espace insuffisant",
+"Erreur explicite",
+"Mineur"
+],
+[
+"T-163",
+"Cas limites",
+"REQ-LIM-18",
+"100k caracteres titre",
+"Titre xxl",
+"Troncature OK",
+"Mineur"
+],
+[
+"T-164",
+"Cas limites",
+"REQ-LIM-19",
+"Word len=1",
+"Mot 1 char",
+"Soit tous les a soit warning",
+"Mineur"
+],
+[
+"T-165",
+"Cas limites",
+"REQ-LIM-20",
+"Word len=1000",
+"Mot tres long",
+"Cherche sans crash",
+"Mineur"
+],
+[
+"T-166",
+"Performance",
+"REQ-PERF-01",
+"Demarrage app",
+"T0 -> mainloop",
+"<= 3 s",
+"Majeur"
+],
+[
+"T-167",
+"Performance",
+"REQ-PERF-02",
+"Navigation page",
+"Switch sidebar",
+"Aucun freeze",
+"Mineur"
+],
+[
+"T-168",
+"Performance",
+"REQ-PERF-03",
+"OCR 1 page",
+"Tesseract",
+"<= 5s",
+"Mineur"
+],
+[
+"T-169",
+"Performance",
+"REQ-PERF-04",
+"Compress 100Mo",
+"Compression lourde",
+"<= 60s",
+"Majeur"
+],
+[
+"T-170",
+"Performance",
+"REQ-PERF-05",
+"Batch 100 PDFs",
+"Itération 100",
+"<= 60s total",
+"Majeur"
+],
+[
+"T-171",
+"Performance",
+"REQ-PERF-06",
+"Surlignage 10k mots",
+"Liste massive",
+"<= 30s sur 10p",
+"Mineur"
+],
+[
+"T-172",
+"Performance",
+"REQ-PERF-07",
+"CrossRef cache hit",
+"2eme appel meme DOI",
+"<= 50ms",
+"Mineur"
+],
+[
+"T-173",
+"Performance",
+"REQ-PERF-08",
+"CrossRef cold",
+"Premier appel",
+"<= 2s",
+"Mineur"
+],
+[
+"T-174",
+"Performance",
+"REQ-PERF-09",
+"Memoire au repos",
+"App ouverte, aucun fichier",
+"<= 200 Mo RSS",
+"Mineur"
+],
+[
+"T-175",
+"Performance",
+"REQ-PERF-10",
+"Memoire 500 PDFs",
+"Batch large",
+"<= 1Go RSS",
+"Mineur"
+],
+[
+"T-176",
+"Robustesse",
+"REQ-ROB-01",
+"Tesseract absent T1",
+"OCR sans deps",
+"Erreur actionnable",
+"Majeur"
+],
+[
+"T-177",
+"Robustesse",
+"REQ-ROB-02",
+"pdfplumber absent T2",
+"Tables sans deps",
+"Erreur actionnable",
+"Majeur"
+],
+[
+"T-178",
+"Robustesse",
+"REQ-ROB-03",
+"pikepdf absent T4",
+"PDF/A sans deps",
+"Erreur actionnable",
+"Majeur"
+],
+[
+"T-179",
+"Robustesse",
+"REQ-ROB-04",
+"requests absent R1",
+"CrossRef sans deps",
+"Fallback offline silencieux",
+"Majeur"
+],
+[
+"T-180",
+"Robustesse",
+"REQ-ROB-05",
+"Reseau coupe CrossRef",
+"Pas de DNS",
+"Timeout + fallback metadata locale",
+"Majeur"
+],
+[
+"T-181",
+"Robustesse",
+"REQ-ROB-06",
+"Annulation mid-batch",
+"Cancel pendant",
+"Stop propre + log",
+"Majeur"
+],
+[
+"T-182",
+"Robustesse",
+"REQ-ROB-07",
+"Fichier supprime pendant",
+"PDF supprime pendant op",
+"Erreur capturee",
+"Mineur"
+],
+[
+"T-183",
+"Robustesse",
+"REQ-ROB-08",
+"Fichier renomme pendant",
+"Renommage externe",
+"Erreur OS captee",
+"Mineur"
+],
+[
+"T-184",
+"Robustesse",
+"REQ-ROB-09",
+"Disque pleinexec",
+"Espace insuffisant",
+"Erreur disk space",
+"Mineur"
+],
+[
+"T-185",
+"Robustesse",
+"REQ-ROB-10",
+"Ouvert dans Acrobat",
+"PDF verrouille par autre app",
+"Erreur lock OS",
+"Mineur"
+],
+[
+"T-186",
+"Robustesse",
+"REQ-ROB-11",
+"Double-clic exe",
+"Lance correctement",
+"App s'ouvre, pas console",
+"Bloquant"
+],
+[
+"T-187",
+"Robustesse",
+"REQ-ROB-12",
+"Antivirus quarantaine",
+"Faux positif AV",
+"Pas de detection",
+"Majeur"
+],
+[
+"T-188",
+"Robustesse",
+"REQ-ROB-13",
+"Crash UI pendant op",
+"Process worker isole",
+"Worker meurt proprement",
+"Mineur"
+],
+[
+"T-189",
+"Robustesse",
+"REQ-ROB-14",
+"Threading deadlock",
+"Cancellation race",
+"Pas de deadlock",
+"Mineur"
+],
+[
+"T-190",
+"Robustesse",
+"REQ-ROB-15",
+"Worker exception non-captee",
+"Bug runtime",
+"Log erreur, app continue",
+"Bloquant"
+],
+[
+"T-191",
+"Regression",
+"REQ-REG-01",
+"Merge golden",
+"Sortie identique baseline",
+"Bytes-identique a ref_T-101.pdf",
+"Majeur"
+],
+[
+"T-192",
+"Regression",
+"REQ-REG-02",
+"Split golden",
+"Split 5p egal -> 5 PDFs",
+"5 PDFs identiques refs",
+"Majeur"
+],
+[
+"T-193",
+"Regression",
+"REQ-REG-03",
+"Compress Moyen golden",
+"Taille deterministe",
+"Taille a ±5% ref",
+"Majeur"
+],
+[
+"T-194",
+"Regression",
+"REQ-REG-04",
+"Extract pages golden",
+"Pages 1-3 extraites",
+"PDF identique ref_T-104",
+"Majeur"
+],
+[
+"T-195",
+"Regression",
+"REQ-REG-05",
+"Rotate 90 golden",
+"Rotation correcte",
+"PDF identique ref_T-105",
+"Majeur"
+],
+[
+"T-196",
+"Regression",
+"REQ-REG-06",
+"Watermark texte golden",
+"Position+texte deterministe",
+"Identique ref_T-106",
+"Majeur"
+],
+[
+"T-197",
+"Regression",
+"REQ-REG-07",
+"Metadata golden",
+"Titre/Auteur ecrits",
+"Identique ref_T-107",
+"Majeur"
+],
+[
+"T-198",
+"Regression",
+"REQ-REG-08",
+"PDF -> Images golden",
+"Pixels deterministe DPI=150",
+"Pixmaps identiques refs",
+"Majeur"
+],
+[
+"T-199",
+"Regression",
+"REQ-REG-09",
+"Extract text golden",
+"Texte page par page",
+"txt identique ref",
+"Majeur"
+],
+[
+"T-200",
+"Regression",
+"REQ-REG-10",
+"PDF info golden",
+"JSON deterministe",
+"JSON match ref (-timestamp)",
+"Majeur"
+],
+[
+"T-201",
+"Regression",
+"REQ-REG-11",
+"Split bookmarks golden",
+"5 PDFs deterministes",
+"5 PDFs identiques refs",
+"Majeur"
+],
+[
+"T-202",
+"Regression",
+"REQ-REG-12",
+"Split size golden",
+"4 parts deterministes",
+"4 parts identiques refs",
+"Majeur"
+],
+[
+"T-203",
+"Regression",
+"REQ-REG-13",
+"NUP 4 golden",
+"Imposition deterministe",
+"Identique ref_T-113",
+"Majeur"
+],
+[
+"T-204",
+"Regression",
+"REQ-REG-14",
+"Booklet golden",
+"Ordre deterministe",
+"Identique ref_T-114",
+"Majeur"
+],
+[
+"T-205",
+"Regression",
+"REQ-REG-15",
+"PDF/A 2b golden",
+"XMP deterministe",
+"XMP match ref",
+"Majeur"
+],
+[
+"T-206",
+"Regression",
+"REQ-REG-16",
+"Watermark image golden",
+"Position deterministe",
+"Identique ref_T-116",
+"Majeur"
+],
+[
+"T-207",
+"Regression",
+"REQ-REG-17",
+"XMP golden",
+"DC + license deterministe",
+"XMP match ref",
+"Majeur"
+],
+[
+"T-208",
+"Regression",
+"REQ-REG-18",
+"Extracteur xlsx golden",
+"26 colonnes deterministes",
+"xlsx match ref (-timestamp)",
+"Majeur"
+],
+[
+"T-209",
+"Regression",
+"REQ-REG-19",
+"Extracteur markdown obsidian",
+"Frontmatter+blocs",
+"md match ref",
+"Majeur"
+],
+[
+"T-210",
+"Regression",
+"REQ-REG-20",
+"Extracteur filtres",
+"Filtrage deterministe",
+"xlsx filtre match ref",
+"Majeur"
+],
+[
+"T-211",
+"Regression",
+"REQ-REG-21",
+"Surligneur manual golden",
+"Highlight 5 mots",
+"PDF identique ref",
+"Majeur"
+],
+[
+"T-212",
+"Regression",
+"REQ-REG-22",
+"Surligneur profile juridique golden",
+"Profil deterministe",
+"PDF match ref",
+"Majeur"
+],
+[
+"T-213",
+"Regression",
+"REQ-REG-23",
+"Surligneur NER golden",
+"Regex pure deterministe",
+"PDF match ref",
+"Majeur"
+],
+[
+"T-214",
+"Regression",
+"REQ-REG-24",
+"Surligneur named groups",
+"Named regex deterministe",
+"PDF match ref",
+"Majeur"
+],
+[
+"T-215",
+"Regression",
+"REQ-REG-25",
+"Annotateur manual golden",
+"Annotation deterministe",
+"PDF match ref",
+"Majeur"
+],
+[
+"T-216",
+"Regression",
+"REQ-REG-26",
+"Annotateur ancrees golden",
+"A4 deterministe",
+"PDF match ref",
+"Majeur"
+],
+[
+"T-217",
+"Regression",
+"REQ-REG-27",
+"Annotateur CSV golden",
+"A5 deterministe",
+"PDF match ref",
+"Majeur"
+],
+[
+"T-218",
+"Regression",
+"REQ-REG-28",
+"Renommeur preview golden",
+"Templates 3 valeurs",
+"Json match ref renames",
+"Majeur"
+],
+[
+"T-219",
+"Regression",
+"REQ-REG-29",
+"BibTeX golden",
+"Format deterministe",
+".bib match ref",
+"Majeur"
+],
+[
+"T-220",
+"Regression",
+"REQ-REG-30",
+"CSL-JSON golden",
+"Format deterministe",
+".json match ref",
+"Majeur"
+]
 ];
 
-const CATEGORIES = {
-  IHM:    {label:"IHM",    desc:"Interface utilisateur : visibilite, navigation, raccourcis, gestion fichiers, run/cancel/progress"},
-  Robust: {label:"Robust", desc:"Robustesse : protections anti-double-clic, exceptions tracees, IDs inconnus"},
-  Param:  {label:"Param",  desc:"Parametres configurables : save_in_origin, max_workers, continue_on_error"},
-  Entree: {label:"Entree", desc:"Cas limites en entree : nominal, vide, corrompu, mauvais format, UTF-8, chemins, volumes"},
-  Limite: {label:"Limite", desc:"Bornes : limite basse/haute des operations"},
-  Sortie: {label:"Sortie", desc:"Conformite des sorties : merge, compress, xlsx/csv/json, surlignage"},
-  Perf:   {label:"Perf",   desc:"Performance : demarrage, reactivite UI, debits batch"},
-  Reg:    {label:"Reg",    desc:"Non-regression : comparaison vs references"}
+const STORAGE_KEY = "pdftoolspro_validation_ihm_v2";
+let state = {
+  meta: {tool:"PDF Tools Pro", version:"1.1.0-audit", tester:"",
+         date:new Date().toISOString().slice(0,10), env:"Windows 11 / Python 3.11"},
+  results: {},
 };
 
-// -------------------------------------------------------------------------
-// State + persistance localStorage
-// -------------------------------------------------------------------------
-const STORAGE_KEY = "pdftools_validation_ihm_v1";
+function loadState(){ try{ const r=localStorage.getItem(STORAGE_KEY);
+  if(r){ const l=JSON.parse(r); state={...state,...l}; } }catch(e){} }
+function saveState(){ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){} }
 
-function loadState() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch (e) { console.warn("loadState failed", e); }
-  return { meta: {tester:"", date:"", env:""}, results: {} };
-}
+function render(){
+  document.getElementById("meta-version").value=state.meta.version||"";
+  document.getElementById("meta-tester").value=state.meta.tester||"";
+  document.getElementById("meta-date").value=state.meta.date||new Date().toISOString().slice(0,10);
+  document.getElementById("meta-env").value=state.meta.env||"Windows 11 / Python 3.11";
 
-let state = loadState();
-function persist() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
-  catch (e) { console.warn("persist failed", e); }
-}
+  const groups={};
+  for(const t of TESTS){ if(!groups[t[1]]) groups[t[1]]=[]; groups[t[1]].push(t); }
 
-// Init meta inputs
-window.addEventListener("DOMContentLoaded", () => {
-  document.getElementById("meta-tester").value = state.meta.tester || "";
-  document.getElementById("meta-date").value = state.meta.date || new Date().toISOString().slice(0,10);
-  document.getElementById("meta-env").value = state.meta.env || "";
-  ["meta-tester","meta-date","meta-env"].forEach(id => {
-    document.getElementById(id).addEventListener("input", e => {
-      state.meta[id.replace("meta-","")] = e.target.value;
-      persist();
-    });
-  });
-  document.getElementById("filter-cat").addEventListener("change", render);
-  document.getElementById("filter-status").addEventListener("change", render);
-  render();
-});
-
-// -------------------------------------------------------------------------
-// Rendering
-// -------------------------------------------------------------------------
-function render() {
-  const filterCat = document.getElementById("filter-cat").value;
-  const filterStatus = document.getElementById("filter-status").value;
-  const root = document.getElementById("content");
-  root.innerHTML = "";
-
-  // Groupement par categorie en respectant l'ordre des tests
-  const grouped = new Map();
-  for (const t of TESTS) {
-    if (filterCat && t.cat !== filterCat) continue;
-    const cur = state.results[t.id] || {};
-    if (filterStatus === "todo" && cur.status) continue;
-    if (filterStatus && filterStatus !== "todo" && cur.status !== filterStatus) continue;
-    if (!grouped.has(t.cat)) grouped.set(t.cat, []);
-    grouped.get(t.cat).push(t);
-  }
-
-  for (const [cat, tests] of grouped) {
-    const meta = CATEGORIES[cat] || {label:cat, desc:""};
-    const sec = document.createElement("section");
-    sec.className = "cat-block " + cat;
-    sec.innerHTML = `<h2>${escapeHtml(meta.label)} <span style="font-weight:normal;color:#64748B">(${tests.length})</span></h2>
-                     <p class="cat-desc">${escapeHtml(meta.desc)}</p>`;
-    const table = document.createElement("table");
-    table.className = "tests";
-    table.innerHTML = `<thead><tr>
-      <th>ID</th><th>Exigence</th><th>Fonctionnalite</th><th>Description</th>
-      <th>Resultat attendu</th><th>Sev.</th><th>Valeur observee</th><th>Statut</th><th>Commentaire</th>
-    </tr></thead><tbody></tbody>`;
-    const tbody = table.querySelector("tbody");
-    for (const t of tests) {
-      const cur = state.results[t.id] || {};
-      const tr = document.createElement("tr");
-      tr.className = cur.status || "";
-      tr.dataset.id = t.id;
-      tr.innerHTML = `
-        <td class="id-col">${t.id}</td>
-        <td>${escapeHtml(t.req)}</td>
-        <td class="feat-col">${escapeHtml(t.feat)}</td>
-        <td class="desc-col">${escapeHtml(t.desc)}</td>
-        <td class="exp-col">${escapeHtml(t.exp)}</td>
-        <td class="sev-col"><span class="badge ${t.sev}">${t.sev}</span></td>
-        <td class="observed-col"><input class="observed" type="text" data-id="${t.id}" value="${escapeAttr(cur.observed||"")}" placeholder="Valeur obs..."></td>
-        <td class="status-col">
-          <div class="status-buttons">
-            <button class="${cur.status==='ok'?'active ok':''}" data-id="${t.id}" data-status="ok" title="OK">OK</button>
-            <button class="${cur.status==='nok'?'active nok':''}" data-id="${t.id}" data-status="nok" title="NOK">NOK</button>
-            <button class="${cur.status==='na'?'active na':''}" data-id="${t.id}" data-status="na" title="NA">NA</button>
-            <button class="${cur.status==='in_progress'?'active in_progress':''}" data-id="${t.id}" data-status="in_progress" title="En cours">EC</button>
-          </div>
-        </td>
-        <td class="comment-col"><textarea class="comment" data-id="${t.id}" placeholder="Commentaires...">${escapeHtml(cur.comment||"")}</textarea></td>
-      `;
-      tbody.appendChild(tr);
+  const filterCat=document.getElementById("filter-cat");
+  if(filterCat.children.length===1){
+    for(const c of Object.keys(groups)){
+      const o=document.createElement("option"); o.value=c; o.textContent=c; filterCat.appendChild(o);
     }
-    sec.appendChild(table);
-    root.appendChild(sec);
   }
 
-  // Bind events sur les controles fraichement crees
-  root.querySelectorAll(".status-buttons button").forEach(btn => {
-    btn.addEventListener("click", e => {
-      const id = e.target.dataset.id;
-      const status = e.target.dataset.status;
-      if (!state.results[id]) state.results[id] = {};
-      // Toggle : reclick = clear
-      state.results[id].status = state.results[id].status === status ? "" : status;
-      state.results[id].when = new Date().toISOString();
-      persist();
-      render();
-    });
-  });
-  root.querySelectorAll("input.observed").forEach(inp => {
-    inp.addEventListener("input", e => {
-      const id = e.target.dataset.id;
-      if (!state.results[id]) state.results[id] = {};
-      state.results[id].observed = e.target.value;
-      persist();
-      updateStats();
-    });
-  });
-  root.querySelectorAll("textarea.comment").forEach(ta => {
-    ta.addEventListener("input", e => {
-      const id = e.target.dataset.id;
-      if (!state.results[id]) state.results[id] = {};
-      state.results[id].comment = e.target.value;
-      persist();
-    });
-  });
-
+  const container=document.getElementById("categories");
+  container.innerHTML="";
+  for(const [cat,tests] of Object.entries(groups)){
+    const div=document.createElement("div");
+    div.className="category";
+    div.dataset.cat=cat;
+    div.innerHTML=`
+      <div class="category-header" onclick="this.parentElement.classList.toggle('collapsed')">
+        <span>${cat} <span class="cat-count">(${tests.length} tests)</span></span>
+        <span class="category-toggle"></span>
+      </div>
+      <div class="category-body"></div>`;
+    const body=div.querySelector(".category-body");
+    for(const [id,,req,fn,desc,attendu,sev] of tests){
+      const r=state.results[id]||{status:null,comment:"",screenshot:null};
+      const row=document.createElement("div");
+      row.className="test"+(r.status?" "+r.status:"");
+      row.dataset.id=id; row.dataset.sev=sev; row.dataset.status=r.status||"pending";
+      const screenshotHtml=r.screenshot
+        ? `<img src="${r.screenshot}" class="test-screenshot-preview" onclick="openModal(state.results['${id}'].screenshot)">`
+        : "";
+      row.innerHTML=`
+        <div>
+          <div class="test-id">${id}</div>
+          <span class="sev sev-${sev}">${sev}</span>
+        </div>
+        <div class="test-fn">${fn}<small>${req}</small></div>
+        <div class="test-desc">${desc}<small>${attendu}</small></div>
+        <div class="test-status">
+          <button class="${r.status==='ok'?'active ok':''}" onclick="setStatus('${id}','ok')">OK</button>
+          <button class="${r.status==='nok'?'active nok':''}" onclick="setStatus('${id}','nok')">NOK</button>
+          <button class="${r.status==='na'?'active na':''}" onclick="setStatus('${id}','na')">NA</button>
+        </div>
+        <div class="test-actions">
+          <textarea class="test-comment" placeholder="Commentaire..." onchange="setComment('${id}',this.value)">${r.comment||""}</textarea>
+          <label class="test-screenshot-btn">
+            📷 ${r.screenshot?"Remplacer capture":"Ajouter capture"}
+            <input type="file" accept="image/*" style="display:none" onchange="setScreenshot('${id}',this)">
+          </label>
+          ${screenshotHtml}
+        </div>`;
+      body.appendChild(row);
+    }
+    container.appendChild(div);
+  }
   updateStats();
+  applyFilters();
 }
 
-function updateStats() {
-  const counts = {ok:0, nok:0, na:0, in_progress:0};
-  let total = TESTS.length;
-  for (const t of TESTS) {
-    const cur = state.results[t.id];
-    if (cur && cur.status && counts[cur.status] !== undefined) counts[cur.status]++;
+function updateStats(){
+  let ok=0,nok=0,na=0,pending=0;
+  for(const t of TESTS){
+    const r=state.results[t[0]];
+    if(!r||!r.status) pending++;
+    else if(r.status==="ok") ok++;
+    else if(r.status==="nok") nok++;
+    else if(r.status==="na") na++;
   }
-  const executed = counts.ok + counts.nok;
-  const rate = executed === 0 ? 0 : Math.round(counts.ok * 1000 / executed) / 10;
-  document.getElementById("stat-total").textContent = total;
-  document.getElementById("stat-ok").textContent = counts.ok;
-  document.getElementById("stat-nok").textContent = counts.nok;
-  document.getElementById("stat-na").textContent = counts.na;
-  document.getElementById("stat-progress").textContent = counts.in_progress;
-  document.getElementById("stat-rate").textContent = `${rate}%`;
+  document.getElementById("stat-total").textContent=TESTS.length;
+  document.getElementById("stat-ok").textContent=ok;
+  document.getElementById("stat-nok").textContent=nok;
+  document.getElementById("stat-na").textContent=na;
+  document.getElementById("stat-pending").textContent=pending;
+  const rate=(ok+nok)>0 ? (100*ok/(ok+nok)) : null;
+  document.getElementById("stat-rate").textContent=rate!==null?`${rate.toFixed(1)}%`:"—";
 }
 
-// -------------------------------------------------------------------------
-// Export
-// -------------------------------------------------------------------------
-function exportJSON() {
-  const payload = {
-    tool: "PDF Tools Pro v1.0.0",
-    generated_at: new Date().toISOString(),
-    meta: state.meta,
-    summary: computeSummary(),
-    results: TESTS.map(t => {
-      const cur = state.results[t.id] || {};
-      return {
-        id: t.id, cat: t.cat, req: t.req, feature: t.feat, severity: t.sev,
-        description: t.desc, expected: t.exp,
-        observed: cur.observed || "",
-        status: cur.status || "",
-        comment: cur.comment || "",
-        timestamp: cur.when || ""
-      };
-    })
+function setStatus(id,status){
+  state.results[id]=state.results[id]||{status:null,comment:"",screenshot:null};
+  state.results[id].status=state.results[id].status===status?null:status;
+  saveState(); render();
+}
+function setComment(id,v){
+  state.results[id]=state.results[id]||{status:null,comment:"",screenshot:null};
+  state.results[id].comment=v; saveState();
+}
+function setScreenshot(id,input){
+  const f=input.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=(e)=>{
+    state.results[id]=state.results[id]||{status:null,comment:"",screenshot:null};
+    state.results[id].screenshot=e.target.result;
+    saveState(); render();
   };
-  openExport("validation_ihm.json", JSON.stringify(payload, null, 2));
+  r.readAsDataURL(f);
+}
+function openModal(d){ document.getElementById("modal-img").src=d;
+  document.getElementById("modal").classList.add("open"); }
+function closeModal(){ document.getElementById("modal").classList.remove("open"); }
+
+function applyFilters(){
+  const cat=document.getElementById("filter-cat").value;
+  const sev=document.getElementById("filter-sev").value;
+  const status=document.getElementById("filter-status").value;
+  const search=document.getElementById("filter-search").value.toLowerCase();
+  document.querySelectorAll(".test").forEach(row=>{
+    const m=
+      (!cat||row.closest(".category").dataset.cat===cat) &&
+      (!sev||row.dataset.sev===sev) &&
+      (!status||row.dataset.status===status) &&
+      (!search||row.textContent.toLowerCase().includes(search));
+    row.classList.toggle("hidden",!m);
+  });
+  document.querySelectorAll(".category").forEach(c=>{
+    const v=c.querySelectorAll(".test:not(.hidden)").length;
+    c.style.display=v?"":"none";
+  });
 }
 
-function exportMarkdown() {
-  const s = computeSummary();
-  const lines = [];
-  lines.push(`# Validation IHM — ${state.meta.tester || "(testeur)"} — ${state.meta.date || ""}`);
+function syncMeta(){
+  state.meta.version=document.getElementById("meta-version").value;
+  state.meta.tester=document.getElementById("meta-tester").value;
+  state.meta.date=document.getElementById("meta-date").value;
+  state.meta.env=document.getElementById("meta-env").value;
+  saveState();
+}
+
+function downloadBlob(blob,filename){
+  const u=URL.createObjectURL(blob);
+  const a=document.createElement("a"); a.href=u; a.download=filename;
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{URL.revokeObjectURL(u); a.remove();},100);
+}
+
+function exportJSON(){
+  syncMeta();
+  const payload={schema_version:2, meta:state.meta, results:state.results,
+    exported_at:new Date().toISOString(), tests_count:TESTS.length};
+  downloadBlob(new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}),
+    `validation_ihm_${state.meta.version}_${state.meta.date}.json`);
+}
+
+function exportMarkdown(){
+  syncMeta();
+  let ok=0,nok=0,na=0;
+  for(const t of TESTS){
+    const r=state.results[t[0]];
+    if(r){ if(r.status==="ok") ok++; else if(r.status==="nok") nok++; else if(r.status==="na") na++; }
+  }
+  const pending=TESTS.length-ok-nok-na;
+  const taux=(ok+nok)>0 ? (100*ok/(ok+nok)).toFixed(1) : "—";
+  const lines=[];
+  lines.push(`# Validation IHM — ${state.meta.tool} ${state.meta.version}`);
   lines.push("");
-  lines.push(`**Outil** : PDF Tools Pro v1.0.0  `);
-  lines.push(`**Environnement** : ${state.meta.env || "(non renseigne)"}  `);
-  lines.push(`**Date** : ${state.meta.date || ""}  `);
+  lines.push(`- **Testeur :** ${state.meta.tester||"?"}`);
+  lines.push(`- **Date :** ${state.meta.date}`);
+  lines.push(`- **Environnement :** ${state.meta.env}`);
   lines.push("");
   lines.push("## Synthese");
   lines.push("");
-  lines.push(`- Tests planifies : **${TESTS.length}**`);
-  lines.push(`- OK : **${s.ok}**`);
-  lines.push(`- NOK : **${s.nok}**`);
-  lines.push(`- NA : **${s.na}**`);
-  lines.push(`- En cours : **${s.in_progress}**`);
-  lines.push(`- Non execute : **${s.todo}**`);
-  lines.push(`- Taux OK (sur OK+NOK) : **${s.rate}%**`);
+  lines.push("| Statut | Nombre | % |");
+  lines.push("|--------|--------|---|");
+  lines.push(`| ✅ OK | ${ok} | ${(100*ok/TESTS.length).toFixed(1)}% |`);
+  lines.push(`| ❌ NOK | ${nok} | ${(100*nok/TESTS.length).toFixed(1)}% |`);
+  lines.push(`| ➖ NA | ${na} | ${(100*na/TESTS.length).toFixed(1)}% |`);
+  lines.push(`| ⏳ En attente | ${pending} | ${(100*pending/TESTS.length).toFixed(1)}% |`);
+  lines.push(`| **Total** | **${TESTS.length}** | **100%** |`);
   lines.push("");
-  // NOK seulement
-  const nokRows = TESTS.filter(t => (state.results[t.id]||{}).status === "nok");
-  if (nokRows.length) {
+  lines.push(`**Taux OK / executes :** ${taux}%`);
+  lines.push("");
+
+  const noks=TESTS.filter(t=>state.results[t[0]]?.status==="nok");
+  if(noks.length){
     lines.push("## Anomalies (NOK)");
     lines.push("");
-    lines.push("| ID | Severite | Fonctionnalite | Observation | Commentaire |");
-    lines.push("|----|----------|----------------|-------------|-------------|");
-    for (const t of nokRows) {
-      const cur = state.results[t.id] || {};
-      lines.push(`| ${t.id} | ${t.sev} | ${mdEscape(t.feat)} | ${mdEscape(cur.observed||"")} | ${mdEscape(cur.comment||"")} |`);
+    lines.push("| ID | Severite | Fonctionnalite | Commentaire |");
+    lines.push("|----|----------|----------------|-------------|");
+    for(const [id,,,fn,,,sev] of noks){
+      const c=(state.results[id]?.comment||"").replace(/\|/g,"\\|").replace(/\n/g," ");
+      lines.push(`| ${id} | ${sev} | ${fn} | ${c} |`);
     }
     lines.push("");
   }
-  // Par categorie
-  lines.push("## Repartition par categorie");
-  lines.push("");
-  lines.push("| Categorie | Total | OK | NOK | NA | Taux OK |");
-  lines.push("|-----------|-------|----|-----|----|---------|");
-  for (const [cat, meta] of Object.entries(CATEGORIES)) {
-    const ts = TESTS.filter(t => t.cat === cat);
-    const ok = ts.filter(t => (state.results[t.id]||{}).status==="ok").length;
-    const nok = ts.filter(t => (state.results[t.id]||{}).status==="nok").length;
-    const na = ts.filter(t => (state.results[t.id]||{}).status==="na").length;
-    const exec = ok + nok;
-    const rate = exec === 0 ? "—" : `${Math.round(ok*1000/exec)/10}%`;
-    lines.push(`| ${cat} | ${ts.length} | ${ok} | ${nok} | ${na} | ${rate} |`);
+
+  const blockingNok=noks.some(t=>t[6]==="Bloquant");
+  const majorNok=noks.some(t=>t[6]==="Majeur");
+  let decision="✅ **GO** — Aucun blocage";
+  if(blockingNok) decision="🛑 **NO-GO** — Bloquants NOK";
+  else if(majorNok) decision="⚠️ **GO conditionnel** — Majeurs NOK (a corriger)";
+  lines.push(`## Décision : ${decision}`);
+
+  downloadBlob(new Blob([lines.join("\n")],{type:"text/markdown"}),
+    `validation_ihm_${state.meta.version}_${state.meta.date}.md`);
+}
+
+function exportCSV(){
+  syncMeta();
+  const lines=["ID;Categorie;Exigence;Fonctionnalite;Description;Attendu;Severite;Statut;Commentaire"];
+  for(const [id,cat,exig,fn,desc,attendu,sev] of TESTS){
+    const r=state.results[id]||{};
+    const e=(s)=>`"${String(s||"").replace(/"/g,'""')}"`;
+    lines.push([id,cat,exig,fn,desc,attendu,sev,r.status||"",r.comment||""].map(e).join(";"));
   }
-  openExport("validation_ihm_summary.md", lines.join("\n"));
+  downloadBlob(new Blob(["﻿"+lines.join("\n")],{type:"text/csv"}),
+    `validation_ihm_${state.meta.version}_${state.meta.date}.csv`);
 }
 
-function computeSummary() {
-  const s = {ok:0, nok:0, na:0, in_progress:0, todo:0};
-  for (const t of TESTS) {
-    const status = (state.results[t.id]||{}).status;
-    if (!status) s.todo++;
-    else if (s[status] !== undefined) s[status]++;
-  }
-  const exec = s.ok + s.nok;
-  s.rate = exec === 0 ? 0 : Math.round(s.ok * 1000 / exec) / 10;
-  return s;
+function importJSON(){ document.getElementById("import-input").click(); }
+document.getElementById("import-input").addEventListener("change",(e)=>{
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=(ev)=>{
+    try{
+      const d=JSON.parse(ev.target.result);
+      if(d.meta) state.meta=d.meta;
+      if(d.results) state.results=d.results;
+      saveState(); render(); alert("Session importee.");
+    }catch(err){ alert("Erreur import : "+err.message); }
+  };
+  r.readAsText(f);
+});
+
+function resetSession(){
+  if(!confirm("Reinitialiser toute la session ? Statuts et commentaires perdus.")) return;
+  state.results={}; saveState(); render();
 }
 
-let exportFilename = "";
-function openExport(filename, content) {
-  exportFilename = filename;
-  document.getElementById("export-title").textContent = `Export — ${filename}`;
-  document.getElementById("export-content").value = content;
-  document.getElementById("export-dialog").showModal();
-}
-function closeExport() { document.getElementById("export-dialog").close(); }
-function copyExport() {
-  const ta = document.getElementById("export-content");
-  ta.select();
-  navigator.clipboard.writeText(ta.value).catch(()=>{ document.execCommand("copy"); });
-}
-function downloadExport() {
-  const blob = new Blob([document.getElementById("export-content").value],
-                       {type: exportFilename.endsWith(".json") ? "application/json" : "text/markdown"});
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url; a.download = exportFilename;
-  document.body.appendChild(a); a.click(); document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
+document.getElementById("filter-cat").addEventListener("change",applyFilters);
+document.getElementById("filter-sev").addEventListener("change",applyFilters);
+document.getElementById("filter-status").addEventListener("change",applyFilters);
+document.getElementById("filter-search").addEventListener("input",applyFilters);
+document.getElementById("meta-version").addEventListener("change",syncMeta);
+document.getElementById("meta-tester").addEventListener("change",syncMeta);
+document.getElementById("meta-date").addEventListener("change",syncMeta);
+document.getElementById("meta-env").addEventListener("change",syncMeta);
 
-function resetAll() {
-  if (!confirm("Reinitialiser tous les statuts/commentaires de cette session ?")) return;
-  state.results = {};
-  persist();
-  render();
-}
-
-function escapeHtml(s) { return String(s||"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
-function escapeAttr(s) { return escapeHtml(s); }
-function mdEscape(s) { return String(s||"").replace(/\|/g, "\\|").replace(/\n/g, " "); }
+loadState();
+render();
+window.state=state;
 </script>
 </body>
 </html>
