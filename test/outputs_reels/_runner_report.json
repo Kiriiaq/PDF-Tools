@@ -5,21 +5,21 @@
       "label": "[alias T-191] Merge nominal",
       "status": "OK",
       "output": "D:\\#Bureau\\PDF Tools\\test\\outputs_reels\\T-070_merge.pdf",
-      "elapsed_s": 0.008
+      "elapsed_s": 0.005
     },
     {
       "id": "T-071",
       "label": "[alias T-193] Compression effective",
       "status": "OK",
       "output": "D:\\#Bureau\\PDF Tools\\test\\outputs_reels\\T-071_compress.pdf",
-      "elapsed_s": 0.083
+      "elapsed_s": 0.009
     },
     {
       "id": "T-072",
       "label": "[alias T-116] Extraction xlsx",
       "status": "OK",
       "output": "D:\\#Bureau\\PDF Tools\\test\\outputs_reels\\T-072_extract.xlsx",
-      "elapsed_s": 0.027
+      "elapsed_s": 0.012
     },
     {
       "id": "T-073",
@@ -40,14 +40,14 @@
       "label": "[alias T-211] Surlignage non destructif",
       "status": "OK",
       "output": "D:\\#Bureau\\PDF Tools\\test\\outputs_reels\\T-075_highlight.pdf",
-      "elapsed_s": 0.111
+      "elapsed_s": 0.098
     },
     {
       "id": "T-090",
       "label": "[alias T-211] Non-reg highlight",
       "status": "OK",
       "output": "D:\\#Bureau\\PDF Tools\\test\\outputs_reels\\T-090_highlight.pdf",
-      "elapsed_s": 0.091
+      "elapsed_s": 0.078
     },
     {
       "id": "T-091",
@@ -68,7 +68,7 @@
       "label": "REQ-OUT-01 xlsx Excel ouvrable",
       "status": "OK",
       "output": "D:\\#Bureau\\PDF Tools\\test\\outputs_reels\\T-072_extract.xlsx",
-      "elapsed_s": 0.009
+      "elapsed_s": 0.01
     },
     {
       "id": "T-117",
@@ -96,14 +96,14 @@
       "label": "REQ-REG-03 Compress Moyen golden",
       "status": "OK",
       "output": "D:\\#Bureau\\PDF Tools\\test\\outputs_reels\\T-071_compress.pdf",
-      "elapsed_s": 0.005
+      "elapsed_s": 0.006
     },
     {
       "id": "T-211",
       "label": "REQ-REG-21 Surligneur manual golden",
       "status": "OK",
       "output": "D:\\#Bureau\\PDF Tools\\test\\outputs_reels\\T-075_highlight.pdf",
-      "elapsed_s": 0.084
+      "elapsed_s": 0.077
     }
   ],
   "summary": {
