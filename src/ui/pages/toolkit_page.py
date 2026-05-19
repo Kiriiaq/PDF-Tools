@@ -1603,6 +1603,26 @@ class ToolkitPage(BasePage):
     # l'UI via ctx.options (rempli par _snapshot_options).
 
     def _handle_ocr(self, ctx: _OpContext) -> OperationResult:
+        # Vérification de Tesseract AVANT chaque OCR : log explicite
+        if ctx.file_index == 0:
+            try:
+                from ...modules.ocr import is_available, locate_tesseract
+
+                available, missing = is_available()
+                tess_path = locate_tesseract()
+                if available and tess_path:
+                    self.log_info(f"Tesseract trouvé : {tess_path}")
+                else:
+                    details = " et ".join(missing) if missing else "introuvable"
+                    self.log_error(f"Tesseract requis pour l'OCR — {details}")
+                    self.log_info(
+                        "Installation : télécharger depuis "
+                        "https://github.com/UB-Mannheim/tesseract/wiki "
+                        "puis cocher « Add to PATH ». Bouton « Vérifier l'installation Tesseract » disponible dans les options."
+                    )
+            except ImportError:
+                self.log_warning("Module OCR indisponible (dépendances manquantes)")
+
         return self.toolkit.ocr_pdf(
             ctx.file_path,
             os.path.join(ctx.output_dir, f"{ctx.base_name}_ocr.pdf"),
@@ -2430,15 +2450,45 @@ class ToolkitPage(BasePage):
         )
 
     def _create_ocr_options(self) -> None:
-        """T1 — Options OCR."""
-        self._option_label("Langues Tesseract").pack(anchor="w", pady=(0, 4))
+        """T1 — Options OCR avec vérification Tesseract."""
+        # ---- Bouton de vérification d'installation Tesseract ----
+        check_row = ctk.CTkFrame(self.specific_options_frame, fg_color="transparent")
+        check_row.pack(fill="x", pady=(0, 8))
+
+        ctk.CTkButton(
+            check_row,
+            text="🔍 Vérifier l'installation Tesseract",
+            command=self._check_tesseract_installation,
+            fg_color=self.colors.surface,
+            hover_color=self.colors.surface_hover,
+            border_width=1,
+            border_color=self.colors.border,
+        ).pack(side="left")
+
+        self.ocr_install_label = ctk.CTkLabel(
+            check_row, text="Non vérifié",
+            font=("Segoe UI", 11),
+            text_color=self.colors.text_muted,
+        )
+        self.ocr_install_label.pack(side="left", padx=(8, 0))
+
+        # Vérification automatique à l'ouverture des options
+        self._check_tesseract_installation(silent=True)
+
+        # ---- Langues ----
+        self._option_label("Langues à reconnaître").pack(anchor="w", pady=(0, 4))
         self.ocr_langs = ctk.StringVar(value="fra+eng")
         ctk.CTkEntry(
             self.specific_options_frame, textvariable=self.ocr_langs, width=200,
             placeholder_text="fra+eng",
-        ).pack(anchor="w", pady=(0, 8))
-        self._option_hint("Codes de langue Tesseract joints par « + ». Exemples : fra, eng, deu, ita...").pack(anchor="w", pady=(0, 12))
+        ).pack(anchor="w", pady=(0, 4))
+        self._option_hint(
+            "Codes Tesseract joints par « + ». Exemples : "
+            "« fra » (français seul), « eng » (anglais seul), "
+            "« fra+eng » (français + anglais), « deu » (allemand)."
+        ).pack(anchor="w", pady=(0, 12))
 
+        # ---- DPI ----
         self._option_label("Résolution DPI").pack(anchor="w", pady=(0, 4))
         self.ocr_dpi = ctk.IntVar(value=300)
         ctk.CTkSegmentedButton(
@@ -2447,9 +2497,60 @@ class ToolkitPage(BasePage):
             command=lambda v: self.ocr_dpi.set(int(v)),
             selected_color=self.colors.primary,
         ).pack(anchor="w")
-        self._option_hint("300 = recommandé. Plus eleve = plus lent mais meilleure precision.").pack(
-            anchor="w", pady=(4, 0)
-        )
+        self._option_hint(
+            "150 = rapide mais précision réduite. 300 = recommandé "
+            "(équilibre vitesse/qualité). 600 = lent mais haute précision "
+            "pour les scans dégradés."
+        ).pack(anchor="w", pady=(4, 0))
+
+    def _check_tesseract_installation(self, silent: bool = False) -> bool:
+        """Vérifie si Tesseract est installé et met à jour l'indicateur UI.
+
+        Args:
+            silent: si True, ne log rien dans le LogPanel (mode init).
+                Si False, affiche un message dans les logs.
+
+        Returns:
+            True si Tesseract est trouvé, False sinon.
+        """
+        try:
+            # Depuis src/ui/pages/, le module ocr est dans src/modules/ocr.py
+            from ...modules.ocr import is_available, locate_tesseract
+        except ImportError as e:
+            if not silent:
+                self.log_error(f"Module OCR introuvable : {e}")
+            return False
+
+        available, missing = is_available()
+        tess_path = locate_tesseract()
+
+        if not hasattr(self, "ocr_install_label") or not self.ocr_install_label.winfo_exists():
+            # Label non encore créé (appel précoce)
+            pass
+
+        if available and tess_path:
+            msg = f"✅ Tesseract trouvé : {tess_path}"
+            color = "#10b981"  # vert
+            if hasattr(self, "ocr_install_label") and self.ocr_install_label.winfo_exists():
+                self.ocr_install_label.configure(text=f"✅ Installé ({Path(tess_path).name})", text_color=color)
+            if not silent:
+                self.log_success(msg)
+            return True
+        else:
+            details = " et ".join(missing) if missing else "introuvable sur le système"
+            msg = f"❌ Tesseract non installé : {details}"
+            color = "#ef4444"  # rouge
+            if hasattr(self, "ocr_install_label") and self.ocr_install_label.winfo_exists():
+                self.ocr_install_label.configure(text="❌ Non installé — voir aide", text_color=color)
+            if not silent:
+                self.log_error(msg)
+                self.log_info(
+                    "Pour installer : 1) Télécharger l'installateur depuis "
+                    "https://github.com/UB-Mannheim/tesseract/wiki, "
+                    "2) Installer en cochant « Add to PATH », "
+                    "3) Cliquer à nouveau sur « Vérifier »."
+                )
+            return False
 
     def _create_pdf_to_excel_options(self) -> None:
         """T2 — Options PDF -> Excel."""
