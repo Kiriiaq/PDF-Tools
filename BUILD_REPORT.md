@@ -1,10 +1,15 @@
-# Rapport de build — branche `feat/audit-implementations`
+# Rapport de build — main (après merge audit complet)
 
-**Date :** 2026-05-18
-**Branche :** `feat/audit-implementations`
-**Commit HEAD :** `2d584e4`
+**Date :** 2026-05-19
+**Branche :** `main` (fast-forward de `feat/audit-implementations`, branche supprimée)
+**Commit HEAD :** `9da4d74` (47 commits au-dessus de 31e3e95 v1.0.0)
 **Python :** 3.11.9
 **PyInstaller :** 6.20.0
+
+> Mise à jour 2026-05-19 : la branche audit a été mergée en fast-forward
+> dans `main` puis supprimée. Tout le code, les tests, la qualification
+> Company et les EXE sont désormais sur `main`. Plus aucune branche
+> auxiliaire.
 
 ---
 
