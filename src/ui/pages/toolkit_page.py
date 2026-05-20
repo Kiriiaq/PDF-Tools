@@ -2439,14 +2439,21 @@ class ToolkitPage(BasePage):
         )
 
     def _option_hint(self, text: str) -> ctk.CTkLabel:
-        """Helper : label d'aide sous une option."""
+        """Helper : label d'aide sous une option.
+
+        Le wraplength est volontairement étroit (320 px) pour rester
+        sous la largeur visible du panneau d'options (la frame parent
+        fait ~360 px utiles après padding). Au-dessus, le texte
+        déborde à gauche/droite et le 1er caractère est tronqué.
+        """
         return ctk.CTkLabel(
             self.specific_options_frame,
             text=text,
             font=("Segoe UI", 10),
             text_color=self.colors.text_muted,
-            wraplength=380,
+            wraplength=320,
             justify="left",
+            anchor="w",
         )
 
     def _create_ocr_options(self) -> None:
@@ -2587,8 +2594,8 @@ class ToolkitPage(BasePage):
             variable=self.md_chunks,
         ).pack(anchor="w")
         self._option_hint(
-            "Conversion structuree via pymupdf4llm. Sans extraction d'images, "
-            "le Markdown est leger -- ideal pour LLM / pipelines IA."
+            "Conversion structurée via pymupdf4llm. Sans extraction d'images, "
+            "le Markdown est léger — idéal pour LLM / pipelines IA."
         ).pack(anchor="w", pady=(8, 0))
 
     def _create_pdf_to_pdfa_options(self) -> None:
@@ -2606,7 +2613,7 @@ class ToolkitPage(BasePage):
 
     def _create_split_by_bookmarks_options(self) -> None:
         """T8 — Options split par signets."""
-        self._option_label("Niveau de signets a considerer").pack(anchor="w", pady=(0, 4))
+        self._option_label("Niveau de signets à considérer").pack(anchor="w", pady=(0, 4))
         self.toc_level = ctk.IntVar(value=1)
         ctk.CTkSegmentedButton(
             self.specific_options_frame, values=["1", "2", "3"],
@@ -2639,20 +2646,20 @@ class ToolkitPage(BasePage):
 
     def _create_split_by_pattern_options(self) -> None:
         """T10 — Options split par regex."""
-        self._option_label("Pattern regex (multiligne)").pack(anchor="w", pady=(0, 4))
+        self._option_label("Motif de recherche (regex)").pack(anchor="w", pady=(0, 4))
         self.split_pattern = ctk.StringVar(value="")
         ctk.CTkEntry(
             self.specific_options_frame, textvariable=self.split_pattern,
             placeholder_text=r"^FACTURE N°(\d+)", width=380,
         ).pack(fill="x", pady=(0, 8))
-        self._option_label("Template du nom de fichier").pack(anchor="w", pady=(0, 4))
+        self._option_label("Modèle de nom de fichier").pack(anchor="w", pady=(0, 4))
         self.split_name = ctk.StringVar(value="{1}")
         ctk.CTkEntry(
             self.specific_options_frame, textvariable=self.split_name, width=200,
         ).pack(anchor="w")
         self._option_hint(
             "Le 1er groupe capturé remplace {1}. {n} = numéro d'ordre. "
-            "{page} = numéro de page. Exemple de motif : ^FACTURE N°(\\d+)"
+            "{page} = numéro de page. Exemple : ^FACTURE N°(\\d+)"
         ).pack(anchor="w", pady=(8, 0))
 
     def _create_imposition_options(self, op_id: str) -> None:
