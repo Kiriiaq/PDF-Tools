@@ -766,28 +766,69 @@ class PDFToolkit:
     def repair_pdf(
         self, input_path: str, output_path: str, progress_callback: Callable[[float, str], None] | None = None
     ) -> OperationResult:
-        """Attempt to repair corrupted PDF."""
+        """Tente de réparer un PDF corrompu."""
         result = OperationResult(success=False, operation=OperationType.REPAIR, input_files=[input_path])
 
         try:
             if progress_callback:
-                progress_callback(0, "Repairing PDF...")
+                progress_callback(0, "Réparation en cours...")
 
             success = self.engine.repair_pdf(input_path, output_path)
 
             if success:
                 result.success = True
                 result.output_files = [output_path]
-                result.message = "PDF repaired successfully"
+                result.message = "PDF réparé avec succès"
+            else:
+                # L'engine a échoué sans lever d'exception : pré-analyse
+                # pour fournir un message utile (chiffré, format invalide,
+                # 0 page, etc.) au lieu de "erreur inconnue".
+                result.error = self._diagnose_pdf_issue(input_path)
 
             if progress_callback:
-                progress_callback(100, "Repair complete")
+                progress_callback(100, "Réparation terminée")
 
         except Exception as e:
             result.error = str(e)
             self.logger.error(f"Échec de la réparation : {e}", "Toolkit")
 
         return result
+
+    def _diagnose_pdf_issue(self, input_path: str) -> str:
+        """Renvoie un message d'erreur informatif quand un PDF refuse
+        de s'ouvrir ou de s'enregistrer.
+
+        Cause typique du log « erreur inconnue » : l'engine échoue
+        silencieusement sur un PDF chiffré, vide, ou au mauvais format.
+        Cette méthode tente une ouverture minimale pour identifier la
+        cause exacte et la formuler clairement à l'utilisateur.
+        """
+        try:
+            import fitz
+        except ImportError:
+            return "PyMuPDF non disponible"
+
+        try:
+            doc = fitz.open(input_path)
+            try:
+                if doc.is_encrypted or doc.needs_pass:
+                    return "PDF chiffré : déverrouillez-le d'abord (Sécuriser puis Déverrouiller)"
+                if doc.page_count == 0:
+                    return "Le PDF ne contient aucune page"
+                if not doc.is_pdf:
+                    return "Le fichier n'est pas un PDF valide"
+                return "Cause inconnue (voir les logs [PDFEngine] juste au-dessus)"
+            finally:
+                doc.close()
+        except Exception as e:  # noqa: BLE001
+            msg = str(e)
+            if "encrypted" in msg.lower() or "password" in msg.lower():
+                return "PDF chiffré : déverrouillez-le d'abord (Sécuriser puis Déverrouiller)"
+            if "no objects" in msg.lower() or "zero pages" in msg.lower():
+                return "PDF vide (0 page)"
+            if "fail" in msg.lower() and "open" in msg.lower():
+                return "Fichier introuvable, corrompu ou format invalide"
+            return f"PDF illisible : {msg}"
 
     # ==================== Conversion Operations ====================
 
@@ -1175,6 +1216,11 @@ class PDFToolkit:
 
             doc = fitz.open(input_path)
 
+            # Fix : doc.metadata peut être None sur un PDF chiffré ou
+            # mal formé. On l'enveloppe dans un dict vide par défaut
+            # pour éviter le crash 'NoneType' object has no attribute 'get'.
+            metadata = doc.metadata or {}
+
             # Basic info
             info = {
                 "file_path": input_path,
@@ -1182,7 +1228,7 @@ class PDFToolkit:
                 "file_size": os.path.getsize(input_path),
                 "file_size_human": self._format_size(os.path.getsize(input_path)),
                 "page_count": len(doc),
-                "pdf_version": f"PDF {doc.metadata.get('format', 'Unknown')}",
+                "pdf_version": f"PDF {metadata.get('format', 'Unknown')}",
                 "is_encrypted": doc.is_encrypted,
                 "is_pdf": doc.is_pdf,
                 "needs_pass": doc.needs_pass,
@@ -1190,7 +1236,6 @@ class PDFToolkit:
             }
 
             # Metadata
-            metadata = doc.metadata
             info["metadata"] = {
                 "title": metadata.get("title", ""),
                 "author": metadata.get("author", ""),
@@ -1267,8 +1312,10 @@ class PDFToolkit:
                 progress_callback(100, "Analysis complete")
 
         except Exception as e:
-            result.error = str(e)
-            self.logger.error(f"PDF info failed: {e}", "Toolkit")
+            # Message contextuel (PDF chiffré, corrompu, etc.) au lieu
+            # d'un brut exception class.attribute peu compréhensible.
+            result.error = self._diagnose_pdf_issue(input_path)
+            self.logger.error(f"PDF info — {result.error} ({e})", "Toolkit")
 
         return result
 

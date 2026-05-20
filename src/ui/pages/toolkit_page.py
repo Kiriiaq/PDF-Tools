@@ -164,37 +164,36 @@ class ToolkitPage(BasePage):
         )
         title.pack(side="left")
 
-        # Operations by category
-        # Audit Lot — les ops T1-T4/T8-T11/T22-T24 sont integrees dans
-        # leurs categories naturelles plutot que dans une page separee.
+        # Operations by category — descriptions courtes pour les tooltips
+        # (les details detailles vivent dans _get_operation_info).
         self.operations = {
             "Organiser": [
                 ("merge", "Fusionner", "Combiner plusieurs PDFs en un seul"),
                 ("split", "Diviser", "Séparer un PDF en plusieurs fichiers"),
-                ("split_by_bookmarks", "Diviser par signets", "T8 — Decoupe selon le TOC (1 chapitre = 1 PDF)"),
-                ("split_by_size", "Diviser par taille", "T9 — Decoupe en parts <= N Mo (email-friendly)"),
-                ("split_by_pattern", "Diviser par regex", "T10 — Découpe à chaque page où un motif texte apparaît"),
-                ("nup_imposition", "Imposition N-up", "T11 — 2/4/6/8/9/16 pages par feuille"),
-                ("booklet", "Livret", "T11 — Réimposition en livret recto-verso"),
-                ("reorder", "Réorganiser", "Modifier l'ordre des pages"),
+                ("split_by_bookmarks", "Diviser par signets", "Découpe selon la table des matières (1 chapitre = 1 PDF)"),
+                ("split_by_size", "Diviser par taille", "Découpe en parties de taille maximale (idéal e-mail)"),
+                ("split_by_pattern", "Diviser par motif", "Découpe à chaque page où un motif texte apparaît"),
+                ("nup_imposition", "Imposition N-up", "Plusieurs pages source sur 1 feuille (économie d'encre)"),
+                ("booklet", "Livret (brochure)", "Réimposition pour reliure recto-verso et pliage central"),
+                ("reorder", "Réorganiser", "Modifier l'ordre des pages d'un seul PDF"),
                 ("extract_pages", "Extraire pages", "Extraire des pages spécifiques"),
                 ("remove_pages", "Supprimer pages", "Retirer des pages"),
                 ("rotate", "Rotation", "Pivoter des pages"),
             ],
             "Optimiser": [
                 ("compress", "Compresser", "Réduire la taille du fichier"),
-                ("ocr", "OCR", "T1 — Rendre cherchable un PDF scanne (Tesseract requis)"),
+                ("ocr", "OCR", "Rendre cherchable un PDF scanné (Tesseract requis)"),
                 ("repair", "Réparer", "Tenter de réparer un PDF corrompu"),
                 ("pdf_info", "Info PDF", "Analyser le contenu du PDF"),
             ],
             "Convertir": [
                 ("pdf_to_images", "PDF vers images", "Convertir les pages en images"),
                 ("images_to_pdf", "Images vers PDF", "Créer un PDF depuis des images"),
-                ("pdf_to_excel", "PDF vers Excel", "T2 — Extraction des tables vers classeur multi-feuilles"),
-                ("pdf_to_markdown", "PDF vers Markdown", "T3 — Conversion structuree (Obsidian/Notion/LLM)"),
-                ("pdf_to_pdfa", "PDF vers PDF/A", "T4 — Archivage long terme (ISO 19005)"),
+                ("pdf_to_excel", "PDF vers Excel", "Extraction des tables vers classeur multi-feuilles"),
+                ("pdf_to_markdown", "PDF vers Markdown", "Conversion structurée (Obsidian / Notion / LLM)"),
+                ("pdf_to_pdfa", "PDF vers PDF/A", "Archivage long terme (norme ISO 19005)"),
                 ("pdf_to_word", "PDF vers Word", "Convertir en document Word"),
-                ("pdf_to_pptx", "PDF vers PPT", "Convertir en presentation"),
+                ("pdf_to_pptx", "PDF vers PPT", "Convertir en présentation"),
                 ("excel_to_pdf", "Excel vers PDF", "Convertir Excel en PDF"),
                 ("web_to_pdf", "Web vers PDF", "Convertir une page web"),
             ],
@@ -206,11 +205,11 @@ class ToolkitPage(BasePage):
             "Securiser": [
                 ("protect", "Protéger", "Ajouter un mot de passe"),
                 ("unlock", "Déverrouiller", "Retirer la protection"),
-                ("watermark", "Filigrane", "Ajouter un filigrane (texte ou image)"),
-                ("watermark_image", "Filigrane image", "T22 — Logo avec ancrage, opacité, rotation, mode mosaïque"),
-                ("watermark_remove", "Retirer filigrane", "T23 — Mode safe (tags PDFTools) ou heuristique"),
+                ("watermark", "Filigrane texte", "Ajouter un filigrane texte"),
+                ("watermark_image", "Filigrane image", "Logo avec ancrage, échelle, mode mosaïque"),
+                ("watermark_remove", "Retirer filigrane", "Mode sûr ou heuristique"),
                 ("metadata", "Métadonnées", "Modifier titre, auteur, sujet, mots-clés"),
-                ("xmp_metadata", "Métadonnées XMP", "T24 — Dublin Core (15 champs) + licences CC"),
+                ("xmp_metadata", "Métadonnées XMP", "Dublin Core + licences Creative Commons"),
             ],
         }
 
@@ -470,7 +469,7 @@ class ToolkitPage(BasePage):
                 "desc": "Ajoutez un texte ou une image en filigrane sur toutes les pages.",
             },
             "metadata": {"title": "Métadonnées", "desc": "Modifie le titre, l'auteur, le sujet et les mots-clés."},
-            "repair": {"title": "Reparer PDF", "desc": "Tentez de reparer un fichier PDF corrompu."},
+            "repair": {"title": "Réparer PDF", "desc": "Tentez de réparer un fichier PDF corrompu."},
             "pdf_to_images": {"title": "PDF vers images", "desc": "Convertissez chaque page en image PNG ou JPEG."},
             "images_to_pdf": {"title": "Images vers PDF", "desc": "Créez un PDF à partir d'une collection d'images."},
             "reorder": {"title": "Réorganiser", "desc": "Modifie l'ordre des pages dans le document."},
@@ -1095,6 +1094,7 @@ class ToolkitPage(BasePage):
         # Audit Lot — options des nouvelles operations
         grab("ocr_langs")
         grab("ocr_dpi", int)
+        grab("ocr_export_txt", bool)
         grab("table_strategy")
         grab("md_images", bool)
         grab("md_chunks", bool)
@@ -1113,6 +1113,78 @@ class ToolkitPage(BasePage):
         grab("xmp_license")
 
         return opts
+
+    def _check_optional_deps_for_operation(self, op: OperationType) -> bool:
+        """Vérifie en amont que les dépendances optionnelles sont disponibles.
+
+        Pour les opérations comme PDF/A, Word, PowerPoint qui requièrent
+        une bibliothèque pip optionnelle, on évite que chaque fichier
+        du batch produise un message d'erreur identique. Un seul
+        message clair en amont, l'opération s'arrête proprement.
+
+        Returns:
+            True si toutes les dépendances sont OK, False sinon
+            (un message a déjà été loggé dans ce cas).
+        """
+        # Mapping : OperationType -> (nom convivial, liste de modules requis, hint d'install)
+        DEPS_MAP: dict[OperationType, tuple[str, list[str], str]] = {
+            OperationType.PDF_TO_PDFA: (
+                "Conversion PDF/A",
+                ["pikepdf"],
+                "pip install pikepdf",
+            ),
+            OperationType.XMP_METADATA: (
+                "Métadonnées XMP",
+                ["pikepdf"],
+                "pip install pikepdf",
+            ),
+            OperationType.PDF_TO_WORD: (
+                "Conversion vers Word",
+                ["pdf2docx", "docx"],
+                "pip install pdf2docx python-docx",
+            ),
+            OperationType.PDF_TO_PPTX: (
+                "Conversion vers PowerPoint",
+                ["pptx"],
+                "pip install python-pptx",
+            ),
+            OperationType.PDF_TO_EXCEL: (
+                "Extraction de tables vers Excel",
+                ["pdfplumber"],
+                "pip install pdfplumber",
+            ),
+            OperationType.PDF_TO_MARKDOWN: (
+                "Conversion vers Markdown",
+                ["pymupdf4llm"],
+                "pip install pymupdf4llm",
+            ),
+            OperationType.OCR: (
+                "OCR (reconnaissance de texte)",
+                ["pytesseract", "pdf2image"],
+                "pip install pytesseract pdf2image (+ Tesseract.exe au niveau OS)",
+            ),
+        }
+
+        if op not in DEPS_MAP:
+            return True  # Aucune dépendance optionnelle à vérifier
+
+        label, modules, install_hint = DEPS_MAP[op]
+        import importlib.util
+
+        missing = [m for m in modules if importlib.util.find_spec(m) is None]
+        if not missing:
+            return True
+
+        # Une seule erreur, claire et actionnable
+        self.log_error(
+            f"{label} indisponible : module(s) Python requis manquant(s) — "
+            f"{', '.join(missing)}."
+        )
+        self.log_info(
+            f"💡 Pour activer cette opération : ouvrir un terminal et exécuter `{install_hint}`, "
+            f"puis relancer l'application."
+        )
+        return False
 
     def _run_operation(self) -> None:
         """Run the selected operation.
@@ -1161,6 +1233,14 @@ class ToolkitPage(BasePage):
                     "La sélection de pages est vide après analyse. Utilisez ``1,3,5-10`` ou ``all``."
                 )
                 return
+
+        # ---- Pré-check des dépendances optionnelles ---------------------
+        # Pour les opérations qui requièrent une bibliothèque optionnelle
+        # (pikepdf pour PDF/A, pdf2docx pour Word, etc.), on vérifie UNE
+        # SEULE FOIS avant le batch et on bloque proprement. Avant ce
+        # check, on avait N×17 messages d'erreur identiques dans les logs.
+        if not self._check_optional_deps_for_operation(self.current_operation):
+            return
 
         # Resolve destination directory from the shared panel. ``None``
         # (user toggled "save in origin folder") falls back to the
@@ -1792,8 +1872,12 @@ class ToolkitPage(BasePage):
             # through every plausible attribute so the failure log
             # surfaces a real filename instead of "?".
             input_name = _input_label(failure)
-            err_msg = getattr(failure, "error", "") or "erreur inconnue"
-            self.log_error(f"Échec sur {input_name}: {err_msg}")
+            err_msg = (
+                getattr(failure, "error", None)
+                or getattr(failure, "message", None)
+                or "cause non remontée (voir lignes [PDFEngine] précédentes)"
+            )
+            self.log_error(f"Échec sur {input_name} : {err_msg}")
 
         n_ok = len(success_results)
         n_ko = len(failures)
@@ -2508,6 +2592,21 @@ class ToolkitPage(BasePage):
             "150 = rapide mais précision réduite. 300 = recommandé "
             "(équilibre vitesse/qualité). 600 = lent mais haute précision "
             "pour les scans dégradés."
+        ).pack(anchor="w", pady=(4, 8))
+
+        # ---- Sortie texte (.txt) optionnelle ----
+        self.ocr_export_txt = ctk.BooleanVar(value=False)
+        ctk.CTkCheckBox(
+            self.specific_options_frame,
+            text="Aussi exporter le texte reconnu (.txt)",
+            variable=self.ocr_export_txt,
+            fg_color=self.colors.primary,
+            font=("Segoe UI", 11),
+        ).pack(anchor="w", pady=(4, 0))
+        self._option_hint(
+            "En plus du PDF cherchable, génère un fichier .txt contenant "
+            "le texte brut (1 section par page). Utile pour analyse, "
+            "indexation, copier-coller rapide."
         ).pack(anchor="w", pady=(4, 0))
 
     def _check_tesseract_installation(self, silent: bool = False) -> bool:
@@ -2645,27 +2744,103 @@ class ToolkitPage(BasePage):
         ).pack(anchor="w")
 
     def _create_split_by_pattern_options(self) -> None:
-        """T10 — Options split par regex."""
-        self._option_label("Motif de recherche (regex)").pack(anchor="w", pady=(0, 4))
+        """Options split par motif (regex)."""
+        self._option_label("Motif de recherche").pack(anchor="w", pady=(0, 4))
         self.split_pattern = ctk.StringVar(value="")
         ctk.CTkEntry(
             self.specific_options_frame, textvariable=self.split_pattern,
-            placeholder_text=r"^FACTURE N°(\d+)", width=380,
-        ).pack(fill="x", pady=(0, 8))
-        self._option_label("Modèle de nom de fichier").pack(anchor="w", pady=(0, 4))
+            placeholder_text="Cliquer sur un exemple ci-dessous, puis ajuster si besoin",
+            width=380,
+        ).pack(fill="x", pady=(0, 6))
+
+        # ---- Bibliothèque d'exemples cliquables (1 clic = insertion) ----
+        self._option_label("Exemples prêts à l'emploi (cliquer pour insérer)", bold=False).pack(
+            anchor="w", pady=(4, 4)
+        )
+        examples = [
+            # (label, motif regex, nom suggéré)
+            ("Factures (N°123)", r"^FACTURE N°(\d+)", "facture_{1}"),
+            ("Chapitres", r"^CHAPITRE\s+(\d+|[IVXLCDM]+)", "chapitre_{1}"),
+            ("Relevés mensuels (MM/AAAA)", r"RELEVÉ DU (\d{2})[/-](\d{4})", "releve_{2}_{1}"),
+            ("Bulletins de paie", r"BULLETIN.*?(\d{4})[-_](\d{2})", "paie_{1}_{2}"),
+            ("Pages numérotées", r"^Page\s+(\d+)\s+sur\s+\d+", "page_{1}"),
+            ("Sections (1.2.3)", r"^(\d+\.\d+(?:\.\d+)?)\s+\S+", "section_{1}"),
+            ("Devis (DV-2026-001)", r"^DEVIS\s+(DV-\d{4}-\d+)", "devis_{1}"),
+            ("Date ISO en début (AAAA-MM-JJ)", r"^(\d{4}-\d{2}-\d{2})", "date_{1}"),
+        ]
+
+        examples_frame = ctk.CTkScrollableFrame(
+            self.specific_options_frame,
+            height=140,
+            fg_color=self.colors.bg_light,
+            corner_radius=6,
+        )
+        examples_frame.pack(fill="x", pady=(0, 8))
+
+        def _insert_example(motif: str, name_tpl: str) -> None:
+            self.split_pattern.set(motif)
+            self.split_name.set(name_tpl)
+
+        for label, motif, name_tpl in examples:
+            row = ctk.CTkFrame(examples_frame, fg_color="transparent")
+            row.pack(fill="x", padx=4, pady=2)
+            ctk.CTkButton(
+                row,
+                text=f"→ {label}",
+                anchor="w",
+                width=160,
+                height=24,
+                font=("Segoe UI", 11),
+                fg_color=self.colors.surface,
+                hover_color=self.colors.surface_hover,
+                command=lambda m=motif, n=name_tpl: _insert_example(m, n),
+            ).pack(side="left")
+            ctk.CTkLabel(
+                row,
+                text=motif,
+                font=("Consolas", 10),
+                text_color=self.colors.text_muted,
+                anchor="w",
+            ).pack(side="left", padx=(8, 0), fill="x", expand=True)
+
+        # ---- Modèle de nom ----
+        self._option_label("Modèle de nom de fichier").pack(anchor="w", pady=(4, 4))
         self.split_name = ctk.StringVar(value="{1}")
         ctk.CTkEntry(
             self.specific_options_frame, textvariable=self.split_name, width=200,
         ).pack(anchor="w")
         self._option_hint(
-            "Le 1er groupe capturé remplace {1}. {n} = numéro d'ordre. "
-            "{page} = numéro de page. Exemple : ^FACTURE N°(\\d+)"
+            "{1}, {2}… = groupes capturés (parenthèses dans le motif). "
+            "{n} = numéro d'ordre. {page} = numéro de page."
         ).pack(anchor="w", pady=(8, 0))
 
     def _create_imposition_options(self, op_id: str) -> None:
-        """T11 — Options N-up / Booklet."""
+        """Options Imposition N-up (et Livret comme cas particulier).
+
+        N-up et Livret sont 2 modes DIFFÉRENTS d'imposition :
+
+        - N-up   : on place plusieurs pages source côte à côte sur
+                   une grande feuille (économie d'impression).
+                   La feuille imprimée se lit normalement (pages 1, 2,
+                   3, 4 dans l'ordre de lecture).
+        - Livret : on réordonne les pages en imposition livret pour
+                   impression recto-verso. Après pliage central, on
+                   obtient un livret broché lisible page par page.
+        """
         if op_id == "nup_imposition":
-            self._option_label("Pages par feuille").pack(anchor="w", pady=(0, 4))
+            # ---- Mode N-up : feuille A4 avec N pages réduites ----
+            ctk.CTkLabel(
+                self.specific_options_frame,
+                text="Mode N-up — économie d'encre",
+                font=("Segoe UI", 12, "bold"),
+                text_color=self.colors.text_primary,
+            ).pack(anchor="w", pady=(0, 2))
+            self._option_hint(
+                "Place N pages source réduites sur 1 feuille A4 (lecture normale). "
+                "Idéal pour imprimer un cours en condensé."
+            ).pack(anchor="w", pady=(0, 8))
+
+            self._option_label("Nombre de pages par feuille").pack(anchor="w", pady=(0, 4))
             self.nup_n = ctk.IntVar(value=4)
             ctk.CTkSegmentedButton(
                 self.specific_options_frame, values=["2", "4", "6", "8", "9", "16"],
@@ -2673,6 +2848,19 @@ class ToolkitPage(BasePage):
                 command=lambda v: self.nup_n.set(int(v)),
                 selected_color=self.colors.primary,
             ).pack(fill="x", pady=(0, 8))
+        else:
+            # ---- Mode Livret : imposition pour brochure pliée ----
+            ctk.CTkLabel(
+                self.specific_options_frame,
+                text="Mode Livret — brochure pliée",
+                font=("Segoe UI", 12, "bold"),
+                text_color=self.colors.text_primary,
+            ).pack(anchor="w", pady=(0, 2))
+            self._option_hint(
+                "Réorganise les pages selon l'ordre d'imposition livret "
+                "(ex. pour un PDF de 8 pages : 8-1, 2-7, 6-3, 4-5). "
+                "Imprimer recto-verso bord LONG, plier au centre = livret lisible."
+            ).pack(anchor="w", pady=(0, 8))
 
         self._option_label("Format papier").pack(anchor="w", pady=(0, 4))
         self.paper = ctk.StringVar(value="a4")
@@ -2680,11 +2868,6 @@ class ToolkitPage(BasePage):
             self.specific_options_frame, values=["a4", "letter"],
             variable=self.paper, selected_color=self.colors.primary,
         ).pack(fill="x", pady=(0, 8))
-        if op_id == "booklet":
-            self._option_hint(
-                "Pour impression : recto-verso, retournement bord LONG. "
-                "Le pliage central donne le livret lisible."
-            ).pack(anchor="w")
 
     def _create_watermark_image_options(self) -> None:
         """T22 — Options filigrane image."""

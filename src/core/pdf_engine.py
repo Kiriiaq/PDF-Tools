@@ -375,15 +375,24 @@ class PDFEngine:
             return False
 
     def rotate_pages(self, path: str, pages: list[int], rotation: int, output_path: str) -> bool:
-        """Rotate specific pages in PDF."""
+        """Rotate specific pages in PDF.
+
+        Si ``pages`` est vide ou None, toutes les pages du document
+        sont pivotées (équivalent au mode « all » dans l'UI).
+        """
         try:
             if FITZ_AVAILABLE:
                 doc = fitz.open(path)
 
-                for page_num in pages:
+                # Mode "all" : si la liste est vide, on pivote toutes les pages
+                pages_to_rotate = pages if pages else list(range(doc.page_count))
+
+                for page_num in pages_to_rotate:
                     if 0 <= page_num < doc.page_count:
                         page = doc[page_num]
-                        page.set_rotation(rotation)
+                        # Combine l'angle existant + le nouvel angle
+                        # (set_rotation absolue serait OK aussi sur PDF normal)
+                        page.set_rotation((page.rotation + rotation) % 360)
 
                 doc.save(output_path)
                 doc.close()
@@ -391,8 +400,11 @@ class PDFEngine:
                 reader = PdfReader(path)
                 writer = PdfWriter()
 
+                # Mode "all" : si la liste est vide, on pivote toutes les pages
+                pages_set = set(pages) if pages else set(range(len(reader.pages)))
+
                 for i, page in enumerate(reader.pages):
-                    if i in pages:
+                    if i in pages_set:
                         page.rotate(rotation)
                     writer.add_page(page)
 

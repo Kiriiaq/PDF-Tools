@@ -168,6 +168,7 @@ def ocr_pdf(
     langs: str = "fra+eng",
     dpi: int = 300,
     force: bool = False,
+    text_output_path: str | None = None,
     progress_callback: Callable[[float, str], None] | None = None,
     is_cancelled: Callable[[], bool] | None = None,
 ) -> OcrResult:
@@ -179,6 +180,9 @@ def ocr_pdf(
         langs: codes Tesseract joints par ``+`` (ex. ``"fra+eng"``).
         dpi: resolution de rasterisation (300 recommande).
         force: si True, retraite meme les pages deja cherchables.
+        text_output_path: si fourni, ecrit aussi le texte reconnu dans
+            ce fichier ``.txt`` (1 ligne d'en-tete ``--- Page N ---``
+            par page suivie du texte concatene).
         progress_callback: callback ``(pct: float, msg: str)``.
         is_cancelled: callback retournant True pour annuler.
 
@@ -202,6 +206,8 @@ def ocr_pdf(
         total_pages = doc.page_count
         target_pages = list(range(total_pages)) if force else needs_ocr(input_path)
         confidences: list[float] = []
+        # Audit UX : collecte du texte reconnu pour export TXT optionnel
+        text_per_page: dict[int, list[str]] = {}
 
         if not target_pages:
             # Rien a faire : copie le fichier tel quel
@@ -235,9 +241,11 @@ def ocr_pdf(
             scale_y = page.rect.height / pix.height
 
             page_confidences: list[float] = []
+            page_words: list[str] = []  # pour export TXT optionnel
             for i, txt in enumerate(data["text"]):
                 if not txt.strip():
                     continue
+                page_words.append(txt)
                 try:
                     conf = float(data["conf"][i])
                 except (ValueError, TypeError):
@@ -269,6 +277,7 @@ def ocr_pdf(
             if page_confidences:
                 confidences.append(sum(page_confidences) / len(page_confidences))
             result.pages_processed += 1
+            text_per_page[page_idx] = page_words
 
         result.pages_skipped = total_pages - result.pages_processed
         result.confidence_avg = (
@@ -277,6 +286,19 @@ def ocr_pdf(
 
         doc.save(output_path, garbage=4, deflate=True)
         result.success = True
+
+        # Audit UX — export TXT optionnel
+        if text_output_path and text_per_page:
+            try:
+                lines: list[str] = []
+                for page_idx in sorted(text_per_page):
+                    lines.append(f"--- Page {page_idx + 1} ---")
+                    lines.append(" ".join(text_per_page[page_idx]))
+                    lines.append("")
+                Path(text_output_path).write_text("\n".join(lines), encoding="utf-8")
+                result.details["text_output_path"] = text_output_path
+            except OSError as e:
+                result.details["text_export_error"] = str(e)
 
         if progress_callback:
             progress_callback(100, "OCR termine")
