@@ -274,24 +274,26 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
         self.hint_label.pack(fill="x", padx=12, pady=(0, 6))
 
         # --- Progress ----------------------------------------------------
-        # Ordre visuel : étiquette AU-DESSUS, barre EN BAS — afin que la
-        # barre de progression s'aligne avec la fin du textbox du
-        # LogPanel à gauche (les deux finissent à 12 px du bord
-        # inférieur du panel).
+        # Layout horizontal : étiquette à GAUCHE + barre à DROITE
+        # sur la même ligne. Le label « Prêt — 0% » prend une largeur
+        # fixe à gauche, la barre occupe le reste de la largeur.
+        # Toute la rangée s'aligne en bas (pady bas = 12) avec la fin
+        # du textbox du LogPanel à gauche.
+        progress_row = ctk.CTkFrame(self, fg_color="transparent")
+        progress_row.pack(fill="x", padx=12, pady=(8, 12))
 
-        # Le libelle dynamique inclut explicitement "0%" pour donner un
-        # point d'ancrage textuel quand la barre reste subtile.
         self.progress_label = ctk.CTkLabel(
-            self,
+            progress_row,
             text="Prêt — 0%",
             font=("Segoe UI", 11, "bold"),
             text_color=tm.get("text_primary"),
             anchor="w",
+            width=120,
         )
-        self.progress_label.pack(fill="x", padx=12, pady=(8, 4))
+        self.progress_label.pack(side="left", padx=(0, 8))
 
         self.progress_bar = ctk.CTkProgressBar(
-            self,
+            progress_row,
             height=18,
             fg_color=tm.get("bg_elevated"),
             progress_color=tm.get("accent"),
@@ -300,8 +302,7 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
             corner_radius=4,
         )
         self.progress_bar.set(0)
-        # pady bas = 12 pour alignement visuel avec le LogPanel à gauche.
-        self.progress_bar.pack(fill="x", padx=12, pady=(0, 12))
+        self.progress_bar.pack(side="left", fill="x", expand=True)
 
     def _wire_save_in_origin_toggle(self) -> None:
         """Disable the entry + browse button when "save in origin" is on."""
