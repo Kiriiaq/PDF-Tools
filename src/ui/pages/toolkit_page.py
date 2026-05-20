@@ -164,50 +164,63 @@ class ToolkitPage(BasePage):
         )
         title.pack(side="left")
 
-        # Operations by category — descriptions courtes pour les tooltips
-        # (les details detailles vivent dans _get_operation_info).
+        # Operations by category — découpage sémantique en 6 catégories.
+        # Chaque opération apparaît dans la catégorie qui décrit le plus
+        # fidèlement son INTENTION (pas son implémentation technique).
+        # Exemples :
+        #   - extract_pages : extrait du contenu -> Extraire (pas Organiser)
+        #   - pdf_to_excel  : extrait des tables -> Extraire (pas Convertir)
+        #   - watermark_*   : marque visuel/identifie -> Marquer (pas Sécuriser)
         self.operations = {
             "Organiser": [
+                # Manipulation des pages d'un PDF (combiner / découper / réordonner)
                 ("merge", "Fusionner", "Combiner plusieurs PDFs en un seul"),
-                ("split", "Diviser", "Séparer un PDF en plusieurs fichiers"),
+                ("split", "Diviser", "Séparer un PDF en plusieurs fichiers (par nombre de pages)"),
                 ("split_by_bookmarks", "Diviser par signets", "Découpe selon la table des matières (1 chapitre = 1 PDF)"),
                 ("split_by_size", "Diviser par taille", "Découpe en parties de taille maximale (idéal e-mail)"),
                 ("split_by_pattern", "Diviser par motif", "Découpe à chaque page où un motif texte apparaît"),
-                ("nup_imposition", "Imposition N-up", "Plusieurs pages source sur 1 feuille (économie d'encre)"),
-                ("booklet", "Livret (brochure)", "Réimposition pour reliure recto-verso et pliage central"),
                 ("reorder", "Réorganiser", "Modifier l'ordre des pages d'un seul PDF"),
-                ("extract_pages", "Extraire pages", "Extraire des pages spécifiques"),
                 ("remove_pages", "Supprimer pages", "Retirer des pages"),
                 ("rotate", "Rotation", "Pivoter des pages"),
+                ("nup_imposition", "Imposition N-up", "Plusieurs pages source sur 1 feuille (économie d'encre)"),
+                ("booklet", "Livret (brochure)", "Réimposition pour reliure recto-verso et pliage central"),
+            ],
+            "Extraire": [
+                # Sortir du contenu du PDF (pages, images, texte, tables, champs)
+                ("extract_pages", "Extraire pages", "Extraire des pages spécifiques vers un nouveau PDF"),
+                ("extract_images", "Extraire images", "Extraire les images intégrées au PDF"),
+                ("extract_text", "Extraire texte", "Extraire le contenu textuel"),
+                ("pdf_to_excel", "Extraire tables (Excel)", "Détection et extraction des tableaux vers .xlsx multi-feuilles"),
+                ("extract_forms", "Champs formulaire", "Extraire les valeurs des champs AcroForm"),
+            ],
+            "Convertir": [
+                # Changer le format global du document
+                ("pdf_to_images", "PDF vers images", "Convertir chaque page en image PNG/JPG"),
+                ("images_to_pdf", "Images vers PDF", "Créer un PDF depuis des images"),
+                ("pdf_to_markdown", "PDF vers Markdown", "Conversion structurée (Obsidian / Notion / LLM)"),
+                ("pdf_to_pdfa", "PDF vers PDF/A", "Archivage long terme (norme ISO 19005)"),
+                ("pdf_to_word", "PDF vers Word", "Convertir en document Word (.docx)"),
+                ("pdf_to_pptx", "PDF vers PPT", "Convertir en présentation (.pptx)"),
+                ("excel_to_pdf", "Excel vers PDF", "Convertir un classeur Excel en PDF"),
+                ("web_to_pdf", "Web vers PDF", "Capturer une page web en PDF"),
             ],
             "Optimiser": [
+                # Qualité, taille, lisibilité, intégrité
                 ("compress", "Compresser", "Réduire la taille du fichier"),
                 ("ocr", "OCR", "Rendre cherchable un PDF scanné (Tesseract requis)"),
                 ("repair", "Réparer", "Tenter de réparer un PDF corrompu"),
-                ("pdf_info", "Info PDF", "Analyser le contenu du PDF"),
+                ("pdf_info", "Info PDF", "Analyser le contenu et les métadonnées du PDF"),
             ],
-            "Convertir": [
-                ("pdf_to_images", "PDF vers images", "Convertir les pages en images"),
-                ("images_to_pdf", "Images vers PDF", "Créer un PDF depuis des images"),
-                ("pdf_to_excel", "PDF vers Excel", "Extraction des tables vers classeur multi-feuilles"),
-                ("pdf_to_markdown", "PDF vers Markdown", "Conversion structurée (Obsidian / Notion / LLM)"),
-                ("pdf_to_pdfa", "PDF vers PDF/A", "Archivage long terme (norme ISO 19005)"),
-                ("pdf_to_word", "PDF vers Word", "Convertir en document Word"),
-                ("pdf_to_pptx", "PDF vers PPT", "Convertir en présentation"),
-                ("excel_to_pdf", "Excel vers PDF", "Convertir Excel en PDF"),
-                ("web_to_pdf", "Web vers PDF", "Convertir une page web"),
+            "Sécuriser": [
+                # Chiffrement / protection par mot de passe
+                ("protect", "Protéger", "Chiffrer avec un mot de passe"),
+                ("unlock", "Déverrouiller", "Retirer la protection (avec le bon mot de passe)"),
             ],
-            "Extraire": [
-                ("extract_images", "Extraire images", "Extraire les images du PDF"),
-                ("extract_text", "Extraire texte", "Extraire le contenu textuel"),
-                ("extract_forms", "Champs formulaire", "Extraire les champs de formulaire"),
-            ],
-            "Securiser": [
-                ("protect", "Protéger", "Ajouter un mot de passe"),
-                ("unlock", "Déverrouiller", "Retirer la protection"),
-                ("watermark", "Filigrane texte", "Ajouter un filigrane texte"),
+            "Marquer": [
+                # Marquage visible (filigranes) ou invisible (métadonnées)
+                ("watermark", "Filigrane texte", "Ajouter un filigrane texte sur chaque page"),
                 ("watermark_image", "Filigrane image", "Logo avec ancrage, échelle, mode mosaïque"),
-                ("watermark_remove", "Retirer filigrane", "Mode sûr ou heuristique"),
+                ("watermark_remove", "Retirer filigrane", "Mode sûr (filigranes PDF Tools) ou heuristique"),
                 ("metadata", "Métadonnées", "Modifier titre, auteur, sujet, mots-clés"),
                 ("xmp_metadata", "Métadonnées XMP", "Dublin Core + licences Creative Commons"),
             ],
