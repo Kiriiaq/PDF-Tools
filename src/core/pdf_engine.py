@@ -457,24 +457,78 @@ class PDFEngine:
     # ==================== Merge & Split ====================
 
     def merge_pdfs(self, paths: list[str], output_path: str) -> bool:
-        """Merge multiple PDFs into one."""
+        """Fusionne plusieurs PDFs en un seul.
+
+        Robustesse : chaque source est ouverte individuellement avec
+        gestion d'exception. Les fichiers chiffrés / corrompus / vides
+        sont skippés avec un avertissement, et la fusion continue avec
+        les sources valides. Si aucune source n'est valide, retourne
+        False avec un message d'erreur clair.
+        """
         if FITZ_AVAILABLE:
             result = None
+            skipped: list[tuple[str, str]] = []
+            merged_count = 0
             try:
                 result = fitz.open()
 
                 for path in paths:
-                    doc = fitz.open(path)
+                    # Ouverture défensive : on attrape tout (chiffrement,
+                    # format invalide, fichier introuvable...) sans
+                    # casser la fusion globale.
                     try:
+                        doc = fitz.open(path)
+                    except Exception as open_err:
+                        skipped.append((path, f"ouverture impossible : {open_err}"))
+                        continue
+
+                    try:
+                        if doc.is_encrypted or doc.needs_pass:
+                            skipped.append((path, "PDF chiffré (déverrouillez-le d'abord)"))
+                            continue
+                        # Tester l'accès à page_count dans un try sépéré :
+                        # certains PDFs déclenchent l'exception PyMuPDF
+                        # 'returned a result with an exception set' à cet
+                        # appel précisément.
+                        try:
+                            n_pages = doc.page_count
+                        except Exception as pc_err:
+                            skipped.append((path, f"PDF corrompu : {pc_err}"))
+                            continue
+                        if n_pages == 0:
+                            skipped.append((path, "PDF vide (0 page)"))
+                            continue
+
                         result.insert_pdf(doc)
+                        merged_count += 1
                     finally:
                         doc.close()
 
+                # Aucun PDF valide à fusionner
+                if merged_count == 0:
+                    detail = "; ".join(f"{Path(p).name}: {r}" for p, r in skipped[:3])
+                    if len(skipped) > 3:
+                        detail += f" (+{len(skipped) - 3} autres)"
+                    self._set_error(
+                        f"Fusion impossible : aucun PDF valide parmi {len(paths)} source(s). {detail}"
+                    )
+                    return False
+
                 result.save(output_path)
-                self.logger.success(f"Merged {len(paths)} PDFs to: {output_path}", "PDFEngine")
+                if skipped:
+                    self.logger.warning(
+                        f"Fusion partielle : {merged_count} fusionné(s), {len(skipped)} ignoré(s)",
+                        "PDFEngine",
+                    )
+                    for p, reason in skipped:
+                        self.logger.warning(f"  Ignoré {Path(p).name} : {reason}", "PDFEngine")
+                self.logger.success(
+                    f"Fusionné {merged_count}/{len(paths)} PDF(s) vers : {output_path}",
+                    "PDFEngine",
+                )
                 return True
             except Exception as e:
-                self._set_error(f"Failed to merge PDFs: {e}")
+                self._set_error(f"Échec de la fusion : {e}")
                 return False
             finally:
                 if result:

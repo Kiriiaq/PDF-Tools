@@ -218,10 +218,9 @@ class ToolkitPage(BasePage):
             ],
             "Marquer": [
                 # Marquage visible (filigranes) ou invisible (métadonnées)
-                ("watermark", "Filigrane texte", "Ajouter un filigrane texte sur chaque page"),
-                ("watermark_image", "Filigrane image", "Logo avec ancrage, échelle, mode mosaïque"),
+                ("watermark", "Filigrane (texte ou image)", "Filigrane unifié : choisir texte OU logo image, avec ancrage / opacité / échelle / mosaïque"),
                 ("watermark_remove", "Retirer filigrane", "Mode sûr (filigranes PDF Tools) ou heuristique"),
-                ("metadata", "Métadonnées", "Modifier titre, auteur, sujet, mots-clés"),
+                ("metadata", "Métadonnées", "Modifier titre, auteur, sujet, mots-clés (créer un .pdf à part)"),
                 ("xmp_metadata", "Métadonnées XMP", "Dublin Core + licences Creative Commons"),
             ],
         }
@@ -848,44 +847,152 @@ class ToolkitPage(BasePage):
         ).pack(anchor="w")
 
     def _create_watermark_options(self) -> None:
-        """Create watermark options."""
-        ctk.CTkLabel(
-            self.specific_options_frame,
-            text="Texte du filigrane",
-            font=("Segoe UI", 12),
-            text_color=self.colors.text_primary,
-        ).pack(anchor="w", pady=(0, 4))
+        """Options de filigrane unifiees : TEXTE ou IMAGE selon le mode.
 
+        Refonte audit : on a fusionne 'watermark' (texte) et
+        'watermark_image' (image) en une seule operation avec un
+        bouton-radio Texte / Image. Toutes les autres options
+        (opacite, ancrage, echelle, rotation, mosaique) sont communes
+        et s'appliquent au mode actif.
+        """
+        from tkinter import filedialog
+
+        # ---- Choix du type ----
+        self._option_label("Type de filigrane").pack(anchor="w", pady=(0, 4))
+        self.watermark_kind = ctk.StringVar(value="Texte")
+        ctk.CTkSegmentedButton(
+            self.specific_options_frame,
+            values=["Texte", "Image"],
+            variable=self.watermark_kind,
+            selected_color=self.colors.primary,
+            command=lambda _v: self._refresh_watermark_subframe(),
+        ).pack(fill="x", pady=(0, 12))
+
+        # ---- Sous-cadres TEXTE / IMAGE (l'un est cache selon le mode) ----
+        self._wm_text_frame = ctk.CTkFrame(self.specific_options_frame, fg_color="transparent")
+        self._wm_image_frame = ctk.CTkFrame(self.specific_options_frame, fg_color="transparent")
+
+        # ===== Sous-cadre TEXTE =====
         self.watermark_text = ctk.StringVar(value="CONFIDENTIEL")
-        ctk.CTkEntry(
-            self.specific_options_frame,
-            textvariable=self.watermark_text,
-            fg_color=self.colors.bg_light,
-            border_color=self.colors.border,
-            text_color=self.colors.text_primary,
-            placeholder_text="ex: CONFIDENTIEL, BROUILLON",
-        ).pack(fill="x", pady=(0, 2))
-
         ctk.CTkLabel(
-            self.specific_options_frame,
-            text="Exemples : CONFIDENTIEL, BROUILLON, COPIE",
-            font=("Segoe UI", 10),
-            text_color=self.colors.text_muted,
-        ).pack(anchor="w", pady=(0, 12))
-
-        ctk.CTkLabel(
-            self.specific_options_frame, text="Opacite", font=("Segoe UI", 12), text_color=self.colors.text_primary
+            self._wm_text_frame, text="Texte à imprimer",
+            font=("Segoe UI", 12, "bold"), text_color=self.colors.text_primary,
         ).pack(anchor="w", pady=(0, 4))
+        ctk.CTkEntry(
+            self._wm_text_frame, textvariable=self.watermark_text,
+            placeholder_text="CONFIDENTIEL, BROUILLON, COPIE, EBAUCHE...",
+        ).pack(fill="x", pady=(0, 4))
+        ctk.CTkLabel(
+            self._wm_text_frame,
+            text="Exemples : CONFIDENTIEL · BROUILLON · COPIE · NE PAS DIFFUSER",
+            font=("Segoe UI", 10), text_color=self.colors.text_muted,
+        ).pack(anchor="w", pady=(0, 8))
 
+        # ===== Sous-cadre IMAGE =====
+        self.watermark_image_path = ctk.StringVar(value="")
+        ctk.CTkLabel(
+            self._wm_image_frame, text="Image (PNG/JPG)",
+            font=("Segoe UI", 12, "bold"), text_color=self.colors.text_primary,
+        ).pack(anchor="w", pady=(0, 4))
+        img_row = ctk.CTkFrame(self._wm_image_frame, fg_color="transparent")
+        img_row.pack(fill="x", pady=(0, 4))
+        ctk.CTkEntry(
+            img_row, textvariable=self.watermark_image_path,
+            placeholder_text="Cliquer sur ... pour choisir un fichier",
+        ).pack(side="left", fill="x", expand=True, padx=(0, 4))
+
+        def _pick():
+            p = filedialog.askopenfilename(
+                filetypes=[("Images", "*.png *.jpg *.jpeg"), ("Tous", "*.*")]
+            )
+            if p:
+                self.watermark_image_path.set(p)
+        ctk.CTkButton(img_row, text="...", width=40, command=_pick).pack(side="left")
+
+        ctk.CTkLabel(
+            self._wm_image_frame,
+            text="PNG transparent recommandé pour les logos.",
+            font=("Segoe UI", 10), text_color=self.colors.text_muted,
+        ).pack(anchor="w", pady=(0, 8))
+
+        # ===== Options communes (s'appliquent aux deux modes) =====
+        self._option_label("Opacité").pack(anchor="w", pady=(8, 4))
         self.watermark_opacity = ctk.DoubleVar(value=0.3)
+        opacity_row = ctk.CTkFrame(self.specific_options_frame, fg_color="transparent")
+        opacity_row.pack(fill="x", pady=(0, 8))
         ctk.CTkSlider(
-            self.specific_options_frame,
-            from_=0.1,
-            to=1.0,
+            opacity_row, from_=0.1, to=1.0,
             variable=self.watermark_opacity,
-            fg_color=self.colors.bg_light,
             progress_color=self.colors.primary,
-        ).pack(fill="x")
+        ).pack(side="left", fill="x", expand=True, padx=(0, 8))
+        self._wm_opacity_label = ctk.CTkLabel(opacity_row, text="30 %", width=40)
+        self._wm_opacity_label.pack(side="left")
+        self.watermark_opacity.trace_add(
+            "write",
+            lambda *_: self._wm_opacity_label.configure(
+                text=f"{int(self.watermark_opacity.get() * 100)} %"
+            ),
+        )
+
+        # Ancrage (9 positions, FR -> EN interne)
+        self._option_label("Position sur la page").pack(anchor="w", pady=(8, 4))
+        ANCHORS_FR = {
+            "Haut-Gauche": "top-left", "Haut-Centre": "top-center", "Haut-Droite": "top-right",
+            "Milieu-Gauche": "middle-left", "Centre": "center", "Milieu-Droite": "middle-right",
+            "Bas-Gauche": "bottom-left", "Bas-Centre": "bottom-center", "Bas-Droite": "bottom-right",
+        }
+        self.watermark_anchor_display = ctk.StringVar(value="Centre")
+        self.watermark_anchor = ctk.StringVar(value="center")
+
+        def _sync_anchor(*_):
+            self.watermark_anchor.set(ANCHORS_FR[self.watermark_anchor_display.get()])
+        self.watermark_anchor_display.trace_add("write", _sync_anchor)
+
+        ctk.CTkOptionMenu(
+            self.specific_options_frame,
+            values=list(ANCHORS_FR.keys()),
+            variable=self.watermark_anchor_display,
+        ).pack(anchor="w", pady=(0, 8))
+
+        # Rotation
+        self._option_label("Rotation").pack(anchor="w", pady=(8, 4))
+        self.watermark_rotation = ctk.StringVar(value="45")
+        ctk.CTkSegmentedButton(
+            self.specific_options_frame, values=["0", "45", "90", "180", "270"],
+            variable=self.watermark_rotation, selected_color=self.colors.primary,
+        ).pack(fill="x", pady=(0, 8))
+
+        # Échelle (uniquement utile pour mode image)
+        self._option_label("Échelle (proportion de la largeur de la page)").pack(anchor="w", pady=(8, 4))
+        self.watermark_scale = ctk.DoubleVar(value=0.5)
+        ctk.CTkEntry(
+            self.specific_options_frame, textvariable=self.watermark_scale, width=80,
+        ).pack(anchor="w", pady=(0, 8))
+
+        # Mode mosaïque (répète sur toute la page)
+        self.watermark_tile = ctk.BooleanVar(value=False)
+        ctk.CTkCheckBox(
+            self.specific_options_frame,
+            text="Mode mosaïque (répétition motif anti-copie)",
+            variable=self.watermark_tile,
+        ).pack(anchor="w", pady=(8, 0))
+
+        # Afficher le bon sous-cadre au démarrage
+        self._refresh_watermark_subframe()
+
+    def _refresh_watermark_subframe(self) -> None:
+        """Affiche le bon sous-cadre TEXTE ou IMAGE selon le toggle."""
+        if not hasattr(self, "_wm_text_frame"):
+            return
+        kind = self.watermark_kind.get()
+        if kind == "Texte":
+            self._wm_image_frame.pack_forget()
+            self._wm_text_frame.pack(fill="x", before=self._wm_image_frame if self._wm_image_frame.winfo_ismapped() else None)
+            # Toujours pack en haut (idempotent)
+            self._wm_text_frame.pack(fill="x", pady=(0, 4))
+        else:
+            self._wm_text_frame.pack_forget()
+            self._wm_image_frame.pack(fill="x", pady=(0, 4))
 
     def _create_metadata_options(self) -> None:
         """Create metadata options.
@@ -1078,9 +1185,15 @@ class ToolkitPage(BasePage):
         grab("owner_password")
         # Unlock
         grab("current_password")
-        # Watermark
+        # Watermark — unifie (texte + image dans une seule op)
         grab("watermark_text")
         grab("watermark_opacity", float)
+        grab("watermark_kind")
+        grab("watermark_rotation")
+        grab("watermark_anchor")
+        grab("watermark_scale", float)
+        grab("watermark_tile", bool)
+        grab("watermark_image_path")
         # PDF -> images
         grab("image_format")
         grab("dpi", int)
@@ -1612,12 +1725,36 @@ class ToolkitPage(BasePage):
             password=ctx.options.get("current_password", ""),
         )
 
-    def _handle_watermark(self, ctx: _OpContext) -> OperationResult:
+    def _handle_watermark(self, ctx: _OpContext) -> OperationResult | None:
+        """Filigrane unifie : route vers texte OU image selon le toggle."""
+        kind = ctx.options.get("watermark_kind", "Texte")
+        out_path = os.path.join(ctx.output_dir, f"{ctx.base_name}_watermarked.pdf")
+
+        if kind == "Image":
+            image_path = (ctx.options.get("watermark_image_path") or "").strip()
+            if not image_path:
+                self.log_error("Filigrane Image : sélectionnez d'abord une image (PNG/JPG).")
+                return None
+            return self.toolkit.add_image_watermark(
+                ctx.file_path, out_path, image_path,
+                anchor=ctx.options.get("watermark_anchor", "center"),
+                scale=float(ctx.options.get("watermark_scale", 0.5)),
+                opacity=float(ctx.options.get("watermark_opacity", 0.3)),
+                rotation=int(ctx.options.get("watermark_rotation", "0") or 0),
+                tile=bool(ctx.options.get("watermark_tile", False)),
+            )
+
+        # Mode Texte
+        text = (ctx.options.get("watermark_text") or "").strip()
+        if not text:
+            self.log_error("Filigrane Texte : saisissez d'abord un texte.")
+            return None
         return self.toolkit.add_watermark(
-            ctx.file_path,
-            os.path.join(ctx.output_dir, f"{ctx.base_name}_watermarked.pdf"),
-            text=ctx.options.get("watermark_text", "CONFIDENTIEL"),
+            ctx.file_path, out_path,
+            text=text,
             opacity=float(ctx.options.get("watermark_opacity", 0.3)),
+            rotation=int(ctx.options.get("watermark_rotation", "45") or 45),
+            position=ctx.options.get("watermark_anchor", "center"),
         )
 
     def _handle_rotate(self, ctx: _OpContext) -> OperationResult:
@@ -1732,11 +1869,17 @@ class ToolkitPage(BasePage):
         # Note : la vérification Tesseract est faite UNE SEULE FOIS dans
         # _check_optional_deps_for_operation (avant le batch), pas ici
         # (sinon multi-workers logueraient en doublon).
+        out_pdf = os.path.join(ctx.output_dir, f"{ctx.base_name}_ocr.pdf")
+        out_txt = (
+            os.path.join(ctx.output_dir, f"{ctx.base_name}_ocr.txt")
+            if ctx.options.get("ocr_export_txt", True) else None
+        )
         return self.toolkit.ocr_pdf(
             ctx.file_path,
-            os.path.join(ctx.output_dir, f"{ctx.base_name}_ocr.pdf"),
+            out_pdf,
             langs=ctx.options.get("ocr_langs", "fra+eng"),
             dpi=int(ctx.options.get("ocr_dpi", 300)),
+            text_output_path=out_txt,
         )
 
     def _handle_pdf_to_excel(self, ctx: _OpContext) -> OperationResult:
@@ -2623,19 +2766,33 @@ class ToolkitPage(BasePage):
             "pour les scans dégradés."
         ).pack(anchor="w", pady=(4, 8))
 
-        # ---- Sortie texte (.txt) optionnelle ----
-        self.ocr_export_txt = ctk.BooleanVar(value=False)
+        # ---- Sortie texte (.txt) ----
+        # Active par defaut maintenant : la plupart des utilisateurs
+        # veulent recuperer le texte reconnu en plus du PDF cherchable.
+        self.ocr_export_txt = ctk.BooleanVar(value=True)
         ctk.CTkCheckBox(
             self.specific_options_frame,
-            text="Aussi exporter le texte reconnu (.txt)",
+            text="Aussi exporter le texte reconnu dans un fichier .txt",
             variable=self.ocr_export_txt,
             fg_color=self.colors.primary,
             font=("Segoe UI", 11),
         ).pack(anchor="w", pady=(4, 0))
         self._option_hint(
-            "En plus du PDF cherchable, génère un fichier .txt contenant "
-            "le texte brut (1 section par page). Utile pour analyse, "
-            "indexation, copier-coller rapide."
+            "Le PDF de sortie reste cherchable (couche texte invisible "
+            "intégrée dans chaque page). En plus, un fichier {nom}_ocr.txt "
+            "est créé à côté avec le texte brut séparé par « --- Page N ---»."
+        ).pack(anchor="w", pady=(4, 8))
+
+        # Info pédagogique : confirmer l'intégration dans l'image
+        ctk.CTkLabel(
+            self.specific_options_frame,
+            text="ℹ️ Le texte est intégré comme un calque INVISIBLE sur chaque page : "
+                 "le rendu visuel d'origine est conservé à 100 %, mais la sélection "
+                 "et la recherche fonctionnent.",
+            font=("Segoe UI", 10, "italic"),
+            text_color=self.colors.text_muted,
+            wraplength=380,
+            justify="left",
         ).pack(anchor="w", pady=(4, 0))
 
     def _check_tesseract_installation(self, silent: bool = False) -> bool:
@@ -2710,20 +2867,30 @@ class ToolkitPage(BasePage):
         ).pack(anchor="w")
 
     def _create_pdf_to_markdown_options(self) -> None:
-        """T3 — Options PDF -> Markdown."""
+        """Options PDF -> Markdown (1 seul fichier .md par PDF)."""
+        ctk.CTkLabel(
+            self.specific_options_frame,
+            text="Un seul fichier .md est produit par PDF",
+            font=("Segoe UI", 11, "italic"),
+            text_color=self.colors.text_muted,
+        ).pack(anchor="w", pady=(0, 8))
+
         self.md_images = ctk.BooleanVar(value=False)
         ctk.CTkCheckBox(
-            self.specific_options_frame, text="Extraire les images vers _assets/",
+            self.specific_options_frame,
+            text="Extraire aussi les images (dossier _assets/ à côté du .md)",
             variable=self.md_images,
         ).pack(anchor="w", pady=(0, 6))
+
+        # md_chunks était une option pour générer 1 .md par page : source
+        # de confusion (l'utilisateur s'attend à 1 fichier par PDF).
+        # Désactivé en interne par défaut (md_chunks=False).
         self.md_chunks = ctk.BooleanVar(value=False)
-        ctk.CTkCheckBox(
-            self.specific_options_frame, text="Un fichier .md par page",
-            variable=self.md_chunks,
-        ).pack(anchor="w")
+
         self._option_hint(
-            "Conversion structurée via pymupdf4llm. Sans extraction d'images, "
-            "le Markdown est léger — idéal pour LLM / pipelines IA."
+            "Conversion structurée via pymupdf4llm. Titres, listes, tableaux "
+            "et liens sont préservés. Sans extraction d'images, le Markdown "
+            "est léger — idéal pour LLM / pipelines IA."
         ).pack(anchor="w", pady=(8, 0))
 
     def _create_pdf_to_pdfa_options(self) -> None:

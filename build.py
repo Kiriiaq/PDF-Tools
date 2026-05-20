@@ -97,6 +97,10 @@ HIDDEN_IMPORTS = [
     "pytesseract",
     "pdf2image",
     "pdfkit",
+    # lxml requis par pdf2docx (PDF -> Word), python-docx et python-pptx
+    "lxml",
+    "lxml.etree",
+    "lxml._elementpath",
 ]
 
 # Excluded by default for both profiles -- these libs are NOT used by the
@@ -113,8 +117,10 @@ EXCLUDE_MODULES = [
     # IDE / notebooks
     "rich", "IPython", "notebook", "jupyter",
     # Heavy pandas optional deps
+    # Note : ``lxml`` était dans cette liste mais a été retiré car
+    # requis par pdf2docx (PDF -> Word). Promu en HIDDEN_IMPORTS.
     "pyarrow", "numba", "llvmlite", "sqlalchemy",
-    "pydantic", "fsspec", "lxml", "pygments",
+    "pydantic", "fsspec", "pygments",
 ]
 
 # Always-excluded (test / dev / packaging tooling)

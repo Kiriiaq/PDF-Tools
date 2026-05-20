@@ -840,14 +840,20 @@ class PDFToolkit:
     def pdf_to_word(
         self, input_path: str, output_path: str, progress_callback: Callable[[float, str], None] | None = None
     ) -> OperationResult:
-        """Convert PDF to Word document (DOCX)."""
+        """Convertit un PDF en document Word (.docx)."""
         result = OperationResult(success=False, operation=OperationType.PDF_TO_WORD, input_files=[input_path])
+
+        # Pre-check : PDF chiffre ou invalide ?
+        diag = self._diagnose_pdf_issue(input_path)
+        if "chiffré" in diag.lower() or "corrompu" in diag.lower() or "invalide" in diag.lower():
+            result.error = diag
+            return result
 
         try:
             if progress_callback:
-                progress_callback(0, "Converting to Word...")
+                progress_callback(0, "Conversion vers Word...")
 
-            # Try pdf2docx first
+            # Try pdf2docx first (mise en page fidele)
             try:
                 from pdf2docx import Converter
 
@@ -856,32 +862,41 @@ class PDFToolkit:
                 cv.close()
                 result.success = True
                 result.output_files = [output_path]
-                result.message = "Converted to Word successfully"
+                result.message = "Conversion Word réussie (mise en page fidèle)"
             except ImportError:
-                # Fallback: extract text and create simple docx
+                # Fallback : extrait le texte et cree un .docx simple
                 try:
                     from docx import Document
 
                     doc = Document()
                     text = self.engine.extract_text(input_path)
 
-                    for paragraph in text.split("\\n\\n"):
+                    for paragraph in text.split("\n\n"):
                         if paragraph.strip():
                             doc.add_paragraph(paragraph.strip())
 
                     doc.save(output_path)
                     result.success = True
                     result.output_files = [output_path]
-                    result.message = "Converted to Word (text only)"
+                    result.message = "Conversion Word (texte seul, sans mise en page)"
                 except ImportError:
-                    result.error = "pdf2docx or python-docx required for Word conversion"
+                    result.error = (
+                        "Conversion Word indisponible : pdf2docx ou python-docx requis "
+                        "(`pip install pdf2docx python-docx`)."
+                    )
 
             if progress_callback:
-                progress_callback(100, "Conversion complete")
+                progress_callback(100, "Conversion terminée")
 
         except Exception as e:
-            result.error = str(e)
-            self.logger.error(f"PDF to Word failed: {e}", "Toolkit")
+            msg = str(e)
+            if "invalid password" in msg.lower() or "encrypted" in msg.lower():
+                result.error = "PDF chiffré : déverrouillez-le d'abord (Sécuriser puis Déverrouiller)"
+            elif "lxml" in msg.lower():
+                result.error = "Module lxml manquant (`pip install lxml`) — requis par pdf2docx"
+            else:
+                result.error = msg
+            self.logger.error(f"PDF vers Word — {result.error}", "Toolkit")
 
         return result
 
@@ -1422,14 +1437,19 @@ class PDFToolkit:
         langs: str = "fra+eng",
         dpi: int = 300,
         force: bool = False,
+        text_output_path: str | None = None,
         progress_callback: Callable[[float, str], None] | None = None,
         is_cancelled: Callable[[], bool] | None = None,
     ) -> OperationResult:
-        """T1 — OCR un PDF scanne via Tesseract.
+        """OCR un PDF scanne via Tesseract.
 
         Ajoute un calque texte invisible sur les pages images-only,
         rendant le PDF cherchable. Necessite Tesseract + Poppler
         installes au niveau OS.
+
+        Args:
+            text_output_path: si fourni, ecrit aussi le texte reconnu
+                dans ce fichier .txt (1 section par page).
         """
         result = OperationResult(success=False, operation=OperationType.OCR, input_files=[input_path])
         try:
@@ -1441,12 +1461,16 @@ class PDFToolkit:
                 langs=langs,
                 dpi=dpi,
                 force=force,
+                text_output_path=text_output_path,
                 progress_callback=progress_callback,
                 is_cancelled=is_cancelled,
             )
             if ocr_result.success:
                 result.success = True
-                result.output_files = [output_path]
+                out_files = [output_path]
+                if text_output_path and Path(text_output_path).exists():
+                    out_files.append(text_output_path)
+                result.output_files = out_files
                 result.message = f"OCR : {ocr_result.pages_processed} page(s) traitée(s)"
                 result.details = {
                     "pages_processed": ocr_result.pages_processed,
