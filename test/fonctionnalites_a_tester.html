@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF Tools Pro — Fonctionnalités à tester</title>
+<style>
+  :root {
+    --bg: #f7f8fa; --card: #fff; --border: #d8dde3;
+    --fg: #1f2937; --muted: #6b7280;
+    --accent: #1f4e78; --accent-soft: #e3eaf0;
+    --done: #047857; --done-bg: #ecfdf5;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+    background: var(--bg); color: var(--fg);
+    line-height: 1.5; font-size: 14px;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 32px 24px; }
+  header.top {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 28px;
+    margin-bottom: 24px;
+  }
+  header.top h1 { margin: 0 0 6px; font-size: 22px; color: var(--accent); }
+  header.top p { margin: 0; color: var(--muted); font-size: 13px; }
+  .stats {
+    display: flex; gap: 24px; margin-top: 12px;
+    padding-top: 12px; border-top: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .stats strong { color: var(--accent); font-size: 18px; }
+  .stats .done strong { color: var(--done); }
+
+  .module {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 16px;
+    overflow: hidden;
+  }
+  .module-header {
+    background: var(--accent);
+    color: white;
+    padding: 10px 18px;
+    font-weight: 600;
+    font-size: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .module-count {
+    font-size: 12px;
+    opacity: 0.85;
+    font-weight: normal;
+  }
+  ol.features {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  ol.features li {
+    display: flex;
+    align-items: center;
+    padding: 8px 18px;
+    border-bottom: 1px solid #f1f2f4;
+    cursor: pointer;
+    transition: background 0.1s ease;
+  }
+  ol.features li:last-child { border-bottom: none; }
+  ol.features li:hover { background: var(--accent-soft); }
+  ol.features li.done {
+    background: var(--done-bg);
+  }
+  ol.features li.done .name {
+    text-decoration: line-through;
+    color: var(--muted);
+  }
+  .num {
+    display: inline-block;
+    width: 32px;
+    color: var(--muted);
+    font-family: "SF Mono", Consolas, monospace;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: right;
+    margin-right: 12px;
+  }
+  .check {
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    border: 2px solid var(--border);
+    border-radius: 4px;
+    margin-right: 12px;
+    flex-shrink: 0;
+    position: relative;
+    transition: all 0.15s ease;
+  }
+  li.done .check {
+    background: var(--done);
+    border-color: var(--done);
+  }
+  li.done .check::after {
+    content: "✓";
+    color: white;
+    font-size: 13px;
+    font-weight: bold;
+    position: absolute;
+    top: -2px;
+    left: 2px;
+  }
+  .name {
+    flex: 1;
+    font-weight: 500;
+  }
+  .toolbar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+  .btn {
+    padding: 7px 14px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--fg);
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 12px;
+  }
+  .btn:hover { background: var(--accent-soft); border-color: var(--accent); }
+  @media print {
+    body { background: white; }
+    .toolbar { display: none; }
+    ol.features li { break-inside: avoid; }
+    .module { break-inside: avoid; }
+    li.done .check { background: black; border-color: black; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <h1>📋 PDF Tools Pro — Fonctionnalités à tester</h1>
+  <p>Liste condensée des 50 fonctionnalités principales. Clic sur une ligne = marquer comme testée.</p>
+  <div class="stats">
+    <div>Total : <strong id="stat-total">0</strong></div>
+    <div class="done">Testées : <strong id="stat-done">0</strong></div>
+    <div>Restantes : <strong id="stat-todo">0</strong></div>
+    <div>Avancement : <strong id="stat-rate">0 %</strong></div>
+  </div>
+</header>
+
+<div class="toolbar">
+  <button class="btn" onclick="resetAll()">♻️ Tout décocher</button>
+  <button class="btn" onclick="checkAll()">✓ Tout cocher</button>
+  <button class="btn" onclick="window.print()">🖨️ Imprimer</button>
+</div>
+
+<main id="modules"></main>
+
+</div>
+
+<script>
+'use strict';
+
+const STORAGE_KEY = "pdftoolspro_features_tracker_v1";
+
+const FEATURES = {
+  "🧭 Navigation": [
+    "Barre latérale (sidebar)",
+    "Raccourcis Ctrl+1 à Ctrl+6",
+    "Glisser-déposer de fichiers PDF",
+    "Panneau destination (parcourir, exécuter, annuler)",
+  ],
+  "🧰 Boîte à outils — Organiser": [
+    "Fusionner plusieurs PDFs",
+    "Diviser un PDF (pages par fichier)",
+    "Diviser par signets (table des matières)",
+    "Diviser par taille maximale",
+    "Diviser par motif (regex)",
+    "Imposition N-up (économie d'encre)",
+    "Livret / brochure pliée",
+    "Réorganiser les pages",
+    "Extraire pages",
+    "Supprimer pages",
+    "Rotation",
+  ],
+  "🧰 Boîte à outils — Optimiser": [
+    "Compresser",
+    "OCR (Tesseract)",
+    "Réparer un PDF corrompu",
+    "Info PDF (analyse)",
+  ],
+  "🧰 Boîte à outils — Convertir": [
+    "PDF → Images",
+    "Images → PDF",
+    "PDF → Excel (extraction tables)",
+    "PDF → Markdown",
+    "PDF → PDF/A (archivage ISO)",
+    "PDF → Word",
+    "PDF → PowerPoint",
+    "Excel → PDF",
+    "Web → PDF",
+  ],
+  "🧰 Boîte à outils — Extraire": [
+    "Extraire images",
+    "Extraire texte",
+    "Extraire champs de formulaire",
+  ],
+  "🧰 Boîte à outils — Sécuriser": [
+    "Protéger par mot de passe",
+    "Déverrouiller",
+    "Filigrane texte",
+    "Filigrane image (logo)",
+    "Retirer filigrane",
+    "Métadonnées (titre, auteur, sujet)",
+    "Métadonnées XMP (Dublin Core, CC)",
+  ],
+  "📤 Extracteur d'annotations": [
+    "Export Excel (.xlsx)",
+    "Export Markdown (Obsidian / Notion)",
+    "Filtres par auteur et motif",
+  ],
+  "🖍️ Surligneur": [
+    "Liste manuelle de mots",
+    "4 styles (surligner, souligner, barrer, onduler)",
+    "Profils prédéfinis (académique, juridique, médical)",
+    "Détection automatique d'entités (NER)",
+    "Import depuis Excel/CSV",
+  ],
+  "📝 Annotateur": [
+    "Note simple (popup)",
+    "Tampon",
+    "Notes ancrées à un mot/regex",
+    "Annotations en lot depuis CSV",
+    "Remplissage formulaire en masse",
+  ],
+  "🏷️ Renommeur": [
+    "Modèle de nom avec variables",
+    "Enrichissement CrossRef (via DOI)",
+    "Mode arborescence (sous-dossiers)",
+    "Export bibliographique (BibTeX, RIS, CSL-JSON)",
+  ],
+};
+
+let state = { done: {} };
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) state = JSON.parse(raw);
+  } catch (e) {}
+}
+
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+}
+
+function render() {
+  const container = document.getElementById("modules");
+  container.innerHTML = "";
+
+  let counter = 0;
+  let total = 0;
+  let done = 0;
+
+  for (const [mod, feats] of Object.entries(FEATURES)) {
+    const div = document.createElement("div");
+    div.className = "module";
+    div.innerHTML = `
+      <div class="module-header">
+        <span>${mod}</span>
+        <span class="module-count">${feats.length}</span>
+      </div>
+      <ol class="features"></ol>
+    `;
+    const ol = div.querySelector("ol");
+    for (const feat of feats) {
+      counter++;
+      total++;
+      const id = `feat-${counter}`;
+      const isDone = !!state.done[id];
+      if (isDone) done++;
+      const li = document.createElement("li");
+      li.className = isDone ? "done" : "";
+      li.dataset.id = id;
+      li.innerHTML = `
+        <span class="num">${String(counter).padStart(2, "0")}</span>
+        <span class="check"></span>
+        <span class="name">${feat}</span>
+      `;
+      li.addEventListener("click", () => toggle(id));
+      ol.appendChild(li);
+    }
+    container.appendChild(div);
+  }
+
+  document.getElementById("stat-total").textContent = total;
+  document.getElementById("stat-done").textContent = done;
+  document.getElementById("stat-todo").textContent = total - done;
+  document.getElementById("stat-rate").textContent =
+    total ? `${Math.round((100 * done) / total)} %` : "0 %";
+}
+
+function toggle(id) {
+  state.done[id] = !state.done[id];
+  if (!state.done[id]) delete state.done[id];
+  saveState();
+  render();
+}
+
+function resetAll() {
+  if (!confirm("Tout décocher ?")) return;
+  state.done = {};
+  saveState();
+  render();
+}
+
+function checkAll() {
+  // Compte le nombre total
+  let n = 0;
+  for (const feats of Object.values(FEATURES)) n += feats.length;
+  for (let i = 1; i <= n; i++) state.done[`feat-${i}`] = true;
+  saveState();
+  render();
+}
+
+loadState();
+render();
+</script>
+</body>
+</html>
