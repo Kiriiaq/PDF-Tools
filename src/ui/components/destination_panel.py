@@ -274,21 +274,10 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
         self.hint_label.pack(fill="x", padx=12, pady=(0, 6))
 
         # --- Progress ----------------------------------------------------
-        # Lot 1.1 (audit vocal #2) : retrait du libellé "Progression"
-        # statique au-dessus de la barre -- l'étiquette dynamique sous
-        # la barre ("Prêt — 0 %", "Traitement de X.pdf — 47 %", ...)
-        # nomme déjà la zone, le titre était redondant.
-        self.progress_bar = ctk.CTkProgressBar(
-            self,
-            height=18,
-            fg_color=tm.get("bg_elevated"),
-            progress_color=tm.get("accent"),
-            border_width=1,
-            border_color=tm.get("border"),
-            corner_radius=4,
-        )
-        self.progress_bar.set(0)
-        self.progress_bar.pack(fill="x", padx=12, pady=(8, 4))
+        # Ordre visuel : étiquette AU-DESSUS, barre EN BAS — afin que la
+        # barre de progression s'aligne avec la fin du textbox du
+        # LogPanel à gauche (les deux finissent à 12 px du bord
+        # inférieur du panel).
 
         # Le libelle dynamique inclut explicitement "0%" pour donner un
         # point d'ancrage textuel quand la barre reste subtile.
@@ -299,7 +288,20 @@ class DestinationPanel(Themeable, ctk.CTkFrame):
             text_color=tm.get("text_primary"),
             anchor="w",
         )
-        self.progress_label.pack(fill="x", padx=12, pady=(0, 10))
+        self.progress_label.pack(fill="x", padx=12, pady=(8, 4))
+
+        self.progress_bar = ctk.CTkProgressBar(
+            self,
+            height=18,
+            fg_color=tm.get("bg_elevated"),
+            progress_color=tm.get("accent"),
+            border_width=1,
+            border_color=tm.get("border"),
+            corner_radius=4,
+        )
+        self.progress_bar.set(0)
+        # pady bas = 12 pour alignement visuel avec le LogPanel à gauche.
+        self.progress_bar.pack(fill="x", padx=12, pady=(0, 12))
 
     def _wire_save_in_origin_toggle(self) -> None:
         """Disable the entry + browse button when "save in origin" is on."""
