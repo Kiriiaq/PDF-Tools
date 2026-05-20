@@ -80,6 +80,23 @@ HIDDEN_IMPORTS = [
     "tkinter", "tkinter.filedialog", "tkinter.messagebox", "_tkinter",
     # customtkinter dependency
     "packaging", "packaging.version", "packaging.requirements",
+    # Audit Lot — modules optionnels désormais installés et bundle-és :
+    #   PDF/A, XMP -> pikepdf
+    #   PDF -> Excel (tables) -> pdfplumber
+    #   PDF -> Markdown -> pymupdf4llm
+    #   PDF -> Word -> pdf2docx (mise en page fidèle) ou docx (fallback texte)
+    #   PDF -> PowerPoint -> pptx
+    #   OCR -> pytesseract + pdf2image (Tesseract.exe externe)
+    #   Web -> PDF -> pdfkit (wkhtmltopdf externe) ou playwright
+    "pikepdf",
+    "pdfplumber",
+    "pymupdf4llm",
+    "pdf2docx",
+    "docx",
+    "pptx",
+    "pytesseract",
+    "pdf2image",
+    "pdfkit",
 ]
 
 # Excluded by default for both profiles -- these libs are NOT used by the
@@ -90,8 +107,9 @@ EXCLUDE_MODULES = [
     "matplotlib", "seaborn", "sklearn", "tensorflow", "torch",
     # Office / COM
     "oletools", "win32com", "pythoncom", "pywintypes",
-    # Networking
-    "flask", "aiohttp", "openai", "requests",
+    # Networking — note : ``requests`` retiré des exclusions car
+    # désormais utilisé par crossref.py (R1).
+    "flask", "aiohttp", "openai",
     # IDE / notebooks
     "rich", "IPython", "notebook", "jupyter",
     # Heavy pandas optional deps

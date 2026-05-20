@@ -1166,6 +1166,12 @@ class ToolkitPage(BasePage):
                 ["pytesseract", "pdf2image"], [],
                 "pip install pytesseract pdf2image (+ Tesseract.exe au niveau OS)",
             ),
+            OperationType.WEB_TO_PDF: (
+                "Conversion Web vers PDF",
+                # weasyprint OU pdfkit OU playwright suffit
+                [], ["weasyprint", "pdfkit", "playwright"],
+                "pip install pdfkit (rapide) OU pip install playwright && playwright install chromium (complet)",
+            ),
         }
 
         if op not in DEPS_MAP:
@@ -1180,6 +1186,22 @@ class ToolkitPage(BasePage):
         any_present = any(importlib.util.find_spec(m) is not None for m in any_of) if any_of else True
 
         if not missing_all and any_present:
+            # Cas spécial OCR : un seul log Tesseract avant le batch
+            if op == OperationType.OCR:
+                try:
+                    from ...modules.ocr import locate_tesseract
+
+                    tess_path = locate_tesseract()
+                    if tess_path:
+                        self.log_info(f"Tesseract trouvé : {tess_path}")
+                    else:
+                        self.log_warning(
+                            "Tesseract.exe introuvable au niveau OS — "
+                            "installer depuis https://github.com/UB-Mannheim/tesseract/wiki "
+                            "(cocher « Add to PATH »)."
+                        )
+                except ImportError:
+                    pass
             return True
 
         # Une seule erreur, claire et actionnable
@@ -1694,26 +1716,9 @@ class ToolkitPage(BasePage):
     # l'UI via ctx.options (rempli par _snapshot_options).
 
     def _handle_ocr(self, ctx: _OpContext) -> OperationResult:
-        # Vérification de Tesseract AVANT chaque OCR : log explicite
-        if ctx.file_index == 0:
-            try:
-                from ...modules.ocr import is_available, locate_tesseract
-
-                available, missing = is_available()
-                tess_path = locate_tesseract()
-                if available and tess_path:
-                    self.log_info(f"Tesseract trouvé : {tess_path}")
-                else:
-                    details = " et ".join(missing) if missing else "introuvable"
-                    self.log_error(f"Tesseract requis pour l'OCR — {details}")
-                    self.log_info(
-                        "Installation : télécharger depuis "
-                        "https://github.com/UB-Mannheim/tesseract/wiki "
-                        "puis cocher « Add to PATH ». Bouton « Vérifier l'installation Tesseract » disponible dans les options."
-                    )
-            except ImportError:
-                self.log_warning("Module OCR indisponible (dépendances manquantes)")
-
+        # Note : la vérification Tesseract est faite UNE SEULE FOIS dans
+        # _check_optional_deps_for_operation (avant le batch), pas ici
+        # (sinon multi-workers logueraient en doublon).
         return self.toolkit.ocr_pdf(
             ctx.file_path,
             os.path.join(ctx.output_dir, f"{ctx.base_name}_ocr.pdf"),

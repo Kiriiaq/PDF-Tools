@@ -451,7 +451,7 @@ class MainWindow(ctk.CTk):
             "toolkit": {
                 "class": ToolkitPage,
                 "title": "Boîte à outils PDF",
-                "desc": "Compression, fusion, extraction, conversion et plus (incluant T1-T4, T8-T11, T22-T24)",
+                "desc": "Compression, fusion, extraction, conversion, sécurisation et plus",
             },
             "help": {"class": HelpPage, "title": "Aide", "desc": "Documentation et support"},
         }

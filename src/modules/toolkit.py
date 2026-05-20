@@ -1504,8 +1504,19 @@ class PDFToolkit:
             result.error = f"Module d'extraction de tables manquant : {e}"
             self.logger.error(result.error, "Toolkit")
         except Exception as e:
-            result.error = str(e)
-            self.logger.error(f"PDF->Excel failed: {e}", "Toolkit")
+            msg = str(e)
+            # Erreurs PDF typiques (chiffré, vide, format invalide) :
+            # remonter un diagnostic clair au lieu du trace brut.
+            if any(token in msg.lower() for token in ("/root", "encrypted", "password", "no objects", "malformed")):
+                result.error = self._diagnose_pdf_issue(input_path)
+            elif "permission denied" in msg.lower():
+                result.error = (
+                    "Fichier de sortie inaccessible (verrouillé par Excel ou autre processus). "
+                    "Fermer le .xlsx et réessayer."
+                )
+            else:
+                result.error = msg
+            self.logger.error(f"PDF vers Excel — {result.error}", "Toolkit")
         return result
 
     def pdf_to_markdown(
