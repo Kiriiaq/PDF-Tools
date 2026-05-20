@@ -1126,41 +1126,44 @@ class ToolkitPage(BasePage):
             True si toutes les dépendances sont OK, False sinon
             (un message a déjà été loggé dans ce cas).
         """
-        # Mapping : OperationType -> (nom convivial, liste de modules requis, hint d'install)
-        DEPS_MAP: dict[OperationType, tuple[str, list[str], str]] = {
+        # Mapping : OperationType -> (label, modules requis (ET), modules alternatifs (OU), hint d'install)
+        # - all_of  : tous ces modules doivent être présents (ET logique)
+        # - any_of  : il suffit qu'un seul soit présent (OU logique)
+        DEPS_MAP: dict[OperationType, tuple[str, list[str], list[str], str]] = {
             OperationType.PDF_TO_PDFA: (
                 "Conversion PDF/A",
-                ["pikepdf"],
+                ["pikepdf"], [],
                 "pip install pikepdf",
             ),
             OperationType.XMP_METADATA: (
                 "Métadonnées XMP",
-                ["pikepdf"],
+                ["pikepdf"], [],
                 "pip install pikepdf",
             ),
             OperationType.PDF_TO_WORD: (
                 "Conversion vers Word",
-                ["pdf2docx", "docx"],
+                # pdf2docx (mise en page fidèle) OU docx (texte simple)
+                [], ["pdf2docx", "docx"],
                 "pip install pdf2docx python-docx",
             ),
             OperationType.PDF_TO_PPTX: (
                 "Conversion vers PowerPoint",
-                ["pptx"],
+                ["pptx"], [],
                 "pip install python-pptx",
             ),
             OperationType.PDF_TO_EXCEL: (
                 "Extraction de tables vers Excel",
-                ["pdfplumber"],
+                ["pdfplumber"], [],
                 "pip install pdfplumber",
             ),
             OperationType.PDF_TO_MARKDOWN: (
                 "Conversion vers Markdown",
-                ["pymupdf4llm"],
+                ["pymupdf4llm"], [],
                 "pip install pymupdf4llm",
             ),
             OperationType.OCR: (
                 "OCR (reconnaissance de texte)",
-                ["pytesseract", "pdf2image"],
+                ["pytesseract", "pdf2image"], [],
                 "pip install pytesseract pdf2image (+ Tesseract.exe au niveau OS)",
             ),
         }
@@ -1168,17 +1171,25 @@ class ToolkitPage(BasePage):
         if op not in DEPS_MAP:
             return True  # Aucune dépendance optionnelle à vérifier
 
-        label, modules, install_hint = DEPS_MAP[op]
+        label, all_of, any_of, install_hint = DEPS_MAP[op]
         import importlib.util
 
-        missing = [m for m in modules if importlib.util.find_spec(m) is None]
-        if not missing:
+        # ET : tous doivent être présents
+        missing_all = [m for m in all_of if importlib.util.find_spec(m) is None]
+        # OU : il en faut au moins un de la liste
+        any_present = any(importlib.util.find_spec(m) is not None for m in any_of) if any_of else True
+
+        if not missing_all and any_present:
             return True
 
         # Une seule erreur, claire et actionnable
+        details = []
+        if missing_all:
+            details.append(f"manque {', '.join(missing_all)}")
+        if any_of and not any_present:
+            details.append(f"aucun de {', '.join(any_of)} disponible")
         self.log_error(
-            f"{label} indisponible : module(s) Python requis manquant(s) — "
-            f"{', '.join(missing)}."
+            f"{label} indisponible : {' ; '.join(details)}."
         )
         self.log_info(
             f"💡 Pour activer cette opération : ouvrir un terminal et exécuter `{install_hint}`, "

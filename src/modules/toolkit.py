@@ -517,27 +517,32 @@ class PDFToolkit:
         pages: list[int] | None = None,
         progress_callback: Callable[[float, str], None] | None = None,
     ) -> OperationResult:
-        """Convert PDF pages to images."""
+        """Convertit chaque page d'un PDF en image."""
         result = OperationResult(success=False, operation=OperationType.PDF_TO_IMAGES, input_files=[input_path])
 
         try:
             FileUtils.ensure_dir(output_dir)
 
             if progress_callback:
-                progress_callback(0, "Converting to images...")
+                progress_callback(0, "Conversion en images...")
 
             output_files = self.engine.pdf_to_images(input_path, output_dir, format, dpi, pages)
 
-            result.success = True
-            result.output_files = output_files
-            result.message = f"{len(output_files)} image(s) créée(s)"
+            if output_files:
+                result.success = True
+                result.output_files = output_files
+                result.message = f"{len(output_files)} image(s) créée(s)"
+            else:
+                # L'engine a échoué silencieusement (PDF chiffré, vide,
+                # corrompu...). On fournit un diagnostic clair.
+                result.error = self._diagnose_pdf_issue(input_path)
 
             if progress_callback:
-                progress_callback(100, "Conversion complete")
+                progress_callback(100, "Conversion terminée")
 
         except Exception as e:
-            result.error = str(e)
-            self.logger.error(f"PDF to images failed: {e}", "Toolkit")
+            result.error = self._diagnose_pdf_issue(input_path) if "encrypted" in str(e).lower() else str(e)
+            self.logger.error(f"PDF vers images — {result.error}", "Toolkit")
 
         return result
 
