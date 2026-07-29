@@ -364,7 +364,7 @@ def _annotateur() -> list[tuple]:
         (M, "Notes ancrées à un mot", "Ancrage sur un mot", "Champ Mot = « confidentiel ». Modèle de commentaire = « À valider : {word} ». {word} sera remplacé par le mot trouvé. Cliquer « Exécuter A4 ».", "Chaque occurrence de « confidentiel » dans le PDF reçoit une note popup automatiquement attachée. Le texte du popup contient « À valider : confidentiel ».", "IHM", "Majeur"),
         (M, "Notes ancrées à un mot", "Motif regex pour dates", "Cocher la case « Motif (regex) ». Saisir : `\\d{4}-\\d{2}-\\d{2}` qui signifie « 4 chiffres - 2 chiffres - 2 chiffres » (= une date au format AAAA-MM-JJ, ex : 2026-03-15).", "Chaque date trouvée au format ISO reçoit une note. Permet d'annoter toutes les dates en un seul passage.", "Paramètres", "Majeur"),
         (M, "Notes ancrées à un mot", "1 seule par page", "Cocher « 1ʳᵉ par page ». Mot = « le » (très fréquent en français).", "Une seule note par page (sur le 1er « le » trouvé). Évite de saturer les pages quand le mot est très fréquent.", "Paramètres", "Mineur"),
-        (M, "Notes ancrées à un mot", "Variables dans le modèle", "Modèle = « Trouvé : {word} en page {page} par {user} le {date} ». Variables disponibles : {word}, {page}, {user} (= identifiant Windows), {date} (= date du jour).", "Chaque note affiche par exemple : « Trouvé : confidentiel en page 3 par Emmanuel le 2026-03-15 ». Utile pour tracer qui a annoté et quand.", "Paramètres", "Mineur"),
+        (M, "Notes ancrées à un mot", "Variables dans le modèle", "Modèle = « Trouvé : {word} en page {page} par {user} le {date} ». Variables disponibles : {word}, {page}, {user} (= identifiant Windows), {date} (= date du jour).", "Chaque note affiche par exemple : « Trouvé : confidentiel en page 3 par <user> le 2026-03-15 ». Utile pour tracer qui a annoté et quand.", "Paramètres", "Mineur"),
         # ---------- CSV import (A5) ----------
         (M, "Annotations en lot (CSV)", "Import depuis un CSV", "Charger d'abord le PDF à annoter. Cliquer « Importer un CSV ». Sélectionner annotations_batch.csv (qui contient 5 lignes : 1 par annotation à créer).", "Les 5 annotations du CSV sont créées d'un coup sur le PDF. Permet de scripter en masse depuis Excel.", "IHM", "Majeur"),
         (M, "Annotations en lot (CSV)", "Position via texte ancré", "Le CSV peut contenir une colonne « anchor_text ». Au lieu de saisir x/y, on indique un texte (ex : « Signature : ») et l'annotation se place automatiquement sur la 1re occurrence trouvée.", "L'annotation se positionne à l'emplacement exact du texte indiqué. Plus robuste que les coordonnées fixes en cas de modification du PDF.", "Paramètres", "Majeur"),
@@ -612,7 +612,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>PDF Tools Pro — Validation IHM (Company)</title>
+<title>PDF Tools Pro — Validation IHM</title>
 <style>
   :root {
     --bg: #f7f8fa; --card: #fff; --border: #d8dde3;

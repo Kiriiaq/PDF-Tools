@@ -31,7 +31,7 @@ def make_special_chars() -> Path:
 
     # Bloc de texte couvrant les symboles I&C cibles + accents
     lines = [
-        "Validation UTF-8 / I&C — industriel",
+        "Validation UTF-8 / accents et caractères spéciaux",
         "",
         "Symboles instrumentation et controle :",
         "  - Temperature : 25 °C ± 0.5 °C",
@@ -194,7 +194,7 @@ def make_with_toc() -> Path:
     out = INPUTS_DIR / "input_with_toc.pdf"
     doc = fitz.open()
     chapters = [
-        ("1. Introduction", "Contexte du systeme I&C EPR"),
+        ("1. Introduction", "Contexte du systeme I&C"),
         ("2. Architecture", "Schema bloc des systemes critiques"),
         ("3. Capteurs", "Inventaire des capteurs et leurs specifications"),
         ("4. Validation", "Procedure de qualification operationnelle"),
@@ -350,7 +350,7 @@ def make_logo() -> Path:
 
 def main() -> None:
     INPUTS_DIR.mkdir(parents=True, exist_ok=True)
-    print("Generation des inputs manquants pour suite de qualification :")
+    print("Generation des inputs manquants pour la suite de qualification :")
     generators = (
         make_special_chars,
         make_limite_basse,

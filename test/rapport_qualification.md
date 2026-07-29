@@ -1,7 +1,7 @@
 # Rapport de qualification — PDF Tools Pro v1.1.0-audit
 
 > Document de qualification produit conformément au prompt
-> « Qualification d'outil à IHM » (industriel). Traçabilité
+> « Qualification d'outil à IHM ». Traçabilité
 > test → fonctionnalité → exigence assurée par les colonnes
 > *Exigence liée* et *Fonctionnalité* de la matrice.
 
@@ -209,8 +209,10 @@ python scripts/compare_outputs.py --strict  # tolérance 0 sur taille
 
 ### 7.2 Liens utiles
 
-- Source de l'audit : `audit_roadmap.html` (vue d'ensemble) + `audit_specs_detail.html` (33 specs détaillées)
-- Build : `BUILD_REPORT.md` (métriques EXE 86.6 MB)
+<!-- TODO: documentation — les fichiers audit_roadmap.html et
+     audit_specs_detail.html ne sont plus livrés avec le projet. -->
+<!-- TODO: documentation — le fichier BUILD_REPORT.md n'est plus livré
+     avec le projet (métriques de build à régénérer si besoin). -->
 - Code : branche `feat/audit-implementations` (29 commits + ce lot qualification)
 - Tests pytest internes : 264 passants en 3min53s (`pytest tests/unit/`)
 
