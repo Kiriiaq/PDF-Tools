@@ -2,7 +2,7 @@
 
 **Application professionnelle unifiee pour la manipulation de fichiers PDF sous Windows**
 
-[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](https://github.com/yourusername/pdf-tools-pro/releases)
+[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](https://github.com/Kiriiaq/PDF-Tools/releases)
 [![Python](https://img.shields.io/badge/python-3.13+-green.svg)](https://www.python.org/)
 [![License](https://img.shields.io/badge/license-MIT-orange.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows-lightgrey.svg)]()
@@ -11,7 +11,7 @@
 
 ## Telechargement rapide
 
-**[Telecharger PDF Tools Pro v1.0.0](https://github.com/yourusername/pdf-tools-pro/releases/latest)**
+**[Telecharger PDF Tools Pro v1.0.0](https://github.com/Kiriiaq/PDF-Tools/releases/latest)**
 
 | Version | Description | Taille |
 |---------|-------------|--------|
@@ -50,7 +50,7 @@
 
 ### Option 1 : Executable (recommande)
 
-1. Telecharger `PDFToolsPro.exe` depuis les [Releases](https://github.com/yourusername/pdf-tools-pro/releases)
+1. Telecharger `PDFToolsPro.exe` depuis les [Releases](https://github.com/Kiriiaq/PDF-Tools/releases)
 2. Double-cliquer pour lancer - aucune installation requise
 3. Windows SmartScreen peut afficher un avertissement la premiere fois - cliquer "Plus d'infos" puis "Executer quand meme"
 
@@ -60,7 +60,7 @@
 
 ```bash
 # Cloner le depot
-git clone https://github.com/yourusername/pdf-tools-pro.git
+git clone https://github.com/Kiriiaq/PDF-Tools.git
 cd pdf-tools-pro
 
 # Creer un environnement virtuel (recommande)
@@ -264,8 +264,8 @@ Ce projet est sous licence **MIT** - voir le fichier [LICENSE](LICENSE) pour plu
 
 ## Support
 
-- **Issues** : [Signaler un bug](https://github.com/yourusername/pdf-tools-pro/issues)
-- **Discussions** : [Poser une question](https://github.com/yourusername/pdf-tools-pro/discussions)
+- **Issues** : [Signaler un bug](https://github.com/Kiriiaq/PDF-Tools/issues)
+- **Discussions** : [Poser une question](https://github.com/Kiriiaq/PDF-Tools/discussions)
 
 ---
 
@@ -303,12 +303,6 @@ ruff format .
 # Run tests
 pytest
 ```
-
-## Support
-
-If you find this project useful, consider supporting its development:
-
-[![Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20me-ff5f5f?logo=ko-fi)](https://ko-fi.com/Kiriiaq)
 
 ## License
 
