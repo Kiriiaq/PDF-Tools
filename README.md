@@ -256,7 +256,7 @@ Les contributions sont les bienvenues !
 
 ## Licence
 
-Ce projet est sous licence **MIT** - voir le fichier [LICENSE](LICENSE) pour plus de details.
+Ce projet est sous licence **MIT** - voir le fichier [LICENSE](LICENSE) pour plus de details. Usage commercial autorise sans restriction.
 
 **Utilisation commerciale autorisee.**
 
@@ -306,4 +306,4 @@ pytest
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details. Commercial use is permitted without restriction.
